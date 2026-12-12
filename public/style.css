@@ -382,16 +382,17 @@ dd.code { font-size: 34px; }
 
 /* ---------- TV ---------- */
 .screen { min-height: 100dvh; display: flex; flex-direction: column; }
-.screen .top { padding: 10px 20px; flex-wrap: wrap; }
+.screen .top { padding: 10px 20px; flex-wrap: wrap; gap: 10px 20px; }
 .screen .top h1 { font-size: 30px; }
 .screen main { display: flex; min-height: 70dvh; }
 .screen .stagewrap { min-width: 0; }
+.screen aside section { padding: 20px 16px; }
 @media (min-width: 900px) {
   .screen { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 27vw, 560px); }
   .screen .top { grid-column: 1 / 3; }
   .screen main { min-height: 0; }
   .screen aside { border-left: 1px solid var(--rule); padding: 0 20px 20px; overflow: hidden; }
-  .screen aside section { margin-top: 20px; }
+  .screen aside section { padding: 20px 0 0; }
   .screen .setlink { pointer-events: none; text-decoration: none; }
 }
 @media (min-width: 1500px) {

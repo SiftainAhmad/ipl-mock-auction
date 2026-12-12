@@ -9,8 +9,9 @@ export function Screen({ meta, room }) {
   const top = players.filter((p) => p.status === 'sold').sort((a, b) => b.price - a.price).slice(0, 5);
   const title = { lobby: 'Teams are joining', retention: 'Retention', accel_select: 'Unsold round', finished: 'Auction complete' }[state.phase];
   return html`<div class="screen">
-    <header class="top"><span class="brandbox"><${Brand} height=${38} /></span><h1 class="grow">${state.name}</h1>
-      <span>${meta.shareUrl ? `${meta.shareUrl.replace('https://', '')}  ` : ''}Room <b class="code">${state.code}</b></span></header>
+    <header class="top"><a class="brandbox" href="#/room/${state.code}" aria-label="Back to the auction"><${Brand} height=${38} /></a><h1 class="grow">${state.name}</h1>
+      ${meta.shareUrl && html`<span class="muted">${meta.shareUrl.replace('https://', '')}</span>`}<span>Room <b class="code">${state.code}</b></span>
+      <a class="btn small" href="#/room/${state.code}">Exit TV view</a></header>
     <main>
       ${state.phase === 'live'
         ? html`<${PlayerStage} state=${state} players=${players} act=${() => {}} />`
