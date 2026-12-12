@@ -1,0 +1,42 @@
+// SQLite persistence. The whole session is saved in one transaction after every action,
+// so a crash can never leave it half-written.
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync, writeFileSync, renameSync } from 'node:fs';
+import { join } from 'node:path';
+
+export function openStore(dir) {
+  mkdirSync(join(dir, 'backups'), { recursive: true });
+  const db = new DatabaseSync(join(dir, 'auction.db'));
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = FULL;
+    CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, code TEXT UNIQUE, updated INTEGER, state TEXT);
+    CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, session TEXT, team TEXT, name TEXT, host INTEGER);
+  `);
+  const upsert = db.prepare(`INSERT INTO sessions (id, code, updated, state) VALUES (?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET updated = excluded.updated, state = excluded.state`);
+
+  return {
+    all: () => db.prepare('SELECT state, updated FROM sessions ORDER BY updated DESC').all()
+      .map((r) => ({ ...JSON.parse(r.state), updatedAt: r.updated })),
+    save(s) {
+      s.updatedAt = Date.now();
+      upsert.run(s.id, s.code, s.updatedAt, JSON.stringify(s));
+    },
+    // A readable copy on disk, written atomically, in case the database file is ever damaged.
+    backup(s) {
+      const file = join(dir, 'backups', `${s.code}.json`);
+      writeFileSync(`${file}.tmp`, JSON.stringify(s));
+      renameSync(`${file}.tmp`, file);
+    },
+    remove(id) {
+      db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
+      db.prepare('DELETE FROM tokens WHERE session = ?').run(id);
+    },
+    token: (t) => db.prepare('SELECT * FROM tokens WHERE token = ?').get(String(t || '')),
+    addToken: (t, session, teamId, name, host) => db.prepare('INSERT INTO tokens VALUES (?, ?, ?, ?, ?)')
+      .run(t, session, teamId, name, host ? 1 : 0),
+    dropTeamTokens: (session, teamId) => db.prepare('DELETE FROM tokens WHERE session = ? AND team = ?').run(session, teamId),
+    close: () => db.close(),
+  };
+}

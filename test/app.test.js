@@ -1,0 +1,169 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { io } from 'socket.io-client';
+import * as E from '../server/engine.js';
+import { exportSession, importSession } from '../server/excel.js';
+import { startServer } from '../server/index.js';
+
+const setup = (patch = {}) => {
+  const s = E.createSession({ name: 'T', teams: ['CSK', 'MI'] });
+  E.updateSettings(s, patch);
+  return s;
+};
+const byName = (s, n) => s.players.find((p) => p.name === n);
+const block = (s, name) => {
+  s.queue = [byName(s, name).id];
+  s.current = null;
+  E.nextPlayer(s, 0);
+};
+
+test('seed data is consistent', () => {
+  const s = setup();
+  assert.ok(s.players.length > 270);
+  assert.equal(new Set(s.players.map((p) => p.name)).size, s.players.length);
+  assert.ok(s.players.every((p) => p.name && ['BAT', 'BOWL', 'AR', 'WK'].includes(p.role) && p.base > 0));
+  assert.ok(byName(s, 'Heinrich Klaasen').overseas && !byName(s, 'MS Dhoni').capped);
+});
+
+test('bidding: base first, then steps; stale taps and self-outbids are rejected', () => {
+  const s = setup();
+  const [a, b] = s.teams;
+  E.startAuction(s);
+  block(s, 'Virat Kohli');
+  E.placeBid(s, a.id, 200, 0);
+  assert.throws(() => E.placeBid(s, a.id, 220, 0), /already hold/);
+  assert.throws(() => E.placeBid(s, b.id, 200, 0), /price moved/);
+  E.placeBid(s, b.id, 220, 0);
+  E.undoBid(s, 0);
+  assert.equal(s.current.bidder, a.id);
+  assert.equal(E.tick(s, 1), false);
+  assert.equal(E.tick(s, 60000), true);
+  assert.equal(byName(s, 'Virat Kohli').soldTo, a.id);
+  assert.equal(E.remaining(s, a.id), 12000 - 200);
+  E.cancelResult(s, byName(s, 'Virat Kohli').id);
+  assert.equal(E.remaining(s, a.id), 12000);
+});
+
+test('limits: purse reserve, overseas and role room', () => {
+  const s = setup({ purse: 1000, squadMin: 3, squadMax: 5, overseasMax: 0, roleMin: { BAT: 0, BOWL: 0, AR: 0, WK: 0 } });
+  const [a] = s.teams;
+  assert.match(E.blockReason(s, a.id, byName(s, 'Rashid Khan'), 200), /Overseas/);
+  assert.match(E.blockReason(s, a.id, byName(s, 'Virat Kohli'), 1000), /Must keep/);
+  assert.equal(E.blockReason(s, a.id, byName(s, 'Virat Kohli'), 940), null);
+  E.updateSettings(s, { squadMin: 0, squadMax: 1, roleMin: { BOWL: 1 } });
+  assert.match(E.blockReason(s, a.id, byName(s, 'Virat Kohli'), 100), /other roles/);
+});
+
+test('retention slabs and the RTM sequence', () => {
+  const s = setup();
+  const [csk, mi] = s.teams;
+  E.openRetention(s);
+  assert.throws(() => E.setRetentions(s, csk.id, [byName(s, 'Rohit Sharma').id]), /not in your squad/);
+  E.setRetentions(s, csk.id, ['Sanju Samson', 'MS Dhoni', 'Ruturaj Gaikwad'].map((n) => byName(s, n).id));
+  assert.equal(E.spent(s, csk.id), 1800 + 400 + 1400);
+  assert.equal(csk.rtmLeft, 3);
+  E.lockRetention(s, mi.id, true);
+  E.startAuction(s);
+  block(s, 'Shivam Dube');
+  E.placeBid(s, mi.id, 200, 0);
+  E.hammer(s, 0);
+  assert.equal(s.current.stage, 'rtm_offer');
+  E.rtmUse(s, csk.id, 0);
+  E.rtmRaise(s, mi.id, 900, 0);
+  E.rtmMatch(s, csk.id, 0);
+  assert.equal(byName(s, 'Shivam Dube').soldTo, csk.id);
+  assert.equal(byName(s, 'Shivam Dube').price, 900);
+  assert.equal(csk.rtmLeft, 2);
+});
+
+test('a whole auction runs to the end, with one accelerated round', () => {
+  const s = setup({ rtmEnabled: false });
+  E.startAuction(s);
+  let now = 0;
+  const run = () => {
+    for (let guard = 0; guard < 2000 && s.phase === 'live'; guard++) {
+      if (!s.current) { E.nextPlayer(s, now); continue; }
+      const t = s.teams[guard % 2];
+      const p = s.players.find((x) => x.id === s.current.playerId);
+      if (guard % 3 && !E.blockReason(s, t.id, p, E.nextBid(s))) E.placeBid(s, t.id, E.nextBid(s), now);
+      E.hammer(s, now += 1000);
+    }
+  };
+  run();
+  assert.equal(s.phase, 'accel_select');
+  E.startAccelerated(s, { ids: s.players.filter((p) => p.status === 'unsold').map((p) => p.id), discount: 50 });
+  run();
+  assert.equal(s.phase, 'accel_select');
+  for (const t of s.teams) {
+    assert.ok(E.remaining(s, t.id) >= 0);
+    assert.ok(E.squadOf(s, t.id).length <= 25);
+    assert.ok(E.squadOf(s, t.id).filter((p) => p.overseas).length <= 8);
+  }
+  E.finish(s);
+});
+
+test('excel export restores the exact state and never overwrites', async () => {
+  const s = setup();
+  E.startAuction(s);
+  block(s, 'Virat Kohli');
+  E.placeBid(s, s.teams[0].id, 200, 0);
+  const file = await exportSession(s);
+  assert.deepEqual(await importSession(file, []), JSON.parse(JSON.stringify(s)));
+  const copy = await importSession(file, [s]);
+  assert.notEqual(copy.id, s.id);
+  await assert.rejects(importSession(Buffer.from('nope'), []), /not a readable/);
+});
+
+test('server: join, permissions, bidding and restart recovery', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  let server = startServer({ port: 0, dataDir: dir });
+  let base = `http://localhost:${await server.ready}`;
+  const post = async (url, body, headers = {}) => {
+    const r = await fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    return { status: r.status, ...(await r.json().catch(() => ({}))) };
+  };
+  const tunnel = { 'cf-connecting-ip': '9.9.9.9' };
+  const sockets = [];
+  const connect = (token) => new Promise((ok, bad) => {
+    const c = io(base, { auth: { token }, transports: ['websocket'], reconnection: false });
+    sockets.push(c);
+    c.once('state', (state) => ok({ c, state }));
+    c.once('connect_error', bad);
+  });
+  const act = (c, type, args) => c.timeout(2000).emitWithAck('act', type, args);
+
+  const { code } = await post('/api/sessions', { teams: ['CSK', 'MI'] });
+  assert.equal((await post('/api/sessions', {}, tunnel)).status, 403, 'outsiders cannot create auctions');
+  const hostToken = (await post('/api/join', { code, name: 'H' })).token;
+  const host = await connect(hostToken);
+  const mi = host.state.teams[1];
+  assert.equal((await post('/api/join', { code, teamId: mi.id, pin: '00000' }, tunnel)).status, 401);
+  const friendToken = (await post('/api/join', { code, teamId: mi.id, pin: mi.pin, name: 'F' }, tunnel)).token;
+  const friend = await connect(friendToken);
+  assert.equal(friend.state.hostPin, undefined);
+  assert.ok(friend.state.teams.every((t) => t.pin === undefined));
+  assert.equal((await act(friend.c, 'pause')).error, 'Host only');
+  assert.ok((await act(host.c, 'retention.open')).ok);
+  assert.ok((await act(host.c, 'start')).ok);
+  const fresh = await connect(friendToken);
+  assert.equal(fresh.state.phase, 'live');
+  assert.ok((await act(friend.c, 'bid', { amount: fresh.state.nextBid })).ok);
+  assert.equal((await act(friend.c, '__proto__')).error, 'Unknown action');
+
+  for (let i = 0; i < 10; i++) await post('/api/join', { code, teamId: mi.id, pin: 'x' }, tunnel);
+  assert.equal((await post('/api/join', { code, teamId: mi.id, pin: mi.pin }, tunnel)).status, 429);
+
+  sockets.splice(0).forEach((c) => c.close());
+  await server.close();
+  server = startServer({ port: 0, dataDir: dir });
+  base = `http://localhost:${await server.ready}`;
+  const back = await connect(friendToken);
+  assert.equal(back.state.paused, true);
+  assert.equal(back.state.current.bidder, mi.id);
+  sockets.forEach((c) => c.close());
+  await server.close();
+  rmSync(dir, { recursive: true, force: true });
+});

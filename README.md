@@ -1,0 +1,40 @@
+# IPL Weekend Auction
+
+A local, multiplayer IPL mock auction. It runs on your laptop; friends join from their phones.
+
+## Play
+1. Double-click `start.bat`. Keep the window open.
+2. Open http://localhost:3000 on this laptop and create (or resume) an auction.
+3. Menu (or the lobby) → **Copy invite**. It has the public link and each team's PIN.
+4. Friends open the link, pick a team, enter the PIN and type their name.
+
+`start-local-only.bat` runs without a public link.
+
+The laptop is always the host. On another device, tick "I am the host" and enter the Host PIN.
+
+## Running a game
+- **Choose who is auctioned:** Lobby → "Choose which players are in the auction" (quick pick a number, then tick by hand).
+- **Host controls:** Pause, Sell, Skip, Undo, Players (all sets), More (jump to a set, finish).
+- **Skipped players** can be brought back from the Players button.
+- **Team PINs** pop up when you start, and are always in the menu.
+- **RTM:** the former team uses it or passes, the last bidder names one final amount, the former team matches or lets go.
+
+## Stopping and resuming
+Every bid and sale is saved immediately. Close the window whenever you like; after a restart
+the auction comes back **paused** at the same player and bid. Press Resume.
+The public link changes each restart, so send the new one (team PINs stay the same).
+
+## Where data lives
+- `data/auction.db` — all sessions
+- `data/backups/<CODE>.json` — a readable copy, updated after each sale
+- **Download Excel** in the menu — squads, purses, players, activity log. The same file can be
+  restored with **Import Excel** on the home page.
+
+## Players and photos
+The default pool is the IPL 2026 squads plus a few names from the old notebook (`server/seed.js`).
+Edit players, sets and base prices inside the app, or upload an Excel sheet (use **Template**).
+Photos load from iplt20.com, so devices need internet; a player without one shows initials.
+Base prices, overseas and capped flags were set by hand, so check the ones you care about.
+
+## Tests
+`npm test`
