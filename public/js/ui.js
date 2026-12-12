@@ -157,6 +157,19 @@ export function useRoll(target, resetKey) {
   return shown;
 }
 
+// The host's control for sending a player to another set. Reads as a link, opens as a list.
+export function MoveSet({ p, state, act, label }) {
+  const move = async (e) => {
+    const set = state.sets.find((s) => s.id === e.target.value);
+    e.target.value = label ? '' : p.set;
+    if (set && set.id !== p.set && await act('player.bulk', { ids: [p.id], set: set.id })) toast(`${p.name} moved to ${set.name}`, 'good');
+  };
+  return html`<select class="move" aria-label="Move ${p.name} to another set" value=${label ? '' : p.set} onChange=${move}>
+    ${label && html`<option value="">${label}</option>`}
+    ${state.sets.filter((s) => !label || s.id !== p.set).map((s) => html`<option key=${s.id} value=${s.id}>${s.name}</option>`)}</select>`;
+}
+export const canMove = (p, state) => state.me.host && !p.soldTo && p.id !== state.current?.playerId && ['pool', 'skipped', 'unsold'].includes(p.status);
+
 export function Modal({ title, onClose, children, wide }) {
   useEffect(() => {
     const esc = (e) => e.key === 'Escape' && onClose();

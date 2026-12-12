@@ -25,7 +25,7 @@ test('seed data is consistent', () => {
   assert.ok(s.players.length > 270);
   assert.equal(new Set(s.players.map((p) => p.name)).size, s.players.length);
   assert.ok(s.players.every((p) => p.name && ['BAT', 'BOWL', 'AR', 'WK'].includes(p.role) && p.base > 0));
-  assert.ok(byName(s, 'Heinrich Klaasen').overseas && !byName(s, 'MS Dhoni').capped);
+  assert.ok(byName(s, 'Heinrich Klaasen').overseas && !byName(s, 'Ayush Mhatre').capped);
 });
 
 test('bidding: base first, then steps; stale taps and self-outbids are rejected', () => {
@@ -62,7 +62,7 @@ test('retention slabs and the RTM sequence', () => {
   const [csk, mi] = s.teams;
   E.openRetention(s);
   assert.throws(() => E.setRetentions(s, csk.id, [byName(s, 'Rohit Sharma').id]), /not in your squad/);
-  E.setRetentions(s, csk.id, ['Sanju Samson', 'MS Dhoni', 'Ruturaj Gaikwad'].map((n) => byName(s, n).id));
+  E.setRetentions(s, csk.id, ['Sanju Samson', 'Ayush Mhatre', 'Ruturaj Gaikwad'].map((n) => byName(s, n).id));
   assert.equal(E.spent(s, csk.id), 1800 + 400 + 1400);
   assert.equal(csk.rtmLeft, 3);
   E.lockRetention(s, mi.id, true);

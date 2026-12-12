@@ -1,7 +1,9 @@
 // Quick pick: the best `n` players, keeping a sensible mix of roles.
 const MIX = { BAT: 0.31, BOWL: 0.38, AR: 0.18, WK: 0.13 };
 
-const strength = (p) => (p.set === 'marquee' ? 1000 : 0) + p.base * 2 + (p.capped ? 1 : 0);
+// Marquee first, then by set number (Batters 1 before Batters 2), then by base price.
+const tier = (set) => (/^marquee/.test(set) ? 0 : Number(/^(?:bat|ar|wk|bowl)(\d)$/.exec(set)?.[1] || 9));
+const strength = (p) => (10 - tier(p.set)) * 1000 + p.base * 2 + (p.capped ? 1 : 0);
 
 export function quickPick(players, n, random = Math.random) {
   const ranked = players

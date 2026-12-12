@@ -94,7 +94,7 @@ test('RTM: not offered when the former team cannot take the player', () => {
   const os = rtmSetup({ overseasMax: 0 });
   os.mi.purse = 12000;
   os.s.settings.overseasMax = 1;
-  win(os.s, os.csk, 'Matt Henry');
+  win(os.s, os.csk, 'Noor Ahmad');
   win(os.s, os.mi, 'Dewald Brevis');
   assert.equal(owner(os.s, 'Dewald Brevis'), os.mi.id, 'overseas limit blocks the RTM');
   const own = rtmSetup();
@@ -170,9 +170,9 @@ test('skip and undo, with and without the next player already on the block', () 
 
 test('jumping to a later set does not lose the earlier ones', () => {
   const s = E.createSession({ teams: ['CSK', 'MI'] });
-  E.selectPool(s, ['Virat Kohli', 'Matt Henry'].map((n) => byName(s, n).id));
+  E.selectPool(s, ['Virat Kohli', 'Noor Ahmad'].map((n) => byName(s, n).id));
   E.startAuction(s);
-  E.chooseSet(s, byName(s, 'Matt Henry').set);
+  E.chooseSet(s, byName(s, 'Noor Ahmad').set);
   E.nextPlayer(s, 0);
   E.skip(s, 0);
   E.nextPlayer(s, 0);
@@ -180,9 +180,9 @@ test('jumping to a later set does not lose the earlier ones', () => {
   E.skip(s, 0);
   E.nextPlayer(s, 0);
   assert.equal(s.phase, 'accel_select');
-  E.bringBack(s, byName(s, 'Matt Henry').id, 0);
+  E.bringBack(s, byName(s, 'Noor Ahmad').id, 0);
   assert.equal(s.phase, 'live');
-  assert.equal(s.current.playerId, byName(s, 'Matt Henry').id);
+  assert.equal(s.current.playerId, byName(s, 'Noor Ahmad').id);
 });
 
 test('choosing 100 players: only they are auctioned; retention still sees the full squad', () => {
@@ -215,7 +215,7 @@ test('jumping to a set or finishing with an unbid player on the block returns th
   E.startAuction(s);
   const [csk] = s.teams;
   block(s, 'Virat Kohli');
-  const henry = byName(s, 'Matt Henry');
+  const henry = byName(s, 'Noor Ahmad');
   E.pause(s, 0);
   E.chooseSet(s, henry.set, 0);
   assert.equal(byName(s, 'Virat Kohli').status, 'pool');
@@ -234,14 +234,41 @@ test('jumping to a set or finishing with an unbid player on the block returns th
   assert.equal(s.current, null);
 });
 
-test('2027 registrations are in the default pool once each, with the big names in Marquee', () => {
+test('default pool: IPL 2027 players only, in sets of at most 15, best sets first', () => {
   const s = E.createSession({ teams: ['CSK', 'MI'] });
   const names = s.players.map((p) => p.name.toLowerCase());
   assert.equal(new Set(names).size, names.length, 'no duplicate players');
-  assert.equal(new Set(s.players.map((p) => p.id)).size, s.players.length);
-  for (const n of ['Ben Stokes', 'Shai Hope', 'Sonny Baker']) {
-    const p = byName(s, n);
-    assert.deepEqual([p.set, p.base, p.overseas, p.capped], ['marquee', 200, true, true]);
+  for (const gone of ['MS Dhoni', 'Ajinkya Rahane', 'Glenn Maxwell', 'Travis Head']) assert.equal(byName(s, gone), undefined);
+  for (const x of s.sets) {
+    const list = s.players.filter((p) => p.set === x.id);
+    assert.ok(list.length > 0 && list.length <= 15, `${x.name} has ${list.length}`);
+    const role = { bat: 'BAT', ar: 'AR', wk: 'WK', bowl: 'BOWL' }[x.id.replace(/\d/, '')];
+    if (role) assert.ok(list.every((p) => p.role === role), x.name);
   }
-  assert.ok(s.players.every((p) => s.sets.some((x) => x.id === p.set)));
+  assert.deepEqual(s.sets.slice(0, 3).map((x) => x.name), ['Marquee 1', 'Marquee 2', 'Batters 1']);
+  assert.equal(byName(s, 'Virat Kohli').set, 'marquee');
+  for (const n of ['Ben Stokes', 'Shai Hope', 'Sonny Baker']) assert.equal(byName(s, n).set, 'marquee2');
+  assert.equal(byName(s, 'Rishabh Pant').team, 'DC', '2027 teams');
+});
+
+test('moving a player to another set keeps the running queue right', () => {
+  const s = E.createSession({ teams: ['CSK', 'MI'] });
+  E.startAuction(s);
+  E.nextPlayer(s, 0);
+  const move = (p, set) => E.bulkPlayers(s, { ids: [p.id], set });
+  const waiting = s.players.find((p) => p.id === s.queue[0]);
+  move(waiting, 'bat3');
+  assert.ok(!s.queue.includes(waiting.id), 'leaves the set being auctioned');
+  const salt = byName(s, 'Phil Salt');
+  move(salt, 'marquee');
+  assert.equal(s.queue.filter((id) => id === salt.id).length, 1, 'joins the set being auctioned, once');
+  const onBlock = s.players.find((p) => p.id === s.current.playerId);
+  move(onBlock, 'bat2');
+  assert.equal(s.current.playerId, onBlock.id);
+  assert.ok(!s.queue.includes(onBlock.id));
+  assert.throws(() => move(salt, 'nope'), /Unknown set/);
+  const seen = [];
+  while (s.phase === 'live') { if (s.current) { seen.push(s.current.playerId); E.hammer(s, 0); } E.nextPlayer(s, 0); }
+  assert.equal(new Set(seen).size, seen.length, 'nobody comes up twice');
+  assert.equal(seen.length, 282, 'and nobody is lost');
 });

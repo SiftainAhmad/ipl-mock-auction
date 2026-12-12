@@ -152,7 +152,9 @@ export function savePlayer(s, data) {
   let p;
   if (data.id) {
     p = player(s, data.id);
+    const moved = fields.set !== undefined && fields.set !== p.set;
     Object.assign(p, fields);
+    if (moved) requeue(s, p);
   } else {
     if (!fields.name) fail('Name is required');
     const n = Math.max(0, ...s.players.map((x) => Number(x.id.slice(1)) || 0)) + 1;
@@ -165,6 +167,13 @@ export function savePlayer(s, data) {
   }
   touch(s);
   return p;
+}
+
+// After a move between sets: leave the running set's queue, or join it at a random place.
+function requeue(s, p) {
+  if (s.phase !== 'live' || s.current?.playerId === p.id) return;
+  s.queue = s.queue.filter((id) => id !== p.id);
+  if (p.status === 'pool' && s.sets[s.setIndex]?.id === p.set) s.queue.splice(randomInt(s.queue.length + 1), 0, p.id);
 }
 
 export function deletePlayer(s, id) {

@@ -1,6 +1,6 @@
 // The auction block: player card, clock, team strip, bid button, RTM and host controls.
 import { html, useState, useEffect, useRef } from '/vendor/htm.js';
-import { money, about, Avatar, Cutout, TeamBadge, Confirm, Modal, useCountdown, useRoll, tint } from '/js/ui.js';
+import { money, about, Avatar, Cutout, TeamBadge, Confirm, Modal, MoveSet, canMove, useCountdown, useRoll, tint } from '/js/ui.js';
 import { play } from '/js/sound.js';
 
 export function useSounds(state) {
@@ -267,7 +267,7 @@ function SetModal({ state, players, act, onClose }) {
       ${list.map((p) => html`<div key=${p.id} class="prow ${p.status === 'pool' ? '' : 'done'}">
         <${Avatar} p=${p} size=${44} />
         <div class="grow"><b>${p.name}</b><small>${about(p)}</small></div>
-        <div class="right"><b>${money(p.base)}</b>${status(p)}</div>
+        <div class="right"><b>${money(p.base)}</b>${status(p)}${canMove(p, state) && html`<${MoveSet} p=${p} state=${state} act=${act} label="Move" />`}</div>
         ${state.me.host && state.phase === 'live' && p.status === 'skipped' && html`<button class="btn small main" onClick=${() => act('bringBack', { playerId: p.id })}>Bring back</button>`}
       </div>`)}
     </div>

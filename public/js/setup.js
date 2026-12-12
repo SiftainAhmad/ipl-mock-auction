@@ -1,6 +1,6 @@
 // Everything before the first bid: lobby and teams, player list, rules, retention.
 import { html, useState, useMemo } from '/vendor/htm.js';
-import { money, ROLE, about, api, toast, Avatar, Cutout, Tags, TeamBadge, Modal, Confirm, Icon, tint } from '/js/ui.js';
+import { money, ROLE, about, api, toast, Avatar, Cutout, Tags, TeamBadge, Modal, Confirm, Icon, MoveSet, canMove, tint } from '/js/ui.js';
 import { quickPick } from '/js/pick.js';
 
 const copy = async (text) => {
@@ -181,7 +181,9 @@ export function PlayersAdmin({ room, token }) {
         ${host
           ? html`<button class="grow plain" title="Edit ${p.name}" onClick=${() => setEdit({ ...p })}><b>${p.name}</b><${Tags} p=${p} /></button>`
           : html`<div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>`}
-        <div class="right"><b class="num">${money(owner ? p.price : p.base)}</b><small>${owner ? owner.short : p.status === 'pool' ? state.sets.find((s) => s.id === p.set)?.name : p.status === 'withdrawn' ? 'Not in auction' : p.status}</small></div>
+        <div class="right"><b class="num">${money(owner ? p.price : p.base)}</b>${canMove(p, state) && p.status === 'pool'
+          ? html`<${MoveSet} p=${p} state=${state} act=${act} />`
+          : html`<small>${owner ? owner.short : p.status === 'pool' ? state.sets.find((s) => s.id === p.set)?.name : p.status === 'withdrawn' ? 'Not in auction' : p.status}</small>`}</div>
       </div>`;
     })}</div>
     ${list.length > limit && html`<button class="btn block" onClick=${() => setLimit(limit + 100)}>Show ${Math.min(100, list.length - limit)} more</button>`}

@@ -19,6 +19,8 @@ The laptop is always a host. On another device, tick "I am the host" and enter t
 - **Choose who is auctioned:** Lobby → "Choose the players" (quick pick a number, then tick by hand).
 - **Host controls:** Pause, Sell, Skip, Undo, More (jump to a set, finish).
 - **See all sets:** tap the set name at the top of the player's photo. Skipped players can be brought back from there.
+- **Move a player to another set:** tap **Move** beside the player in the sets list, or the set name in the Players tab.
+  It works before and during the auction, for anyone who is not on the block or already sold.
 - **See every bid:** tap the price. Tap a team's purse to open its squad.
 - **Team PINs** pop up when you start, and are always in the menu.
 - **RTM:** the former team uses it or passes, the last bidder names one final amount, the former team matches or lets go.
@@ -35,8 +37,9 @@ The public link changes each restart, so send the new one (team PINs stay the sa
   restored with **Import Excel** on the home page.
 
 ## Players and photos
-The default pool is the IPL 2026 squads, a few names from the old notebook, and 32 players registered for
-the 2027 auction with their official base prices (`server/seed.js`). Changes to it apply to new auctions only.
+The default pool is 282 IPL 2027 players in 21 sets of at most 15 (`server/players.js`): everyone kept by a
+franchise, plus known names from the official auction list with their official base prices. Changes to that file
+apply to new auctions only.
 Edit players, sets and base prices inside the app, or upload an Excel sheet (use **Template**).
 Photos load from iplt20.com, so devices need internet; a player without one shows initials.
 Base prices, overseas and capped flags were set by hand, so check the ones you care about.
