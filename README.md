@@ -13,9 +13,10 @@ A local, multiplayer IPL mock auction. It runs on your laptop; friends join from
 The laptop is always the host. On another device, tick "I am the host" and enter the Host PIN.
 
 ## Running a game
-- **Choose who is auctioned:** Lobby → "Choose which players are in the auction" (quick pick a number, then tick by hand).
-- **Host controls:** Pause, Sell, Skip, Undo, Players (all sets), More (jump to a set, finish).
-- **Skipped players** can be brought back from the Players button.
+- **Choose who is auctioned:** Lobby → "Choose the players" (quick pick a number, then tick by hand).
+- **Host controls:** Pause, Sell, Skip, Undo, More (jump to a set, finish).
+- **See all sets:** tap the set name at the top of the player's photo. Skipped players can be brought back from there.
+- **See every bid:** tap the price. Tap a team's purse to open its squad.
 - **Team PINs** pop up when you start, and are always in the menu.
 - **RTM:** the former team uses it or passes, the last bidder names one final amount, the former team matches or lets go.
 
@@ -35,6 +36,13 @@ The default pool is the IPL 2026 squads plus a few names from the old notebook (
 Edit players, sets and base prices inside the app, or upload an Excel sheet (use **Template**).
 Photos load from iplt20.com, so devices need internet; a player without one shows initials.
 Base prices, overseas and capped flags were set by hand, so check the ones you care about.
+
+## Look and feel
+All styling is in `public/style.css`; franchise gradients are in `TONES` in `public/js/ui.js`.
+The font (Archivo, open licence) ships in `public/fonts`.
+
+## Versions
+The code is in git. `v1-before-redesign` is the old look; `data/` (saved auctions and PINs) is never committed.
 
 ## Tests
 `npm test`

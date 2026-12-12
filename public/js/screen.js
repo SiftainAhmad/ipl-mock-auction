@@ -1,27 +1,28 @@
 // Read-only view for a TV or a shared screen.
 import { html } from '/vendor/htm.js';
 import { money, Brand } from '/js/ui.js';
-import { PlayerStage, TeamStrip, BidTrail, useSounds } from '/js/live.js';
+import { PlayerStage, Takeover, TeamStrip, BidTrail, useSounds } from '/js/live.js';
 
 export function Screen({ meta, room }) {
   const { state, players } = room;
   useSounds(state);
   const top = players.filter((p) => p.status === 'sold').sort((a, b) => b.price - a.price).slice(0, 5);
+  const title = { lobby: 'Teams are joining', retention: 'Retention', accel_select: 'Unsold round', finished: 'Auction complete' }[state.phase];
   return html`<div class="screen">
-    <header><div class="row"><${Brand} height=${56} /><h1>${state.name}</h1></div><span>Room <b class="code">${state.code}</b>${meta.shareUrl ? html` · ${meta.shareUrl}` : ''}</span></header>
-    <div class="screengrid">
-      <div>
-        ${state.phase === 'live'
-          ? html`<${PlayerStage} state=${state} players=${players} big=${true} />`
-          : html`<div class="stage waiting">
-              <h2>${{ lobby: 'Teams are joining', retention: 'Retention window', accel_select: 'Unsold players', finished: 'Auction complete' }[state.phase]}</h2></div>`}
-        <${BidTrail} state=${state} />
-      </div>
-      <aside>
-        <${TeamStrip} state=${state} players=${players} />
-        ${top.length > 0 && html`<div class="card"><h3>Top buys</h3>${top.map((p) => html`<div key=${p.id} class="row between">
-          <span>${p.name} <small class="muted">${state.teams.find((t) => t.id === p.soldTo)?.short}</small></span><b>${money(p.price)}</b></div>`)}</div>`}
-      </aside>
-    </div>
+    <header class="top"><span class="brandbox"><${Brand} height=${38} /></span><h1 class="grow">${state.name}</h1>
+      <span>${meta.shareUrl ? `${meta.shareUrl.replace('https://', '')}  ` : ''}Room <b class="code">${state.code}</b></span></header>
+    <main>
+      ${state.phase === 'live'
+        ? html`<${PlayerStage} state=${state} players=${players} act=${() => {}} />`
+        : html`<div class="stagewrap"><div class="stage waiting"><div class="wash"><i></i></div><div class="who"><h2 style=${{ '--n': title.length }}>${title}</h2></div></div></div>`}
+    </main>
+    <aside>
+      <${TeamStrip} state=${state} players=${players} />
+      ${state.current?.history.length
+        ? html`<section><h3>Bids</h3><${BidTrail} state=${state} /></section>`
+        : top.length > 0 && html`<section><h3>Top buys</h3><ol class="trail">${top.map((p) => html`<li key=${p.id}>
+            <span>${p.name}</span><small>${state.teams.find((t) => t.id === p.soldTo)?.short}</small><b>${money(p.price)}</b></li>`)}</ol></section>`}
+    </aside>
+    <${Takeover} state=${state} players=${players} />
   </div>`;
 }

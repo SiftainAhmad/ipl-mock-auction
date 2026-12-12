@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '/vendor/htm.js';
-import { money, ROLE, Avatar, Tags, TeamBadge, Brand, Icon, Modal, Confirm } from '/js/ui.js';
-import { PlayerStage, TeamStrip, BidTrail, BidBar, HostBar, SetList, useSounds, myRtmTurn } from '/js/live.js';
+import { money, ROLE, Avatar, Cutout, Tags, TeamBadge, Brand, Icon, Modal, Confirm, tint, useWide } from '/js/ui.js';
+import { PlayerStage, Takeover, TeamStrip, MyLine, BidTrail, BidBar, HostBar, useSounds, myRtmTurn } from '/js/live.js';
 import { Lobby, PlayersAdmin, Settings, Retention, Invite } from '/js/setup.js';
 import { isMuted, toggleMute } from '/js/sound.js';
 
@@ -10,6 +10,8 @@ export function Room({ meta, room, token, leave }) {
   const [muted, setMuted] = useState(isMuted());
   const [menu, setMenu] = useState(false);
   const [pins, setPins] = useState(false);
+  const [team, setTeam] = useState(state.me.teamId);
+  const wide = useWide();
   const before = useRef(state.phase);
   const rtmTurn = myRtmTurn(state);
   useSounds(state);
@@ -26,54 +28,60 @@ export function Room({ meta, room, token, leave }) {
   const { host } = state.me;
   const main = { lobby: 'Lobby', retention: 'Retain', live: 'Auction', accel_select: 'Unsold', finished: 'Results' }[state.phase];
   const tabs = [
-    ['main', state.phase === 'lobby' ? 'home' : 'gavel', main],
-    ['teams', 'squads', 'Squads'],
-    ['players', 'list', 'Players'],
-    ...(host ? [['settings', 'rules', 'Rules']] : []),
+    ['main', main],
+    ['teams', 'Squads'],
+    ['players', 'Players'],
+    ...(host ? [['settings', 'Rules']] : []),
   ];
   const live = tab === 'main' && state.phase === 'live';
+  const openTeam = (id) => { setTeam(id); setTab('teams'); };
+  const nav = html`<nav>${tabs.map(([id, label]) => html`<button key=${id} class=${tab === id ? 'on' : ''} aria-current=${tab === id ? 'page' : undefined}
+    onClick=${() => setTab(id)}>${label}</button>`)}</nav>`;
+  const bidBar = tab === 'main' && html`<${BidBar} state=${state} players=${players} act=${act} />`;
 
-  return html`<div class="room">
+  return html`<div class="room ${live ? 'islive' : ''}">
     <header class="top">
-      <button class="icon brandbtn" aria-label="Home" onClick=${() => { location.hash = '/'; }}><${Brand} height=${30} /></button>
-      <div class="grow"><b>${state.name}</b><small>Room ${state.code}${host ? ' · Host' : ''}</small></div>
-      <span class="dot ${online ? 'on' : ''}" title=${online ? 'Connected' : 'Reconnecting'}></span>
+      <button class="brandbox" aria-label="Home" onClick=${() => { location.hash = '/'; }}><${Brand} height=${28} /></button>
+      <div class="grow title"><b>${state.name}</b><small>Room ${state.code}${host ? ', host' : ''}</small></div>
+      ${wide && nav}
       <button class="icon" aria-label=${muted ? 'Unmute' : 'Mute'} onClick=${() => setMuted(toggleMute())}><${Icon} name=${muted ? 'mute' : 'sound'} /></button>
       <button class="icon" aria-label="Menu" onClick=${() => setMenu(true)}><${Icon} name="menu" /></button>
     </header>
-    ${!online && html`<div class="banner">Connection lost. Trying to reconnect…</div>`}
+    ${!online && html`<div class="banner" role="alert">Connection lost. Trying to reconnect…</div>`}
 
-    <div class="content ${live ? 'live' : ''} ${live && state.me.teamId ? 'bidding' : ''}">
+    <div class="content">
       ${tab === 'main' && state.phase === 'lobby' && html`<${Lobby} meta=${meta} room=${room} token=${token} />`}
       ${tab === 'main' && state.phase === 'retention' && html`<${Retention} room=${room} />`}
       ${live && html`<div class="livegrid">
-        <div class="stack tight">
-          <${PlayerStage} state=${state} players=${players} />
-          <${HostBar} state=${state} players=${players} act=${act} />
-          <${TeamStrip} state=${state} players=${players} />
-          ${!host && html`<${SetList} state=${state} players=${players} act=${act} />`}
+        <div class="block">
+          <${PlayerStage} state=${state} players=${players} act=${act} />
+          ${wide && bidBar}
+          <${MyLine} state=${state} players=${players} />
+          ${!wide && html`<${TeamStrip} state=${state} players=${players} onPick=${openTeam} />`}
+          <${HostBar} state=${state} act=${act} />
         </div>
-        <aside class="desk"><${BidTrail} state=${state} /><${Feed} state=${state} /></aside>
+        ${wide && html`<aside>
+          <${TeamStrip} state=${state} players=${players} onPick=${openTeam} />
+          ${state.current?.history.length ? html`<section><h3>Bids</h3><${BidTrail} state=${state} /></section>` : ''}
+          <${Feed} state=${state} />
+        </aside>`}
       </div>`}
       ${tab === 'main' && state.phase === 'accel_select' && html`<${Unsold} state=${state} players=${players} act=${act} />`}
-      ${tab === 'main' && state.phase === 'finished' && html`<${Results} state=${state} players=${players} act=${act} token=${token} />`}
-      ${tab === 'teams' && html`<${Squads} state=${state} players=${players} act=${act} />`}
+      ${tab === 'main' && state.phase === 'finished' && html`<${Results} state=${state} players=${players} act=${act} token=${token} onPick=${openTeam} />`}
+      ${tab === 'teams' && html`<${Squads} state=${state} players=${players} act=${act} open=${team} setOpen=${setTeam} />`}
       ${tab === 'players' && html`<${PlayersAdmin} room=${room} token=${token} />`}
       ${tab === 'settings' && host && html`<${Settings} room=${room} />`}
     </div>
 
-    <footer class="dock">
-      ${tab === 'main' && html`<${BidBar} state=${state} players=${players} act=${act} />`}
-      <nav>${tabs.map(([id, icon, label]) => html`<button key=${id} class=${tab === id ? 'on' : ''} onClick=${() => setTab(id)}>
-        <${Icon} name=${icon} />${label}</button>`)}</nav>
-    </footer>
+    ${!wide && html`<footer class="dock">${bidBar}${nav}</footer>`}
+    ${tab === 'main' && html`<${Takeover} state=${state} players=${players} />`}
 
     ${menu && html`<${Modal} title="Menu" onClose=${() => setMenu(false)}>
-      <div class="stack">
-        ${host && html`<button class="btn gold block" onClick=${() => { setMenu(false); setPins(true); }}>Team PINs and invite</button>`}
-        <a class="btn block" href="/api/export?token=${token}">Download Excel</a>
-        <a class="btn block" href="#/screen/${state.code}" target="_blank" rel="noopener">Big-screen view</a>
-        <button class="btn ghost block" onClick=${() => { setMenu(false); leave(); }}>Switch team / leave</button>
+      <div class="menu">
+        ${host && html`<button onClick=${() => { setMenu(false); setPins(true); }}>Team PINs and invite</button>`}
+        <a href="/api/export?token=${token}">Download Excel</a>
+        <a href="#/screen/${state.code}" target="_blank" rel="noopener">Open the TV view</a>
+        <button onClick=${() => { setMenu(false); leave(); }}>Switch team or leave</button>
       </div>
     </${Modal}>`}
     ${pins && host && html`<${Pins} meta=${meta} state=${state} onClose=${() => setPins(false)} />`}
@@ -82,26 +90,26 @@ export function Room({ meta, room, token, leave }) {
 
 function Pins({ meta, state, onClose }) {
   return html`<${Modal} title="Team PINs" onClose=${onClose}>
-    <div class="stack tight">
-      ${state.teams.map((t) => html`<div key=${t.id} class="prow">
-        <${TeamBadge} t=${t} /><div class="grow"><b>${t.name}</b><small>${t.online.length ? `Online: ${t.online.join(', ')}` : 'Not joined yet'}</small></div>
-        <b class="code">${t.pin}</b></div>`)}
+    <div class="stack">
+      <div>${state.teams.map((t) => html`<div key=${t.id} class="prow">
+        <${TeamBadge} t=${t} size=${40} /><div class="grow"><b>${t.name}</b><small>${t.online.length ? `Online: ${t.online.join(', ')}` : 'Not joined yet'}</small></div>
+        <b class="code">${t.pin}</b></div>`)}</div>
       <${Invite} meta=${meta} state=${state} />
-      <button class="btn gold block" onClick=${onClose}>Done</button>
+      <button class="btn main block" onClick=${onClose}>Done</button>
     </div>
   </${Modal}>`;
 }
 
 function Feed({ state }) {
   const items = state.log.filter((e) => e.type !== 'bid').slice(-10).reverse();
-  return html`<div class="card feed"><h3>Latest</h3>${items.map((e, i) => html`<p key=${e.at + '' + i} class=${e.type}>${e.text}</p>`)}</div>`;
+  return html`<section class="feed"><h3>Latest</h3>${items.map((e, i) => html`<p key=${e.at + '' + i} class=${e.type}>${e.text}</p>`)}</section>`;
 }
 
 // Every team at a glance: players per role against the minimum, and how many more to buy.
 function Summary({ state, players, open, onPick }) {
   const roles = Object.keys(ROLE);
   const { squadMin, squadMax, roleMin, overseasMax } = state.settings;
-  return html`<div class="card table">
+  return html`<div class="table">
     <table>
       <thead><tr><th>Team</th><th>Players</th>${roles.map((r) => html`<th key=${r}>${r}</th>`)}<th>OS</th><th>Need</th><th>Left</th></tr></thead>
       <tbody>${state.teams.map((t) => {
@@ -110,7 +118,7 @@ function Summary({ state, players, open, onPick }) {
         const need = Math.max(squadMin - q.length, roles.reduce((n, r) => n + Math.max(0, roleMin[r] - count(r)), 0), 0);
         const os = q.filter((p) => p.overseas).length;
         return html`<tr key=${t.id} class=${t.id === open ? 'on' : ''} onClick=${() => onPick(t.id)}>
-          <th><${TeamBadge} t=${t} size=${22} />${t.short}</th>
+          <th><${TeamBadge} t=${t} size=${26} />${t.short}</th>
           <td>${q.length}</td>
           ${roles.map((r) => html`<td key=${r} class=${count(r) < roleMin[r] ? 'short' : 'ok'}>${count(r)}/${roleMin[r]}</td>`)}
           <td class=${os >= overseasMax ? 'short' : ''}>${os}</td>
@@ -123,32 +131,38 @@ function Summary({ state, players, open, onPick }) {
   </div>`;
 }
 
-function Squads({ state, players, act }) {
-  const [open, setOpen] = useState(state.me.teamId || state.teams[0]?.id);
+function Squads({ state, players, act, open, setOpen }) {
   const t = state.teams.find((x) => x.id === open) || state.teams[0];
   const detail = useRef(null);
   if (!t) return html`<p class="empty">No teams yet.</p>`;
   const q = players.filter((p) => p.soldTo === t.id).sort((a, b) => b.price - a.price);
   const canCancel = state.me.host && ['live', 'accel_select', 'finished'].includes(state.phase);
-  const pick = (id) => { setOpen(id); setTimeout(() => detail.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); };
-  return html`<div class="page">
-    <${Summary} state=${state} players=${players} open=${t.id} onPick=${pick} />
-    <div class="card teamhead" ref=${detail} style=${{ '--c': t.color }}>
-      <${TeamBadge} t=${t} size=${48} />
-      <div class="grow"><h2>${t.name}</h2><small>${q.length}/${state.settings.squadMax} players · spent ${money(t.spent)} · left ${money(t.left)} · RTM ${t.rtmLeft}</small></div>
-    </div>
-    ${!q.length && html`<p class="empty">No players yet.</p>`}
-    ${Object.keys(ROLE).map((r) => {
+  const pick = (id) => { setOpen(id); setTimeout(() => detail.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); };
+  return html`<div class="page wide">
+    <section class="cover" ref=${detail} style=${tint(t)} key=${t.id}>
+      <${TeamBadge} t=${t} size=${112} on />
+      <h2>${t.name}</h2>
+      <dl>
+        <div><dt>Players</dt><dd>${q.length}<i>/${state.settings.squadMax}</i></dd></div>
+        <div><dt>Spent</dt><dd>${money(t.spent)}</dd></div>
+        <div><dt>Left</dt><dd>${money(t.left)}</dd></div>
+        <div><dt>RTM</dt><dd>${t.rtmLeft}</dd></div>
+      </dl>
+    </section>
+    <div class="tabs">${state.teams.map((x) => html`<button key=${x.id} class="tab ${x.id === t.id ? 'on' : ''}" onClick=${() => setOpen(x.id)}>${x.short}</button>`)}</div>
+    ${!q.length && html`<p class="empty">${t.short} have not bought anyone yet.</p>`}
+    <div class="roster">${Object.keys(ROLE).map((r) => {
       const list = q.filter((p) => p.role === r);
-      return list.length ? html`<section key=${r}><h3>${ROLE[r]}s <span class="count">${list.length}</span></h3>
+      return list.length ? html`<section key=${r}><h3>${ROLE[r]}s <i>${list.length}</i></h3>
         ${list.map((p) => html`<div key=${p.id} class="prow">
-          <${Avatar} p=${p} />
-          <div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
-          <div class="right"><b>${money(p.price)}</b><small>${p.via === 'retained' ? 'Retained' : p.via === 'rtm' ? 'RTM' : 'Auction'}</small></div>
-          ${canCancel && p.via !== 'retained' && html`<${Confirm} class="btn small" ask="Sure?" onYes=${() => act('cancel', { playerId: p.id })}><${Icon} name="undo" size=${16} /></${Confirm}>`}
+          <${Avatar} p=${p} size=${52} />
+          <div class="grow"><b>${p.name}</b><small>${[p.overseas && 'Overseas', p.via === 'retained' ? 'Retained' : p.via === 'rtm' ? 'RTM' : ''].filter(Boolean).join(', ')}</small></div>
+          <b class="num">${money(p.price)}</b>
+          ${canCancel && p.via !== 'retained' && html`<${Confirm} class="icon" label="Cancel this sale" ask="Sure?" onYes=${() => act('cancel', { playerId: p.id })}><${Icon} name="undo" size=${18} /></${Confirm}>`}
         </div>`)}
       </section>` : null;
-    })}
+    })}</div>
+    <section><h3>All teams</h3><${Summary} state=${state} players=${players} open=${t.id} onPick=${pick} /></section>
   </div>`;
 }
 
@@ -160,17 +174,17 @@ function Unsold({ state, players, act }) {
   const [discount, setDiscount] = useState(0);
   const flip = (id) => setPicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   return html`<div class="page">
-    <h2>Unsold players</h2>
+    <h1>Unsold players</h1>
     ${!state.me.host && html`<p class="muted">The host is choosing who comes back. Tell them who you want!</p>`}
     ${!list.length && html`<p class="empty">Nobody is unsold.</p>`}
-    ${state.me.host && html`<div class="card stack">
-      <div class="row wrap">
-        <button class="btn small" onClick=${() => setPicked(new Set(eligible.map((p) => p.id)))}>Select all (${eligible.length})</button>
-        <button class="btn small" onClick=${() => setPicked(new Set())}>Clear</button>
+    ${state.me.host && html`<div class="actions">
+      <div class="row wrap between">
+        <button class="btn small" onClick=${() => setPicked(new Set(eligible.map((p) => p.id)))}>Select all ${eligible.length}</button>
+        ${picked.size > 0 && html`<button class="btn small" onClick=${() => setPicked(new Set())}>Clear</button>`}
         <label class="inline">Cut base price by <input type="number" min="0" max="90" value=${discount} onInput=${(e) => setDiscount(e.target.value)} />%</label>
       </div>
       <div class="row">
-        <button class="btn gold grow" disabled=${!picked.size} onClick=${() => act('accel', { ids: [...picked], discount: Number(discount) })}>Start accelerated round (${picked.size})</button>
+        <button class="btn main grow" disabled=${!picked.size} onClick=${() => act('accel', { ids: [...picked], discount: Number(discount) })}>Start accelerated round${picked.size ? `, ${picked.size} players` : ''}</button>
         <${Confirm} class="btn danger" onYes=${() => act('finish')}>Finish</${Confirm}>
       </div></div>`}
     ${list.map((p) => {
@@ -185,22 +199,27 @@ function Unsold({ state, players, act }) {
     ${skipped.length > 0 && html`<h3>Skipped</h3>`}
     ${skipped.map((p) => html`<div key=${p.id} class="prow">
       <${Avatar} p=${p} /><div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div><b>${money(p.base)}</b>
-      ${state.me.host && html`<button class="btn small gold" onClick=${() => act('bringBack', { playerId: p.id })}>Bring back</button>`}
+      ${state.me.host && html`<button class="btn small main" onClick=${() => act('bringBack', { playerId: p.id })}>Bring back</button>`}
     </div>`)}
   </div>`;
 }
 
-function Results({ state, players, act, token }) {
+function Results({ state, players, act, token, onPick }) {
   const bought = players.filter((p) => p.status === 'sold').sort((a, b) => b.price - a.price);
   const teamOf = (p) => state.teams.find((t) => t.id === p.soldTo);
-  return html`<div class="page">
-    <div class="hero small"><${Brand} height=${60} /><h2>Auction complete</h2></div>
-    <a class="btn gold block" href="/api/export?token=${token}">Download full report (Excel)</a>
-    ${state.me.host && html`<${Confirm} class="btn ghost block" onYes=${() => act('reopen')}>Reopen auction</${Confirm}>`}
-    <${TeamStrip} state=${state} players=${players} />
-    <h3>Biggest buys</h3>
-    ${bought.slice(0, 8).map((p, i) => html`<div key=${p.id} class="prow">
-      <span class="rank">${i + 1}</span><${Avatar} p=${p} />
-      <div class="grow"><b>${p.name}</b><small>${teamOf(p)?.name}</small></div><b>${money(p.price)}</b></div>`)}
+  const [best, ...rest] = bought.slice(0, 9);
+  return html`<div class="page wide">
+    <div class="row between"><h1>Auction complete</h1>
+      <div class="row"><a class="btn main" href="/api/export?token=${token}">Download Excel report</a>
+        ${state.me.host && html`<${Confirm} class="btn" onYes=${() => act('reopen')}>Reopen auction</${Confirm}>`}</div></div>
+    ${best && html`<section class="cover hero" style=${tint(teamOf(best))}>
+      <${Cutout} p=${best} />
+      <div><${TeamBadge} t=${teamOf(best)} size=${72} on /><p>Biggest buy</p><h2>${best.name}</h2><strong>${money(best.price)}</strong></div>
+    </section>`}
+    <div class="columns">
+      ${rest.length > 0 && html`<section><h3>Next biggest</h3>${rest.map((p) => html`<div key=${p.id} class="prow">
+        <${Avatar} p=${p} size=${52} /><div class="grow"><b>${p.name}</b><small>${teamOf(p)?.name}</small></div><b class="num">${money(p.price)}</b></div>`)}</section>`}
+      <section class="rows"><h3>Squads</h3><${TeamStrip} state=${state} players=${players} onPick=${onPick} /></section>
+    </div>
   </div>`;
 }

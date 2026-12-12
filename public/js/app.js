@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect, useRef, useCallback } from '/vendor/htm.js';
-import { api, toast, Toasts, TeamBadge, Modal, Brand, Icon, setLogos } from '/js/ui.js';
+import { api, toast, Toasts, TeamBadge, Modal, Brand, Icon, setLogos, tint } from '/js/ui.js';
 import { Room } from '/js/room.js';
 import { Screen } from '/js/screen.js';
 
@@ -35,48 +35,58 @@ function Home({ meta }) {
   };
 
   return html`<main class="home">
-    <div class="hero">
-      <${Brand} height=${74} />
-      <h1>Weekend <em>Auction</em></h1>
-      <p>Your own IPL auction night.</p>
+    <div class="masthead">
+      <div class="stripes" aria-hidden="true">${meta.franchises.map((f) => html`<i key=${f.code} style=${tint(f)}><${TeamBadge} t=${f} size=${64} on /></i>`)}</div>
+      <h1>Weekend <span>Auction</span></h1>
     </div>
 
-    <form class="card join-code" onSubmit=${(e) => { e.preventDefault(); if (code.length === 5) go(`/room/${code}`); }}>
-      <label for="code">Have a room code?</label>
-      <div class="row">
-        <input id="code" value=${code} maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE"
-          onInput=${(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
-        <button class="btn gold" disabled=${code.length !== 5}>Join</button>
-      </div>
-    </form>
-
-    ${meta.local && html`<section>
-      <div class="row between">
-        <h2>Your auctions</h2>
+    <div class="desk">
+      <form class="join-code" onSubmit=${(e) => { e.preventDefault(); if (code.length === 5) go(`/room/${code}`); }}>
+        <label for="code">Join with a room code</label>
         <div class="row">
-          <label class="btn ghost">Import Excel<input type="file" accept=".xlsx" hidden onChange=${importFile} /></label>
-          <button class="btn gold" onClick=${() => setCreating(true)}>New auction</button>
+          <input id="code" value=${code} maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE"
+            onInput=${(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+          <button class="btn main" disabled=${code.length !== 5}>Join</button>
         </div>
-      </div>
-      ${sessions?.length === 0 && html`<p class="empty">No auctions yet. Create your first one.</p>`}
-      ${sessions?.map((s) => html`<${SessionCard} key=${s.id} s=${s} onDelete=${() => remove(s.id)} />`)}
-    </section>`}
+      </form>
+
+      ${meta.local && html`<section>
+        <div class="row between">
+          <h2>Your auctions</h2>
+          <div class="row">
+            <label class="btn">Import Excel<input type="file" accept=".xlsx" hidden onChange=${importFile} /></label>
+            <button class="btn main" onClick=${() => setCreating(true)}>New auction</button>
+          </div>
+        </div>
+        ${sessions?.length === 0 && html`<p class="empty">No auctions yet. Create one to get a room code for your friends.</p>`}
+        ${sessions?.map((s) => html`<${SessionCard} key=${s.id} s=${s} onDelete=${() => remove(s.id)} />`)}
+      </section>`}
+    </div>
     ${creating && html`<${Create} meta=${meta} onClose=${() => setCreating(false)} />`}
   </main>`;
 }
 
+// Team picker shared by the create and join forms.
+function Franchises({ teams, isOn, onPick }) {
+  const any = teams.some(isOn);
+  return html`<div class="franchises ${any ? 'choosing' : ''}">${teams.map((t) => html`<button type="button" key=${t.id || t.code} style=${tint(t)}
+    class="franchise ${isOn(t) ? 'on' : ''}" aria-pressed=${isOn(t)} onClick=${() => onPick(t)}>
+    <${TeamBadge} t=${t} size=${52} on /><b>${t.short || t.code}</b><small>${t.name}</small>
+    ${isOn(t) && html`<span class="tick"><${Icon} name="check" size=${16} /></span>`}</button>`)}</div>`;
+}
+
 function SessionCard({ s, onDelete }) {
   const [sure, setSure] = useState(false);
-  return html`<div class="card session">
-    <div class="grow" onClick=${() => go(`/room/${s.code}`)}>
+  return html`<div class="session">
+    <button class="open" onClick=${() => go(`/room/${s.code}`)}>
       <strong>${s.name}</strong>
-      <small><span class="pill ${s.phase}">${PHASE[s.phase]}</span> ${s.code} · ${s.sold} sold · ${new Date(s.updatedAt).toLocaleDateString()}</small>
-      <div class="row wrap">${s.teams.map((t) => html`<${TeamBadge} key=${t.id} t=${t} size=${28} />`)}</div>
-    </div>
-    <button class="btn gold" onClick=${() => go(`/room/${s.code}`)}>${s.phase === 'lobby' ? 'Open' : 'Resume'}</button>
-    <button class="icon" aria-label="Delete auction" onClick=${() => setSure(true)}><${Icon} name="trash" /></button>
+      <small><b class=${s.phase}>${PHASE[s.phase]}</b>, ${s.sold} sold, room ${s.code}, ${new Date(s.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</small>
+      <span class="row wrap">${s.teams.map((t) => html`<${TeamBadge} key=${t.id} t=${t} size=${32} />`)}</span>
+    </button>
+    <button class="btn" onClick=${() => go(`/room/${s.code}`)}>${s.phase === 'lobby' || s.phase === 'finished' ? 'Open' : 'Resume'}</button>
+    <button class="icon" aria-label="Delete auction" onClick=${() => setSure(true)}><${Icon} name="trash" size=${18} /></button>
     ${sure && html`<${Modal} title="Delete this auction?" onClose=${() => setSure(false)}>
-      <p>"${s.name}" will be removed from the list. A last copy stays in the <code>data/backups</code> folder.</p>
+      <p class="gap">"${s.name}" will be removed from the list. A last copy stays in the <code>data/backups</code> folder.</p>
       <button class="btn danger block" onClick=${() => { setSure(false); onDelete(); }}>Delete</button>
     </${Modal}>`}
   </div>`;
@@ -93,16 +103,12 @@ function Create({ meta, onClose }) {
       go(`/room/${code}`);
     } catch (err) { toast(err.message); }
   };
-  return html`<${Modal} title="New auction" onClose=${onClose}>
+  return html`<${Modal} title="New auction" onClose=${onClose} wide>
     <form onSubmit=${submit} class="stack">
       <label>Name<input value=${name} maxlength="60" onInput=${(e) => setName(e.target.value)} /></label>
       <span class="label">Which franchises are playing? (you can change this later)</span>
-      <div class="franchises">
-        ${meta.franchises.map((f) => html`<button type="button" key=${f.code} style=${{ '--c': f.color }}
-          class="franchise ${picked.includes(f.code) ? 'on' : ''}" onClick=${() => flip(f.code)}>
-          <${TeamBadge} t=${f} size=${40} /><b>${f.code}</b><small>${f.name}</small></button>`)}
-      </div>
-      <button class="btn gold block">Create auction</button>
+      <${Franchises} teams=${meta.franchises} isOn=${(f) => picked.includes(f.code)} onPick=${(f) => flip(f.code)} />
+      <button class="btn main block">Create auction</button>
     </form>
   </${Modal}>`;
 }
@@ -128,25 +134,21 @@ function Join({ meta, code, onJoined }) {
 
   if (error) return html`<main class="home"><p class="empty">${error}</p><button class="btn" onClick=${() => go('/')}>Back</button></main>`;
   if (!room) return html`<main class="home"><p class="empty">Loading…</p></main>`;
-  return html`<main class="home">
-    ${meta.local && html`<button class="btn ghost" onClick=${() => go('/')}>← Back</button>`}
-    <div class="center"><${Brand} height=${64} /></div>
-    <h2 class="center">${room.name}</h2>
-    <form class="card stack" onSubmit=${(e) => { e.preventDefault(); join({ teamId, pin, ...(asHost ? { hostPin } : {}) }); }}>
-      <label>Your name<input value=${name} maxlength="24" placeholder="e.g. Arman" onInput=${(e) => setName(e.target.value)} /></label>
+  return html`<main class="home join">
+    <header class="top"><span class="brandbox"><${Brand} height=${28} /></span><span class="grow"></span>
+      ${meta.local && html`<button class="btn small" onClick=${() => go('/')}>All auctions</button>`}</header>
+    <h1>${room.name}</h1>
+    <form class="stack loose" onSubmit=${(e) => { e.preventDefault(); join({ teamId, pin, ...(asHost ? { hostPin } : {}) }); }}>
+      <label>Your name<input value=${name} maxlength="24" autocomplete="nickname" onInput=${(e) => setName(e.target.value)} /></label>
       <span class="label">Pick your team</span>
       ${!room.teams.length && html`<p class="empty">The host has not added teams yet.</p>`}
-      <div class="franchises">
-        ${room.teams.map((t) => html`<button type="button" key=${t.id} style=${{ '--c': t.color }}
-          class="franchise ${teamId === t.id ? 'on' : ''}" onClick=${() => setTeamId(teamId === t.id ? '' : t.id)}>
-          <${TeamBadge} t=${t} size=${40} /><b>${t.short}</b><small>${t.name}</small></button>`)}
-      </div>
+      <${Franchises} teams=${room.teams} isOn=${(t) => teamId === t.id} onPick=${(t) => setTeamId(teamId === t.id ? '' : t.id)} />
       ${!meta.local && teamId && html`<label>Team PIN (ask the host)<input value=${pin} inputmode="numeric" maxlength="8" onInput=${(e) => setPin(e.target.value)} /></label>`}
-      ${!meta.local && html`<label class="check"><input type="checkbox" checked=${asHost} onChange=${(e) => setAsHost(e.target.checked)} /> I am the host (co-host)</label>`}
+      ${!meta.local && html`<label class="check"><input type="checkbox" checked=${asHost} onChange=${(e) => setAsHost(e.target.checked)} /> I am hosting this auction</label>`}
       ${!meta.local && asHost && html`<label>Host PIN<input value=${hostPin} inputmode="numeric" maxlength="8" onInput=${(e) => setHostPin(e.target.value)} /></label>`}
-      <button class="btn gold block" disabled=${!teamId && !(meta.local || asHost)}>
+      <button class="btn main block big" disabled=${!teamId && !(meta.local || asHost)}>
         ${teamId ? 'Enter the auction' : meta.local ? 'Enter as host only' : asHost ? 'Enter as host' : 'Pick a team'}</button>
-      <button type="button" class="btn ghost block" onClick=${() => go(`/screen/${code}`)}>Open big-screen view</button>
+      <button type="button" class="link" onClick=${() => go(`/screen/${code}`)}>Open the TV view instead</button>
     </form>
   </main>`;
 }

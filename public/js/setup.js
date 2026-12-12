@@ -1,6 +1,6 @@
 // Everything before the first bid: lobby and teams, player list, rules, retention.
 import { html, useState, useMemo } from '/vendor/htm.js';
-import { money, ROLE, api, toast, Avatar, Tags, TeamBadge, Modal, Confirm, Icon } from '/js/ui.js';
+import { money, ROLE, about, api, toast, Avatar, Cutout, Tags, TeamBadge, Modal, Confirm, Icon, tint } from '/js/ui.js';
 import { quickPick } from '/js/pick.js';
 
 const copy = async (text) => {
@@ -12,13 +12,13 @@ export function Invite({ meta, state }) {
   const link = base && `${base}/#/room/${state.code}`;
   const message = [`🏏 ${state.name}`, link ? `Join: ${link}` : `Room code: ${state.code}`, '',
     ...state.teams.map((t) => `${t.name}: PIN ${t.pin}`)].join('\n');
-  return html`<div class="card stack invite">
-    <h3>Invite friends</h3>
-    ${link ? html`<p class="link">${link}</p>` : html`<p class="muted">No public link yet. Close the app window and start it with <code>start.bat</code> to get one.</p>`}
-    <p>Room code <b class="code">${state.code}</b> · Host PIN <b class="code">${state.hostPin}</b></p>
-    <button class="btn gold block" onClick=${() => copy(message)}>Copy invite with team PINs</button>
-    ${meta.lan?.length ? html`<small class="muted">Same Wi-Fi: ${meta.lan[0]}</small>` : ''}
-  </div>`;
+  return html`<section class="invite">
+    <h2>Invite friends</h2>
+    ${link ? html`<p class="link">${link}</p>` : html`<p class="muted">There is no public link yet. Close the app window and start it with <code>start.bat</code> to get one.</p>`}
+    <dl><div><dt>Room code</dt><dd class="code">${state.code}</dd></div><div><dt>Host PIN</dt><dd class="code">${state.hostPin}</dd></div></dl>
+    <button class="btn main block" onClick=${() => copy(message)}>Copy invite with team PINs</button>
+    ${meta.lan?.length ? html`<small>On the same Wi-Fi: ${meta.lan[0]}</small>` : ''}
+  </section>`;
 }
 
 export function Lobby({ meta, room }) {
@@ -27,29 +27,33 @@ export function Lobby({ meta, room }) {
   const [editing, setEditing] = useState(null);
   const [pool, setPool] = useState(false);
   const taken = new Set(state.teams.map((t) => t.franchise));
-  return html`<div class="page">
-    ${host && html`<${Invite} meta=${meta} state=${state} />`}
-    <h2>Teams <span class="count">${state.teams.length}/10</span></h2>
-    ${state.teams.map((t) => html`<div key=${t.id} class="prow team" style=${{ '--c': t.color }}>
-      <${TeamBadge} t=${t} size=${44} />
-      <div class="grow"><b>${t.name}</b><small>${t.online.length ? `Online: ${t.online.join(', ')}` : 'Waiting to join'}${host ? ` · PIN ${t.pin}` : ''}</small></div>
-      ${host && html`<button class="btn small" onClick=${() => setEditing(t)}>Edit</button>`}
-    </div>`)}
-    ${host && state.teams.length < 10 && html`<div class="franchises small">
-      ${meta.franchises.filter((f) => !taken.has(f.code)).map((f) => html`<button key=${f.code} class="franchise" style=${{ '--c': f.color }}
-        onClick=${() => act('team.add', { franchise: f.code })}><b>＋ ${f.code}</b></button>`)}
-      <button class="franchise" style=${{ '--c': '#94a3b8' }} onClick=${() => act('team.add', {})}><b>＋ Custom</b></button>
-    </div>`}
-    <div class="card stack">
-      <p><b>${players.filter((p) => p.status === 'pool').length} players</b> will be auctioned · purse ${money(state.settings.purse)} each.</p>
-      ${host && html`<button class="btn block" onClick=${() => setPool(true)}>Choose which players are in the auction</button>`}
-    </div>
+  return html`<div class="page wide lobby">
+    <section>
+      <h1>Teams <i>${state.teams.length} of 10</i></h1>
+      <div>${state.teams.map((t) => html`<div key=${t.id} class="prow team">
+        <${TeamBadge} t=${t} size=${56} />
+        <div class="grow"><b>${t.name}</b><small>${t.online.length ? html`<span class="online">${t.online.join(', ')} joined</span>` : 'Waiting to join'}</small></div>
+        ${host && html`<span class="code">${t.pin}</span><button class="btn small" onClick=${() => setEditing(t)}>Edit</button>`}
+      </div>`)}</div>
+      ${host && state.teams.length < 10 && html`<div><h3>Add a team</h3><div class="row wrap">
+        ${meta.franchises.filter((f) => !taken.has(f.code)).map((f) => html`<button key=${f.code} class="btn" title=${f.name}
+          onClick=${() => act('team.add', { franchise: f.code })}><${TeamBadge} t=${f} size=${24} />${f.code}</button>`)}
+        <button class="btn" onClick=${() => act('team.add', {})}>Custom team</button>
+      </div></div>`}
+    </section>
+    <aside>
+      ${host && html`<${Invite} meta=${meta} state=${state} />`}
+      <section>
+        <h2>${players.filter((p) => p.status === 'pool').length} players, ${money(state.settings.purse)} each</h2>
+        ${host && html`<button class="btn block" onClick=${() => setPool(true)}>Choose the players</button>`}
+        ${host
+          ? html`<button class="btn main block big" disabled=${state.teams.length < 2}
+              onClick=${() => act(state.settings.retentionEnabled ? 'retention.open' : 'start')}>
+              ${state.teams.length < 2 ? 'Add at least 2 teams' : state.settings.retentionEnabled ? 'Open retention' : 'Start auction'}</button>`
+          : html`<p class="muted">The auction begins when the host starts it.</p>`}
+      </section>
+    </aside>
     ${pool && html`<${PoolPicker} state=${state} players=${players} act=${act} onClose=${() => setPool(false)} />`}
-    ${host
-      ? html`<button class="btn gold block big" disabled=${state.teams.length < 2}
-          onClick=${() => act(state.settings.retentionEnabled ? 'retention.open' : 'start')}>
-          ${state.teams.length < 2 ? 'Add at least 2 teams' : state.settings.retentionEnabled ? 'Open retention →' : 'Start auction →'}</button>`
-      : html`<p class="empty">Waiting for the host to start…</p>`}
     ${editing && html`<${TeamEditor} team=${editing} act=${act} onClose=${() => setEditing(null)} />`}
   </div>`;
 }
@@ -67,7 +71,7 @@ function TeamEditor({ team, act, onClose }) {
       <div class="row"><label class="grow">Short<input ...${field('short')} maxlength="5" /></label><label>Colour<input type="color" ...${field('color')} /></label></div>
       <div class="row"><label class="grow">PIN (4-8 digits)<input ...${field('pin')} inputmode="numeric" maxlength="8" /></label>
         <label class="grow">Purse (Cr)<input type="number" step="0.5" ...${field('purse')} /></label></div>
-      <button class="btn gold block">Save</button>
+      <button class="btn main block">Save</button>
       <${Confirm} class="btn danger block" onYes=${async () => { if (await act('team.remove', { id: team.id })) onClose(); }}>Remove team</${Confirm}>
     </form>
   </${Modal}>`;
@@ -93,7 +97,7 @@ function PoolPicker({ state, players, act, onClose }) {
     }
   };
   return html`<${Modal} title="Players in this auction" onClose=${onClose} wide>
-    <div class="stack tight">
+    <div class="stack">
       <div class="row"><label class="inline">How many?<input type="number" min="1" max=${free.length} value=${n} onInput=${(e) => setN(e.target.value)} /></label>
         <button class="btn grow" onClick=${() => { setPicked(new Set(quickPick(free, Number(n)))); setOnly(true); }}>Quick pick top ${n}</button></div>
       <div class="picksum"><b>${chosen.length} selected</b>${Object.keys(ROLE).map((r) => html`<span key=${r}>${r} ${chosen.filter((p) => p.role === r).length}</span>`)}
@@ -110,9 +114,9 @@ function PoolPicker({ state, players, act, onClose }) {
       </div>
       <div class="picklist">${list.map((p) => html`<label key=${p.id} class="prow">
         <input type="checkbox" checked=${picked.has(p.id)} onChange=${(e) => change([p.id], e.target.checked)} />
-        <${Avatar} p=${p} size=${34} />
-        <div class="grow"><b>${p.name}</b><small>${ROLE[p.role]}${p.overseas ? ' · Overseas' : ''}</small></div><b>${money(p.base)}</b></label>`)}</div>
-      <button class="btn gold block big savebar" disabled=${!chosen.length} onClick=${save}>Use these ${chosen.length} players</button>
+        <${Avatar} p=${p} size=${40} />
+        <div class="grow"><b>${p.name}</b><small>${about(p)}</small></div><b class="num">${money(p.base)}</b></label>`)}</div>
+      <button class="btn main block big savebar" disabled=${!chosen.length} onClick=${save}>Use these ${chosen.length} players</button>
     </div>
   </${Modal}>`;
 }
@@ -127,6 +131,7 @@ export function PlayersAdmin({ room, token }) {
   const [picked, setPicked] = useState(new Set());
   const [edit, setEdit] = useState(null);
   const [sets, setSets] = useState(false);
+  const [manage, setManage] = useState(false);
 
   const list = useMemo(() => players.filter((p) => (!q || p.name.toLowerCase().includes(q.toLowerCase()))
     && (!f.set || p.set === f.set) && (!f.role || p.role === f.role) && (!f.status || p.status === f.status)), [players, q, f]);
@@ -145,13 +150,10 @@ export function PlayersAdmin({ room, token }) {
   };
 
   return html`<div class="page">
-    <div class="row between"><h2>Players <span class="count">${list.length}</span></h2>
-      ${host && html`<div class="row wrap">
-        ${['lobby', 'retention'].includes(state.phase) && html`<button class="btn small gold" onClick=${() => setPool(true)}>Choose auction pool</button>`}
-        <button class="btn small" onClick=${() => setEdit({ name: '', role: 'BAT', base: 30, set: state.sets[0].id, team: '', img: '', overseas: false, capped: true })}>Add player</button>
-        <button class="btn small" onClick=${() => setSets(true)}>Sets</button>
-        <label class="btn small">Upload Excel<input type="file" accept=".xlsx" hidden onChange=${upload} /></label>
-        <a class="btn small ghost" href="/api/template">Template</a>
+    <div class="row between"><h1>Players <i>${list.length}</i></h1>
+      ${host && html`<div class="row">
+        ${['lobby', 'retention'].includes(state.phase) && html`<button class="btn main" onClick=${() => setPool(true)}>Choose players</button>`}
+        <button class="btn" onClick=${() => setManage(true)}>Manage</button>
       </div>`}</div>
     <input type="search" placeholder="Search a player" value=${q} onInput=${(e) => { setQ(e.target.value); setLimit(60); }} />
     <div class="filters">
@@ -159,27 +161,36 @@ export function PlayersAdmin({ room, token }) {
       ${select('role', 'All roles', Object.entries(ROLE))}
       ${select('status', 'Any status', [['pool', 'To be auctioned'], ['sold', 'Sold'], ['retained', 'Retained'], ['unsold', 'Unsold'], ['skipped', 'Skipped'], ['withdrawn', 'Not in auction']])}
     </div>
-    ${host && html`<div class="row wrap bulk">
-      <button class="btn small" onClick=${() => setPicked(new Set(list.map((p) => p.id)))}>Select ${list.length}</button>
-      ${picked.size > 0 && html`
-        <button class="btn small" onClick=${() => setPicked(new Set())}>Clear (${picked.size})</button>
+    ${host && html`<div class="bulk ${picked.size ? 'active' : ''}">
+      ${picked.size === 0
+        ? html`<button class="link" onClick=${() => setPicked(new Set(list.map((p) => p.id)))}>Select all ${list.length} to change them together</button>`
+        : html`<b>${picked.size} selected</b>
         <select aria-label="Move to set" onChange=${(e) => { if (e.target.value) bulk({ set: e.target.value }); e.target.value = ''; }}>
           <option value="">Move to set…</option>${state.sets.map((s) => html`<option key=${s.id} value=${s.id}>${s.name}</option>`)}</select>
         <select aria-label="Set base price" onChange=${(e) => { if (e.target.value) bulk({ base: Number(e.target.value) }); e.target.value = ''; }}>
           <option value="">Base price…</option>${[30, 40, 50, 75, 100, 125, 150, 200].map((v) => html`<option key=${v} value=${v}>${money(v)}</option>`)}</select>
         <button class="btn small" onClick=${() => bulk({ status: 'withdrawn' })}>Remove from auction</button>
-        <button class="btn small" onClick=${() => bulk({ status: 'pool' })}>Put in auction</button>`}
+        <button class="btn small" onClick=${() => bulk({ status: 'pool' })}>Put in auction</button>
+        <button class="btn small" onClick=${() => setPicked(new Set())}>Clear</button>`}
     </div>`}
-    ${list.slice(0, limit).map((p) => {
+    <div>    ${list.slice(0, limit).map((p) => {
       const owner = state.teams.find((t) => t.id === p.soldTo);
       return html`<div key=${p.id} class="prow ${p.status === 'withdrawn' ? 'off' : ''}">
         ${host && html`<input type="checkbox" aria-label="Select ${p.name}" checked=${picked.has(p.id)} onChange=${() => flip(p.id)} />`}
-        <${Avatar} p=${p} />
-        <div class="grow" onClick=${() => host && setEdit({ ...p })}><b>${p.name}</b><${Tags} p=${p} /></div>
-        <div class="right"><b>${money(owner ? p.price : p.base)}</b><small>${owner ? owner.short : p.status === 'pool' ? state.sets.find((s) => s.id === p.set)?.name : p.status === 'withdrawn' ? 'Not in auction' : p.status}</small></div>
+        <${Avatar} p=${p} size=${52} />
+        ${host
+          ? html`<button class="grow plain" title="Edit ${p.name}" onClick=${() => setEdit({ ...p })}><b>${p.name}</b><${Tags} p=${p} /></button>`
+          : html`<div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>`}
+        <div class="right"><b class="num">${money(owner ? p.price : p.base)}</b><small>${owner ? owner.short : p.status === 'pool' ? state.sets.find((s) => s.id === p.set)?.name : p.status === 'withdrawn' ? 'Not in auction' : p.status}</small></div>
       </div>`;
-    })}
-    ${list.length > limit && html`<button class="btn block" onClick=${() => setLimit(limit + 100)}>Show more (${list.length - limit})</button>`}
+    })}</div>
+    ${list.length > limit && html`<button class="btn block" onClick=${() => setLimit(limit + 100)}>Show ${Math.min(100, list.length - limit)} more</button>`}
+    ${manage && html`<${Modal} title="Manage players" onClose=${() => setManage(false)}><div class="menu">
+      <button onClick=${() => { setManage(false); setEdit({ name: '', role: 'BAT', base: 30, set: state.sets[0].id, team: '', img: '', overseas: false, capped: true }); }}>Add a player</button>
+      <button onClick=${() => { setManage(false); setSets(true); }}>Edit sets and their order</button>
+      <label tabindex="0">Upload players from Excel<input type="file" accept=".xlsx" hidden onChange=${(e) => { setManage(false); upload(e); }} /></label>
+      <a href="/api/template">Download the Excel template</a>
+    </div></${Modal}>`}
     ${edit && html`<${PlayerEditor} init=${edit} state=${state} act=${act} onClose=${() => setEdit(null)} />`}
     ${pool && html`<${PoolPicker} state=${state} players=${players} act=${act} onClose=${() => setPool(false)} />`}
     ${sets && html`<${SetsEditor} state=${state} act=${act} onClose=${() => setSets(false)} />`}
@@ -215,7 +226,7 @@ function PlayerEditor({ init, state, act, onClose }) {
       <${Choice} label="Player type" value=${p.capped} onChange=${(capped) => setP({ ...p, capped })} options=${[[true, 'Capped'], [false, 'Uncapped']]} />
       <${Choice} label="From" value=${p.overseas} onChange=${(overseas) => setP({ ...p, overseas })} options=${[[false, 'India'], [true, 'Overseas']]} />
       <label>Photo link<input type="url" value=${p.img} onInput=${on('img')} placeholder="https://…" /></label>
-      <button class="btn gold block">Save</button>
+      <button class="btn main block">Save</button>
       ${init.id && html`<${Confirm} class="btn danger block" onYes=${async () => { if (await act('player.delete', { id: init.id })) onClose(); }}>Delete player</${Confirm}>`}
     </form>
   </${Modal}>`;
@@ -238,7 +249,7 @@ function SetsEditor({ state, act, onClose }) {
       </div>`)}
       <button class="btn" onClick=${() => setSets([...sets, { name: `Set ${sets.length + 1}` }])}>New set</button>
       <small class="muted">Players from a removed set move to the last set.</small>
-      <button class="btn gold block" onClick=${async () => { if (await act('sets.save', { sets })) onClose(); }}>Save</button>
+      <button class="btn main block" onClick=${async () => { if (await act('sets.save', { sets })) onClose(); }}>Save</button>
     </div>
   </${Modal}>`;
 }
@@ -280,36 +291,36 @@ export function Settings({ room }) {
   };
 
   return html`<form class="page" onSubmit=${save}>
-    <h2>Rules</h2>
-    <div class="card stack"><label>Auction name<input value=${f.name} maxlength="60" onInput=${(e) => setF({ ...f, name: e.target.value })} /></label></div>
-    <div class="card stack"><h3>Money and squads</h3><div class="grid2">
+    <h1>Rules</h1>
+    <div class="sect"><h3>Name</h3><label>Auction name<input value=${f.name} maxlength="60" onInput=${(e) => setF({ ...f, name: e.target.value })} /></label></div>
+    <div class="sect"><h3>Money and squads</h3><div class="stack"><div class="grid2">
       ${early ? num('purse', 'Purse per team (Cr)', 0.5) : html`<label>Purse per team (Cr)<input disabled value=${f.purse} /></label>`}
       ${num('overseasMax', 'Max overseas')}${num('squadMin', 'Min squad')}${num('squadMax', 'Max squad')}
       ${Object.entries(ROLE).map(([r, l]) => num(`role_${r}`, `Min ${l.toLowerCase()}s`))}
-    </div></div>
-    <div class="card stack"><h3>Timer</h3><div class="grid2">
+    </div></div></div>
+    <div class="sect"><h3>Timer</h3><div class="stack"><div class="grid2">
       ${num('firstBidSeconds', 'Seconds for first bid')}${num('bidSeconds', 'Seconds after each bid')}
       ${num('rtmSeconds', 'Seconds for RTM')}${num('nextDelay', 'Break between players (s)')}</div>
       ${check('autoNext', 'Bring the next player automatically')}
       ${num('maxReturns', 'Times an unsold player may return')}
-    </div>
-    <div class="card stack"><h3>Bid steps</h3>
+    </div></div>
+    <div class="sect"><h3>Bid steps</h3><div class="stack">
       ${f.steps.map((s, i) => html`<div class="row" key=${i}>
         <label class="grow">Below (Cr)<input type="number" step="0.25" value=${s.to} placeholder="no limit" disabled=${i === f.steps.length - 1} onInput=${(e) => setStep(i, 'to', e.target.value)} /></label>
         <label class="grow">Raise by (lakh)<input type="number" value=${s.step} onInput=${(e) => setStep(i, 'step', e.target.value)} /></label>
       </div>`)}
       <div class="row">
-        <button type="button" class="btn small" onClick=${() => setF({ ...f, steps: [{ to: 1, step: 5 }, ...f.steps] })}>＋ Step</button>
-        <button type="button" class="btn small" disabled=${f.steps.length < 2} onClick=${() => setF({ ...f, steps: f.steps.slice(1) })}>− Remove first</button>
+        <button type="button" class="btn small" onClick=${() => setF({ ...f, steps: [{ to: 1, step: 5 }, ...f.steps] })}>Add step</button>
+        <button type="button" class="btn small" disabled=${f.steps.length < 2} onClick=${() => setF({ ...f, steps: f.steps.slice(1) })}>Remove first</button>
       </div>
-    </div>
-    <div class="card stack"><h3>Retention and RTM</h3>
+    </div></div>
+    <div class="sect"><h3>Retention and RTM</h3><div class="stack">
       ${check('retentionEnabled', 'Retention window before the auction')}
       ${check('rtmEnabled', 'Right To Match during the auction')}
       <div class="grid2">${num('maxRetain', 'Max retained + RTM')}${num('maxRetainCapped', 'Max capped')}${num('maxRetainUncapped', 'Max uncapped')}${num('uncappedSlab', 'Uncapped price (Cr)', 0.25)}</div>
       <label>Capped prices in order (Cr)<input value=${f.slabs} onInput=${(e) => setF({ ...f, slabs: e.target.value })} /></label>
-    </div>
-    <button class="btn gold block big">Save rules</button>
+    </div></div>
+    <button class="btn main block big savebar">Save rules</button>
   </form>`;
 }
 
@@ -325,26 +336,32 @@ export function Retention({ room }) {
   const toggle = (id) => act('retention.set', { teamId: t.id, ids: picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id] });
   const waiting = state.teams.filter((x) => !x.locked);
 
-  return html`<div class="page">
-    <h2>Retention</h2>
-    <div class="chips">${state.teams.map((x) => html`<button key=${x.id} class="chip ${x.id === t.id ? 'on' : ''}" style=${{ '--c': x.color }} onClick=${() => setOpen(x.id)}>${x.locked ? '✓ ' : ''}${x.short}</button>`)}</div>
-    <div class="stats">
-      <div><small>Retained</small><b>${picked.length}/${state.settings.maxRetain}</b></div>
-      <div><small>Cost</small><b>${money(t.spent)}</b></div>
-      <div><small>Purse left</small><b>${money(t.left)}</b></div>
-      <div><small>RTM cards</small><b>${state.settings.rtmEnabled && t.franchise ? state.settings.maxRetain - picked.length : 0}</b></div>
-    </div>
-    ${mine && html`<button class="btn ${t.locked ? '' : 'gold'} block" onClick=${() => act('retention.lock', { teamId: t.id, locked: !t.locked })}>
-      ${t.locked ? 'Unlock to change' : `Lock ${t.short}'s choice`}</button>`}
-    ${host && html`<${Confirm} class="btn gold block big" ask=${waiting.length ? `${waiting.map((x) => x.short).join(', ')} not locked. Start anyway?` : 'Tap again to start'} onYes=${() => act('start')}>Start the auction →</${Confirm}>`}
+  return html`<div class="page wide">
+    <div class="tabs">${state.teams.map((x) => html`<button key=${x.id} class="tab ${x.id === t.id ? 'on' : ''}" onClick=${() => setOpen(x.id)}>${x.short}${x.locked ? html` <${Icon} name="check" size=${14} />` : ''}</button>`)}</div>
+    <section class="cover" style=${tint(t)} key=${t.id}>
+      <${TeamBadge} t=${t} size=${112} on />
+      <h2>${t.name}</h2>
+      <dl>
+        <div><dt>Retained</dt><dd>${picked.length}<i>/${state.settings.maxRetain}</i></dd></div>
+        <div><dt>Cost</dt><dd>${money(t.spent)}</dd></div>
+        <div><dt>Left</dt><dd>${money(t.left)}</dd></div>
+        <div><dt>RTM</dt><dd>${state.settings.rtmEnabled && t.franchise ? state.settings.maxRetain - picked.length : 0}</dd></div>
+      </dl>
+    </section>
     ${!t.franchise && html`<p class="empty">A custom team has no former squad, so it has nothing to retain.</p>`}
-    ${squad.map((p) => {
+    ${squad.length > 0 && mine && !t.locked && html`<p class="muted">Tap the players ${t.short} will keep, then lock the choice.</p>`}
+    <div class="tiles" style=${tint(t)}>${squad.map((p) => {
       const on = picked.includes(p.id);
-      return html`<button key=${p.id} class="prow pick ${on ? 'on' : ''}" disabled=${!mine || t.locked} onClick=${() => toggle(p.id)}>
-        <${Avatar} p=${p} />
-        <div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
-        <div class="right">${on ? html`<b>${money(p.price)}</b><small>✓ Retained</small>` : html`<small>Tap to retain</small>`}</div>
+      return html`<button key=${p.id} class="tile ${on ? 'on' : ''}" aria-pressed=${on} disabled=${!mine || t.locked} onClick=${() => toggle(p.id)}>
+        <${Cutout} p=${p} w=${256} />
+        <span><b>${p.name}</b><small>${about(p)}</small></span>
+        ${on && html`<strong>${money(p.price)}</strong>`}
       </button>`;
-    })}
+    })}</div>
+    <div class="actions savebar">
+      ${mine && html`<button class="btn ${t.locked || host ? '' : 'main'} grow" onClick=${() => act('retention.lock', { teamId: t.id, locked: !t.locked })}>
+        ${t.locked ? `Unlock ${t.short}` : `Lock ${t.short}'s choice`}</button>`}
+      ${host && html`<${Confirm} class="btn main grow" ask=${waiting.length ? `${waiting.length} not locked. Start anyway?` : 'Tap again to start'} onYes=${() => act('start')}>Start the auction</${Confirm}>`}
+    </div>
   </div>`;
 }
