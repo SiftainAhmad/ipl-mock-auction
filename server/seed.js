@@ -1,5 +1,5 @@
 // Default player pool: IPL 2026 squads (names, roles and photo ids from iplt20.com)
-// plus a few extra names from the original notebook.
+// plus a few extra names from the original notebook and big names registered for the 2027 auction.
 // Edit freely: everything here can also be changed per auction inside the app.
 
 export const FRANCHISES = [
@@ -86,6 +86,19 @@ const EXTRAS = {
   BOWL: 'Mohit Sharma,Mohit Rathee',
 };
 
+// Registered for the IPL 2027 auction and not in a 2026 squad. Roles and base prices (lakh) are from
+// iplt20.com/auction/2027/to-be-auctioned. The number is an ESPN photo id, given only where a real photo exists.
+const REGISTERED_2027 = {
+  marquee: `Ben Stokes AR 200 311158,Daryl Mitchell BAT 200,Shai Hope WK 200,Sonny Baker BOWL 200`,
+  others: `Michael Bracewell AR 200,Dan Lawrence AR 200,Tom Curran AR 200 550235,Wiaan Mulder AR 200,Bevon Jacobs BAT 200,
+    Will O'Rourke BOWL 200,Mahli Beardman BOWL 200,Mujeeb Ur Rahman BOWL 200 974109,Fazalhaq Farooqi BOWL 200,
+    Keemo Paul AR 150,Daniel Sams AR 150,David Wiese AR 150,Jayden Seales BOWL 150,Riley Meredith BOWL 150,Matthew Forde AR 125,
+    Mohammad Nabi AR 100 25913,Dunith Wellalage AR 100,Duan Jansen AR 100,Nathan Smith AR 100,Kusal Mendis WK 100 629074,
+    Maheesh Theekshana BOWL 100,Ottneil Baartman BOWL 100,Umesh Yadav BOWL 100 376116,
+    Roston Chase AR 75,Deepak Hooda AR 75,Shamar Joseph BOWL 75,Reece Topley BOWL 75,Matthew Potts BOWL 75`,
+};
+const INDIANS_2027 = new Set(['Umesh Yadav', 'Deepak Hooda']);
+
 const OVERSEAS = new Set(`Dewald Brevis,Matt Short,Nathan Ellis,Matt Henry,Akeal Hosein,Spencer Johnson,Noor Ahmad,Dian Forrester,Zak Foulkes,Jamie Overton,Rehan Ahmed,Ben Duckett,David Miller,Pathum Nissanka,Tristan Stubbs,Dushmantha Chameera,Kyle Jamieson,Lungi Ngidi,Mitchell Starc,Tom Banton,Glenn Phillips,Kagiso Rabada,Rashid Khan,Luke Wood,Jason Holder,Jos Buttler,Connor Esterhuizen,Finn Allen,Cameron Green,Rovman Powell,Rachin Ravindra,Mustafizur Rahman,Blessing Muzarabani,Sunil Narine,Matheesha Pathirana,Tim Seifert,Matthew Breetzke,Aiden Markram,Mitch Marsh,Anrich Nortje,Wanindu Hasaranga,George Linde,Josh Inglis,Nicholas Pooran,Will Jacks,Sherfane Rutherford,Trent Boult,AM Ghazanfar,Keshav Maharaj,Corbin Bosch,Mitch Santner,Quinton de Kock,Ryan Rickelton,Cooper Connolly,Mitch Owen,Marcus Stoinis,Xavier Bartlett,Ben Dwarshuis,Lockie Ferguson,Azmatullah Omarzai,Marco Jansen,Donovan Ferreira,Shimron Hetmyer,Lhuan-dre Pretorius,Dasun Shanaka,Jofra Archer,Nandre Burger,Kwena Maphaka,Adam Milne,Sam Curran,Jacob Bethell,Jordan Cox,Tim David,Phil Salt,Jacob Duffy,Richard Gleeson,Josh Hazlewood,Nuwan Thushara,Romario Shepherd,Travis Head,Liam Livingstone,Kamindu Mendis,Gerald Coetzee,Pat Cummins,Eshan Malinga,Dilshan Madushanka,David Payne,Brydon Carse,Jack Edwards,Heinrich Klaasen,David Warner,Faf du Plessis,Harry Brook,Jake Fraser-McGurk,Glenn Maxwell,Andre Russell,Moeen Ali,Aaron Hardie,Rahmanullah Gurbaz`.split(','));
 
 // Base price in lakhs. Anyone not listed starts at 30 L.
@@ -132,6 +145,18 @@ export function defaultPlayers() {
   }
   for (const [role, list] of Object.entries(EXTRAS)) {
     for (const name of list.split(',')) add(name, role, '', '');
+  }
+  for (const [group, list] of Object.entries(REGISTERED_2027)) {
+    for (const entry of list.split(',')) {
+      const [, name, role, price, photo] = entry.trim().match(/^(.+) (BAT|BOWL|AR|WK) (\d+)(?: (\d+))?$/);
+      const base = Number(price);
+      players.push({
+        id: `p${players.length + 1}`, name, role, team: '', base,
+        img: photo ? `https://a.espncdn.com/i/headshots/cricket/players/full/${photo}.png` : '',
+        set: group === 'marquee' ? 'marquee' : role.toLowerCase() + (base >= 100 ? '1' : '2'),
+        overseas: !INDIANS_2027.has(name), capped: true,
+      });
+    }
   }
   return players;
 }

@@ -46,11 +46,13 @@ export function Avatar({ p, size = 48 }) {
 }
 
 // The large cut-out. A player without a photo gets their initials at the same scale.
+// A landscape photo is a head-and-shoulders shot, which has to sit higher to clear the name.
 export function Cutout({ p, w = 828 }) {
   const [broken, setBroken] = useState(false);
+  const [bust, setBust] = useState(false);
   useEffect(() => setBroken(false), [p.img]);
   return p.img && !broken
-    ? html`<img class="cutout" src=${photo(p, w)} alt="" referrerpolicy="no-referrer" onError=${() => setBroken(true)} />`
+    ? html`<img class="cutout ${bust ? 'bust' : ''}" src=${photo(p, w)} alt="" onLoad=${(e) => setBust(e.target.naturalWidth > e.target.naturalHeight * 1.2)} referrerpolicy="no-referrer" onError=${() => setBroken(true)} />`
     : html`<span class="cutout initials" aria-hidden="true">${initialsOf(p.name)}</span>`;
 }
 

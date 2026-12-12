@@ -32,7 +32,8 @@ The public link changes each restart, so send the new one (team PINs stay the sa
   restored with **Import Excel** on the home page.
 
 ## Players and photos
-The default pool is the IPL 2026 squads plus a few names from the old notebook (`server/seed.js`).
+The default pool is the IPL 2026 squads, a few names from the old notebook, and 32 players registered for
+the 2027 auction with their official base prices (`server/seed.js`). Changes to it apply to new auctions only.
 Edit players, sets and base prices inside the app, or upload an Excel sheet (use **Template**).
 Photos load from iplt20.com, so devices need internet; a player without one shows initials.
 Base prices, overseas and capped flags were set by hand, so check the ones you care about.

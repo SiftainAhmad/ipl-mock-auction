@@ -191,7 +191,7 @@ test('choosing 100 players: only they are auctioned; retention still sees the fu
   assert.equal(new Set(ids).size, 100);
   const chosen = s.players.filter((p) => ids.includes(p.id));
   for (const role of E.ROLES) assert.ok(chosen.filter((p) => p.role === role).length >= 10, role);
-  assert.equal(chosen.filter((p) => p.set === 'marquee').length, 24);
+  assert.equal(chosen.filter((p) => p.set === 'marquee').length, s.players.filter((p) => p.set === 'marquee').length, 'every marquee player is picked');
   E.selectPool(s, ids);
   assert.equal(s.players.filter((p) => p.status === 'pool').length, 100);
 
@@ -232,4 +232,16 @@ test('jumping to a set or finishing with an unbid player on the block returns th
   E.finish(s);
   assert.equal(s.phase, 'finished');
   assert.equal(s.current, null);
+});
+
+test('2027 registrations are in the default pool once each, with the big names in Marquee', () => {
+  const s = E.createSession({ teams: ['CSK', 'MI'] });
+  const names = s.players.map((p) => p.name.toLowerCase());
+  assert.equal(new Set(names).size, names.length, 'no duplicate players');
+  assert.equal(new Set(s.players.map((p) => p.id)).size, s.players.length);
+  for (const n of ['Ben Stokes', 'Shai Hope', 'Sonny Baker']) {
+    const p = byName(s, n);
+    assert.deepEqual([p.set, p.base, p.overseas, p.capped], ['marquee', 200, true, true]);
+  }
+  assert.ok(s.players.every((p) => s.sets.some((x) => x.id === p.set)));
 });

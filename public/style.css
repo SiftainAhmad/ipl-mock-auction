@@ -85,6 +85,11 @@ label.inline input { width: 84px !important; }
 .cutout { object-fit: contain; object-position: bottom; pointer-events: none; user-select: none; }
 .cutout.initials { display: grid; place-items: center; font-weight: 900; font-stretch: 62%; line-height: .8; color: var(--on); opacity: .22; }
 
+.cutout.bust { mask-image: linear-gradient(#000 78%, transparent); }
+.stage .cutout.bust { bottom: 27cqh; width: min(92cqh, 96cqw); height: 64cqh; object-position: bottom; }
+.takeover .cutout.bust { bottom: 17vh; height: min(82vw, 56vh); }
+.cover.hero .cutout.bust { bottom: 25%; height: 62%; }
+
 /* ---------- lists ---------- */
 .prow { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); color: var(--ink); font-size: 16px; width: 100%; }
 .prow b { font-weight: 600; }
