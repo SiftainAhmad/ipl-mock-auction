@@ -6,7 +6,7 @@ A local, multiplayer IPL mock auction. It runs on your laptop; friends join from
 1. Double-click `start.bat`. Keep the window open.
 2. Open http://localhost:3000 on this laptop and create (or resume) an auction.
 3. Menu (or the lobby) → **Copy invite**. It has the public link and each team's PIN.
-4. Friends open the link, pick a team, enter the PIN and type their name.
+4. Friends open the link, press **Join this auction**, pick a team, enter the PIN and type their name.
 
 `start-local-only.bat` runs without a public link.
 

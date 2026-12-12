@@ -18,6 +18,12 @@ function Home({ meta }) {
   const [creating, setCreating] = useState(false);
   const load = () => meta.local && api('/api/sessions').then(setSessions).catch((e) => toast(e.message));
   useEffect(load, [meta.local]);
+  // Friends see the auction being played, so they can join without typing its code.
+  const [current, setCurrent] = useState(null);
+  useEffect(() => {
+    if (meta.local) return;
+    api('/api/current').then(({ code: c }) => c && api(`/api/room/${c}`).then(setCurrent)).catch(() => {});
+  }, [meta.local]);
 
   const importFile = async (e) => {
     const file = e.target.files[0];
@@ -41,8 +47,14 @@ function Home({ meta }) {
     </div>
 
     <div class="desk">
+      ${current && html`<section class="current">
+        <h2>${current.name}</h2>
+        <p class="muted">${PHASE[current.phase]}, room ${current.code}</p>
+        <div class="row wrap">${current.teams.map((t) => html`<${TeamBadge} key=${t.id} t=${t} size=${40} />`)}</div>
+        <button class="btn main block big" onClick=${() => go(`/room/${current.code}`)}>Join this auction</button>
+      </section>`}
       <form class="join-code" onSubmit=${(e) => { e.preventDefault(); if (code.length === 5) go(`/room/${code}`); }}>
-        <label for="code">Join with a room code</label>
+        <label for="code">${current ? 'Or use another room code' : 'Join with a room code'}</label>
         <div class="row">
           <input id="code" value=${code} maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE"
             onInput=${(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
@@ -51,7 +63,7 @@ function Home({ meta }) {
       </form>
 
       ${meta.local && html`<section>
-        <div class="row between">
+        <div class="row between listhead">
           <h2>Your auctions</h2>
           <div class="row">
             <label class="btn">Import Excel<input type="file" accept=".xlsx" hidden onChange=${importFile} /></label>
@@ -210,11 +222,6 @@ function App() {
     const change = async () => {
       try {
         const m = await api('/api/meta');
-        // Friends opening the bare link go straight to team and PIN for the current auction.
-        if (!m.local && !readRoute().page) {
-          const { code } = await api('/api/current');
-          if (code) return location.replace(`#/room/${code}`);
-        }
         setLogos(m.franchises);
         setMeta(m);
         setRoute(readRoute());
