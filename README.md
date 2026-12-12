@@ -10,7 +10,10 @@ A local, multiplayer IPL mock auction. It runs on your laptop; friends join from
 
 `start-local-only.bat` runs without a public link.
 
-The laptop is always the host. On another device, tick "I am the host" and enter the Host PIN.
+Anyone with the link can also press **New auction** on the home page. They host the one they create (up to 5 an hour each);
+only the laptop can list, import or delete auctions.
+
+The laptop is always a host. On another device, tick "I am the host" and enter the Host PIN.
 
 ## Running a game
 - **Choose who is auctioned:** Lobby → "Choose the players" (quick pick a number, then tick by hand).

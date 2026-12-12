@@ -73,12 +73,21 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
     res.json(summary(s));
   });
 
-  app.post('/api/sessions', localOnly, (req, res) => {
+  // Anyone with the public link may start an auction and becomes its host. Listing, importing and
+  // deleting stay on the laptop, and the limits stop a leaked link from filling the disk.
+  const created = new Map();
+  app.post('/api/sessions', (req, res) => {
     if (!req.is('application/json')) return res.status(415).end();
+    if (!req.local) {
+      const ip = req.get('cf-connecting-ip') || req.socket.remoteAddress;
+      const recent = (created.get(ip) || []).filter((t) => Date.now() - t < 3600000);
+      if (recent.length >= 5 || sessions.size >= 60) return res.status(429).json({ error: 'Too many new auctions. Try again later.' });
+      created.set(ip, [...recent, Date.now()]);
+    }
     const s = E.createSession(req.body);
     sessions.set(s.id, s);
     store.save(s);
-    res.json({ code: s.code });
+    res.json({ code: s.code, hostPin: s.hostPin });
   });
   app.delete('/api/sessions/:id', localOnly, (req, res) => {
     const s = sessions.get(req.params.id);
@@ -118,15 +127,15 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
     if (role === 'screen') {
       // read-only: needs nothing but the room code
     } else {
-      if (teamId) {
-        team = s.teams.find((t) => t.id === teamId);
-        if (!team) return res.status(404).json({ error: 'Team not found' });
-        if (!req.local && String(pin) !== team.pin) return wrong();
-      }
       if (req.local) host = true;
       else if (hostPin) {
         if (String(hostPin) !== s.hostPin) return wrong();
         host = true;
+      }
+      if (teamId) {
+        team = s.teams.find((t) => t.id === teamId);
+        if (!team) return res.status(404).json({ error: 'Team not found' });
+        if (!host && String(pin) !== team.pin) return wrong(); // the host sees every team PIN anyway
       }
       if (!team && !host) return res.status(400).json({ error: 'Pick a team' });
     }

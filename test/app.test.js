@@ -136,7 +136,14 @@ test('server: join, permissions, bidding and restart recovery', async () => {
   const act = (c, type, args) => c.timeout(2000).emitWithAck('act', type, args);
 
   const { code } = await post('/api/sessions', { teams: ['CSK', 'MI'] });
-  assert.equal((await post('/api/sessions', {}, tunnel)).status, 403, 'outsiders cannot create auctions');
+  const theirs = await post('/api/sessions', { teams: ['RR'] }, tunnel);
+  assert.ok(theirs.code && theirs.hostPin, 'friends can create an auction and host it');
+  const { teams: [rr] } = await (await fetch(`${base}/api/room/${theirs.code}`)).json();
+  assert.equal((await post('/api/join', { code: theirs.code, teamId: rr.id }, tunnel)).status, 401);
+  assert.ok((await post('/api/join', { code: theirs.code, teamId: rr.id, hostPin: theirs.hostPin }, tunnel)).token);
+  for (let i = 0; i < 4; i++) await post('/api/sessions', {}, tunnel);
+  assert.equal((await post('/api/sessions', {}, tunnel)).status, 429, 'but not without limit');
+  assert.equal((await fetch(`${base}/api/sessions`, { headers: tunnel })).status, 403, 'and cannot list or delete them');
   const hostToken = (await post('/api/join', { code, name: 'H' })).token;
   const host = await connect(hostToken);
   const mi = host.state.teams[1];

@@ -315,7 +315,7 @@ dd.code { font-size: 34px; }
 @keyframes wipe { 0% { clip-path: inset(100% 0 0 0); } 11%, 88% { clip-path: inset(0); } 100% { clip-path: inset(0 0 100% 0); } }
 
 /* ---------- home on a phone ---------- */
-.current { display: grid; gap: 12px; }
+.current { display: grid; gap: 12px; align-content: start; }
 .current h2 { font-size: 36px; }
 @media (max-width: 899px) {
   .stripes { display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 1fr; height: clamp(170px, 27dvh, 300px); }
@@ -362,6 +362,7 @@ dd.code { font-size: 34px; }
   .room .page .savebar { bottom: 0; }
   .home .desk { grid-template-columns: 320px 1fr; gap: 72px; margin-top: 36px; }
   .current .btn { margin-top: 6px; }
+  .home .desk:has(.current) { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 56px; }
   .masthead { margin: 0 calc(50% - 50vw); }
   .masthead h1 { max-width: 1120px; margin: 0 auto; padding: 28px 18px 0; font-size: min(13.2vw, 164px); white-space: nowrap; }
   .stripes { height: min(30vh, 260px); }

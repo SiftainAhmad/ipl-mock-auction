@@ -9,6 +9,7 @@ const readRoute = () => {
 };
 export const go = (path) => { location.hash = path; };
 const key = (code, screen) => `${screen ? 'screen' : 'tok'}:${code}`;
+const hostKey = (code) => `host:${code}`; // the host PIN, kept on the device that created the auction
 
 const PHASE = { lobby: 'Setting up', retention: 'Retention', live: 'Live', accel_select: 'Unsold round', finished: 'Finished' };
 
@@ -73,6 +74,11 @@ function Home({ meta }) {
         ${sessions?.length === 0 && html`<p class="empty">No auctions yet. Create one to get a room code for your friends.</p>`}
         ${sessions?.map((s) => html`<${SessionCard} key=${s.id} s=${s} onDelete=${() => remove(s.id)} />`)}
       </section>`}
+      ${!meta.local && html`<section class="current">
+        <h2>Start your own</h2>
+        <p class="muted">Pick the teams, and you become the host.</p>
+        <button class="btn block big" onClick=${() => setCreating(true)}>New auction</button>
+      </section>`}
     </div>
     ${creating && html`<${Create} meta=${meta} onClose=${() => setCreating(false)} />`}
   </main>`;
@@ -111,7 +117,8 @@ function Create({ meta, onClose }) {
   const submit = async (e) => {
     e.preventDefault();
     try {
-      const { code } = await api('/api/sessions', { method: 'POST', body: { name, teams: picked } });
+      const { code, hostPin } = await api('/api/sessions', { method: 'POST', body: { name, teams: picked } });
+      localStorage.setItem(hostKey(code), hostPin);
       go(`/room/${code}`);
     } catch (err) { toast(err.message); }
   };
@@ -130,7 +137,9 @@ function Join({ meta, code, onJoined }) {
   const [error, setError] = useState('');
   const [teamId, setTeamId] = useState('');
   const [pin, setPin] = useState('');
-  const [hostPin, setHostPin] = useState('');
+  const savedPin = localStorage.getItem(hostKey(code)) || '';
+  const isHost = meta.local || !!savedPin;
+  const [hostPin, setHostPin] = useState(savedPin);
   const [name, setName] = useState(localStorage.getItem('name') || '');
   const [asHost, setAsHost] = useState(false);
   useEffect(() => { api(`/api/room/${code}`).then(setRoom).catch((e) => setError(e.message)); }, [code]);
@@ -148,18 +157,18 @@ function Join({ meta, code, onJoined }) {
   if (!room) return html`<main class="home"><p class="empty">Loading…</p></main>`;
   return html`<main class="home join">
     <header class="top"><span class="brandbox"><${Brand} height=${28} /></span><span class="grow"></span>
-      ${meta.local && html`<button class="btn small" onClick=${() => go('/')}>All auctions</button>`}</header>
+      <button class="btn small" onClick=${() => go('/')}>${meta.local ? 'All auctions' : 'Home'}</button></header>
     <h1>${room.name}</h1>
-    <form class="stack loose" onSubmit=${(e) => { e.preventDefault(); join({ teamId, pin, ...(asHost ? { hostPin } : {}) }); }}>
+    <form class="stack loose" onSubmit=${(e) => { e.preventDefault(); join({ teamId, pin, ...(asHost || savedPin ? { hostPin } : {}) }); }}>
       <label>Your name<input value=${name} maxlength="24" autocomplete="nickname" onInput=${(e) => setName(e.target.value)} /></label>
       <span class="label">Pick your team</span>
       ${!room.teams.length && html`<p class="empty">The host has not added teams yet.</p>`}
       <${Franchises} teams=${room.teams} isOn=${(t) => teamId === t.id} onPick=${(t) => setTeamId(teamId === t.id ? '' : t.id)} />
-      ${!meta.local && teamId && html`<label>Team PIN (ask the host)<input value=${pin} inputmode="numeric" maxlength="8" onInput=${(e) => setPin(e.target.value)} /></label>`}
-      ${!meta.local && html`<label class="check"><input type="checkbox" checked=${asHost} onChange=${(e) => setAsHost(e.target.checked)} /> I am hosting this auction</label>`}
-      ${!meta.local && asHost && html`<label>Host PIN<input value=${hostPin} inputmode="numeric" maxlength="8" onInput=${(e) => setHostPin(e.target.value)} /></label>`}
-      <button class="btn main block big" disabled=${!teamId && !(meta.local || asHost)}>
-        ${teamId ? 'Enter the auction' : meta.local ? 'Enter as host only' : asHost ? 'Enter as host' : 'Pick a team'}</button>
+      ${!isHost && !asHost && teamId && html`<label>Team PIN (ask the host)<input value=${pin} inputmode="numeric" maxlength="8" onInput=${(e) => setPin(e.target.value)} /></label>`}
+      ${!isHost && html`<label class="check"><input type="checkbox" checked=${asHost} onChange=${(e) => setAsHost(e.target.checked)} /> I am hosting this auction</label>`}
+      ${!isHost && asHost && html`<label>Host PIN<input value=${hostPin} inputmode="numeric" maxlength="8" onInput=${(e) => setHostPin(e.target.value)} /></label>`}
+      <button class="btn main block big" disabled=${!teamId && !(isHost || asHost)}>
+        ${teamId ? 'Enter the auction' : isHost ? 'Enter as host only' : asHost ? 'Enter as host' : 'Pick a team'}</button>
       <button type="button" class="link" onClick=${() => go(`/screen/${code}`)}>Open the TV view instead</button>
     </form>
   </main>`;
