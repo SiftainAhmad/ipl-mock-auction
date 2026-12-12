@@ -211,29 +211,33 @@ function FinalBid({ state, me, run, busy }) {
     </div></div>`;
 }
 
-export function HostBar({ state, act }) {
+export function HostBar({ state, players, act }) {
   const [more, setMore] = useState(false);
   if (!state.me.host || state.phase !== 'live') return null;
   const c = state.current;
   const bids = c?.stage === 'bidding' && c.history.length > 0;
   const undoLabel = bids ? 'Undo bid' : { sale: 'Undo sale', unsold: 'Undo unsold', skip: 'Undo skip' }[state.undo?.type];
-  const tool = (label, onClick, disabled) => html`<button class="tool" disabled=${disabled} onClick=${onClick}>${label}</button>`;
+  const busy = bids || (c && c.stage !== 'bidding');
+  const left = (id) => players.filter((p) => p.set === id && p.status === 'pool' && p.id !== c?.playerId).length;
+  // Colour follows meaning: go moves the auction on, hold delays, stop ends without a sale, back reverses.
+  const tool = (kind, label, onClick, disabled) => html`<button class="tool ${kind}" disabled=${disabled} onClick=${onClick}>${label}</button>`;
   return html`<div class="hostbar">
-    ${state.paused ? tool('Resume', () => act('resume')) : tool('Pause', () => act('pause'))}
+    ${state.paused ? tool('go', 'Resume', () => act('resume')) : tool('hold', 'Pause', () => act('pause'))}
     ${c
-      ? html`<${Confirm} class="tool" ask="Sure?" onYes=${() => act('hammer')}>${c.stage !== 'bidding' ? 'End RTM' : c.bidder ? 'Sell now' : 'Unsold'}</${Confirm}>`
-      : tool('Next', () => act('next'))}
+      ? html`<${Confirm} class="tool ${c.stage === 'bidding' && c.bidder ? 'go' : 'stop'}" ask="Sure?" onYes=${() => act('hammer')}>${c.stage !== 'bidding' ? 'End RTM' : c.bidder ? 'Sell now' : 'Unsold'}</${Confirm}>`
+      : tool('go', 'Next', () => act('next'))}
     ${bids
-      ? html`<${Confirm} class="tool" ask="Drop bids?" onYes=${() => act('skip')}>Skip</${Confirm}>`
-      : tool('Skip', () => act('skip'), !c)}
-    ${tool(undoLabel || 'Undo', () => act('undo'), !undoLabel)}
-    ${tool('More', () => setMore(true))}
+      ? html`<${Confirm} class="tool hold" ask="Drop bids?" onYes=${() => act('skip')}>Skip</${Confirm}>`
+      : tool('hold', 'Skip', () => act('skip'), !c)}
+    ${tool('back', undoLabel || 'Undo', () => act('undo'), !undoLabel)}
+    ${tool('more', 'More', () => setMore(true))}
     ${more && html`<${Modal} title="Host controls" onClose=${() => setMore(false)}>
       <div class="stack">
-        <span class="label">Jump to a set (between players)</span>
-        <div class="row wrap">${state.sets.map((x) => html`<button key=${x.id} class="btn small" disabled=${!!c}
-          onClick=${async () => { if (await act('set', { id: x.id })) setMore(false); }}>${x.name}</button>`)}</div>
-        <${Confirm} class="btn danger block" disabled=${!!c} onYes=${() => act('finish')}>Finish the auction</${Confirm}>
+        <p class="muted">${busy ? 'Sell or skip the current player first. You can change set or finish once nobody is mid-bid.'
+          : c ? 'Jump to another set. The current player has no bids, so they go back to their set for later.' : 'Jump to another set.'}</p>
+        <div class="row wrap">${state.sets.map((x) => html`<button key=${x.id} class="btn small" disabled=${busy || !left(x.id)}
+          onClick=${async () => { if (await act('set', { id: x.id })) setMore(false); }}>${x.name}<span class="muted">${left(x.id)}</span></button>`)}</div>
+        <${Confirm} class="btn danger block" disabled=${busy} onYes=${() => act('finish')}>Finish the auction</${Confirm}>
       </div>
     </${Modal}>`}
   </div>`;

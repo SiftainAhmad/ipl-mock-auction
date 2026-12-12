@@ -207,7 +207,9 @@ nav button.on { color: var(--ink); box-shadow: inset 0 3px 0 var(--ink); }
 
 .hostbar { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--rule); }
 .tool { min-height: 44px; font-size: 14px; font-weight: 600; text-align: center; line-height: 1.1; padding: 2px; }
-.tool:disabled { color: #a19e93; }
+.tool.go { color: var(--green); } .tool.hold { color: #8a5600; } .tool.stop { color: var(--red); } .tool.back { color: #1d4f9c; } .tool.more { color: #6a3a94; }
+.tool.armed { color: #fff; }
+.tool:disabled { opacity: .45; }
 
 .bidbar { padding: 8px 12px; }
 .bid { width: 100%; min-height: 64px; border-radius: 4px; background: var(--fill); font-weight: 600; font-size: 22px; line-height: 1.1; padding: 4px 14px; text-align: center; color: var(--soft); }

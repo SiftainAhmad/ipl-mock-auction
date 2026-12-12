@@ -309,16 +309,28 @@ function fillQueue(s) {
   }
 }
 
-export function chooseSet(s, setId) {
+// Takes a player nobody has bid on off the block. They stay in the pool, so their set
+// brings them up again later.
+function clearUnbid(s) {
+  if (!s.current) return false;
+  if (s.current.history.length || s.current.stage !== 'bidding') fail('Sell or skip the current player first');
+  s.current = null;
+  touch(s);
+  return true;
+}
+
+// Jumping while a player is on the block brings up the new set's first player straight away.
+export function chooseSet(s, setId, now = Date.now()) {
   requirePhase(s, 'live', 'accel_select');
-  if (s.current) fail('Finish the current player first');
   const i = s.sets.findIndex((x) => x.id === setId);
   if (i < 0) fail('Unknown set');
   if (!poolOfSet(s, setId).length) fail('No players left in that set');
+  const replace = clearUnbid(s);
   s.setIndex = i;
   s.queue = shuffle(poolOfSet(s, setId));
   s.phase = 'live';
   note(s, 'set', `Set: ${s.sets[i].name}`);
+  if (replace) putOnBlock(s, s.queue.shift(), now);
 }
 
 export function nextPlayer(s, now = Date.now()) {
@@ -631,7 +643,7 @@ export function startAccelerated(s, { ids, discount = 0 }) {
 
 export function finish(s) {
   requirePhase(s, 'live', 'accel_select');
-  if (s.current) fail('Finish the current player first');
+  clearUnbid(s);
   s.phase = 'finished';
   s.nextAt = null;
   note(s, 'phase', 'The auction is over');

@@ -209,3 +209,27 @@ test('choosing 100 players: only they are auctioned; retention still sees the fu
   }
   assert.equal(seen.size, 100);
 });
+
+test('jumping to a set or finishing with an unbid player on the block returns them to the pool', () => {
+  const s = E.createSession({ teams: ['CSK', 'MI'] });
+  E.startAuction(s);
+  const [csk] = s.teams;
+  block(s, 'Virat Kohli');
+  const henry = byName(s, 'Matt Henry');
+  E.pause(s, 0);
+  E.chooseSet(s, henry.set, 0);
+  assert.equal(byName(s, 'Virat Kohli').status, 'pool');
+  assert.equal(s.players.find((p) => p.id === s.current.playerId).set, henry.set);
+  assert.equal(s.paused, true, 'a paused auction stays paused');
+  assert.ok(!s.queue.includes(s.current.playerId));
+  E.resume(s, 0);
+  const onBlock = s.current.playerId;
+  E.placeBid(s, csk.id, E.nextBid(s), 0);
+  assert.throws(() => E.chooseSet(s, byName(s, 'Virat Kohli').set, 0), /Sell or skip/);
+  assert.throws(() => E.finish(s), /Sell or skip/);
+  assert.equal(s.current.playerId, onBlock, 'a live bid is never dropped');
+  E.undoBid(s, 0);
+  E.finish(s);
+  assert.equal(s.phase, 'finished');
+  assert.equal(s.current, null);
+});

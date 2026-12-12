@@ -58,7 +58,7 @@ export function Room({ meta, room, token, leave }) {
           ${wide && bidBar}
           <${MyLine} state=${state} players=${players} />
           ${!wide && html`<${TeamStrip} state=${state} players=${players} onPick=${openTeam} />`}
-          <${HostBar} state=${state} act=${act} />
+          <${HostBar} state=${state} players=${players} act=${act} />
         </div>
         ${wide && html`<aside>
           <${TeamStrip} state=${state} players=${players} onPick=${openTeam} />
