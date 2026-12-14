@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs before every commit. A commit that fails here is not created.
+# Enabled by `npm install` (the "prepare" script sets core.hooksPath to .githooks).
+
+# 1. Secrets: scan only what is staged for this commit.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so the secret scan cannot run."
+  echo "  Windows: winget install Gitleaks.Gitleaks    macOS: brew install gitleaks"
+  exit 1
+fi
+if ! gitleaks git --staged --redact --verbose --no-banner --log-level warn; then
+  echo "pre-commit: possible secret in the staged changes (shown redacted above). Commit blocked."
+  echo "  Remove it, and if it was a real key, rotate it: it may already be in your shell history."
+  exit 1
+fi
+
+# 2. Lint, so obvious bugs never reach a commit.
+npm run --silent lint || { echo "pre-commit: ESLint failed. Commit blocked."; exit 1; }
