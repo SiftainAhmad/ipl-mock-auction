@@ -36,9 +36,11 @@ export function startServer(options = {}) {
   // "Local" = the laptop running the app. Tunnel traffic also arrives from 127.0.0.1,
   // so it is told apart by the Host header and the forwarding headers.
   const loopback = (address) => /^(::1|127\.|::ffff:127\.)/.test(address || '');
-  const isLocal = (address, headers) => loopback(address)
-    && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(headers.host || '')
-    && !headers['cf-connecting-ip'] && !headers['x-forwarded-for'];
+  const isLocal = (address, headers) =>
+    loopback(address) &&
+    /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(headers.host || '') &&
+    !headers['cf-connecting-ip'] &&
+    !headers['x-forwarded-for'];
   // The visitor's real IP, used for rate limits. Behind Caddy (TRUST_PROXY set) Express reads it
   // from X-Forwarded-For. A Cloudflare quick tunnel runs on this laptop, so its header is only
   // believed on loopback connections.
@@ -48,26 +50,28 @@ export function startServer(options = {}) {
     return cf && loopback(req.socket.remoteAddress) ? cf : req.socket.remoteAddress;
   };
 
-  app.use(helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'"], // team colours are set as inline styles
-        imgSrc: ["'self'", 'data:', 'https:'], // player photos and logos from image hosts
-        connectSrc: ["'self'"], // the API and the live socket
-        fontSrc: ["'self'"],
-        objectSrc: ["'none'"],
-        baseUri: ["'self'"],
-        frameAncestors: ["'self'"],
-        formAction: ["'self'"],
-        upgradeInsecureRequests: cfg.production ? [] : null,
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"], // team colours are set as inline styles
+          imgSrc: ["'self'", 'data:', 'https:'], // player photos and logos from image hosts
+          connectSrc: ["'self'"], // the API and the live socket
+          fontSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          frameAncestors: ["'self'"],
+          formAction: ["'self'"],
+          upgradeInsecureRequests: cfg.production ? [] : null,
+        },
       },
-    },
-    strictTransportSecurity: cfg.production, // HTTPS only; Caddy serves it on the server
-    crossOriginEmbedderPolicy: false, // photos come from other sites
-    referrerPolicy: { policy: 'no-referrer' },
-  }));
+      strictTransportSecurity: cfg.production, // HTTPS only; Caddy serves it on the server
+      crossOriginEmbedderPolicy: false, // photos come from other sites
+      referrerPolicy: { policy: 'no-referrer' },
+    }),
+  );
   app.use((req, res, next) => {
     res.set('X-Robots-Tag', 'noindex, nofollow'); // a game for friends, not for search engines
     req.local = isLocal(req.socket.remoteAddress, req.headers);
@@ -89,7 +93,12 @@ export function startServer(options = {}) {
   app.get('/vendor/htm.js', (_req, res) => res.sendFile(join(root, 'node_modules/htm/preact/standalone.module.js')));
 
   const summary = (s) => ({
-    id: s.id, code: s.code, name: s.name, phase: s.phase, paused: s.paused, updatedAt: s.updatedAt,
+    id: s.id,
+    code: s.code,
+    name: s.name,
+    phase: s.phase,
+    paused: s.paused,
+    updatedAt: s.updatedAt,
     teams: s.teams.map((t) => ({ id: t.id, name: t.name, short: t.short, color: t.color, franchise: t.franchise })),
     sold: s.players.filter((p) => p.status === 'sold').length,
   });
@@ -103,15 +112,22 @@ export function startServer(options = {}) {
   const xlsxBody = express.raw({ type: 'application/octet-stream', limit: '8mb' });
   app.use(express.json({ limit: '100kb' }));
 
-  app.get('/api/meta', (req, res) => res.json({
-    local: req.local,
-    admin: req.admin,
-    adminLogin: !!cfg.adminKey,
-    franchises: FRANCHISES.map(({ code, name, color, folder }) => ({ code, name, color, logo: logoUrl(folder) })),
-    // The address to invite friends with: the tunnel on the laptop, the domain on a server.
-    shareUrl: cfg.publicUrl || (req.local ? shareUrl : ''),
-    lan: req.local ? Object.values(networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal).map((n) => `http://${n.address}:${port}`) : [],
-  }));
+  app.get('/api/meta', (req, res) =>
+    res.json({
+      local: req.local,
+      admin: req.admin,
+      adminLogin: !!cfg.adminKey,
+      franchises: FRANCHISES.map(({ code, name, color, folder }) => ({ code, name, color, logo: logoUrl(folder) })),
+      // The address to invite friends with: the tunnel on the laptop, the domain on a server.
+      shareUrl: cfg.publicUrl || (req.local ? shareUrl : ''),
+      lan: req.local
+        ? Object.values(networkInterfaces())
+            .flat()
+            .filter((n) => n && n.family === 'IPv4' && !n.internal)
+            .map((n) => `http://${n.address}:${port}`)
+        : [],
+    }),
+  );
 
   // Swaps ADMIN_KEY for a signed 30-day token, so the key itself is never stored in the browser.
   const adminTries = rateLimiter({ limit: 5, windowMs: 15 * 60000 });
@@ -127,8 +143,9 @@ export function startServer(options = {}) {
     res.json({ token: issueAdminToken(cfg.adminKey) });
   });
 
-  app.get('/api/sessions', adminOnly, (_req, res) => res.json(
-    [...sessions.values()].sort((a, b) => b.updatedAt - a.updatedAt).map(summary)));
+  app.get('/api/sessions', adminOnly, (_req, res) =>
+    res.json([...sessions.values()].sort((a, b) => b.updatedAt - a.updatedAt).map(summary)),
+  );
   app.get('/api/current', (_req, res) => {
     const s = [...sessions.values()].filter((x) => x.phase !== 'finished').sort((a, b) => b.updatedAt - a.updatedAt)[0];
     res.json({ code: s?.code || '' });
@@ -146,7 +163,8 @@ export function startServer(options = {}) {
     if (!req.is('application/json')) return res.status(415).end();
     if (!req.admin) {
       const ip = clientIp(req);
-      if (creations.blocked(ip) || sessions.size >= cfg.maxSessions) return res.status(429).json({ error: 'Too many new auctions. Try again later.' });
+      if (creations.blocked(ip) || sessions.size >= cfg.maxSessions)
+        return res.status(429).json({ error: 'Too many new auctions. Try again later.' });
       creations.hit(ip);
     }
     const s = E.createSession(req.body);
@@ -172,7 +190,9 @@ export function startServer(options = {}) {
       sessions.set(s.id, s);
       store.save(s);
       res.json({ code: s.code });
-    } catch (e) { next(e); }
+    } catch (e) {
+      next(e);
+    }
   });
 
   // ---------- joining ----------
@@ -205,7 +225,9 @@ export function startServer(options = {}) {
       if (!team && !host) return res.status(400).json({ error: 'Pick a team' });
     }
     const token = randomUUID();
-    const who = String(name || (host ? 'Host' : 'Guest')).trim().slice(0, 24);
+    const who = String(name || (host ? 'Host' : 'Guest'))
+      .trim()
+      .slice(0, 24);
     store.addToken(token, s.id, team?.id || null, who, host);
     res.json({ token });
   });
@@ -219,7 +241,9 @@ export function startServer(options = {}) {
       const copy = req.admin || t?.host ? s : { ...s, hostPin: '', teams: s.teams.map((x) => ({ ...x, pin: '' })) };
       const file = await exportSession(copy);
       res.attachment(`${s.name.replace(/[^\w -]+/g, '').trim() || 'auction'}-${s.code}.xlsx`).send(file);
-    } catch (e) { next(e); }
+    } catch (e) {
+      next(e);
+    }
   });
 
   app.get('/api/template', async (_req, res, next) => {
@@ -230,7 +254,9 @@ export function startServer(options = {}) {
       ws.columns = PLAYER_HEADERS.map((header) => ({ header, width: 18 }));
       ws.addRow(['Example Player', 'BAT', 'No', 'Yes', 100, 'Batters 1', 'CSK', '']);
       res.attachment('players-template.xlsx').send(Buffer.from(await wb.xlsx.writeBuffer()));
-    } catch (e) { next(e); }
+    } catch (e) {
+      next(e);
+    }
   });
 
   app.post('/api/players/import', xlsxBody, async (req, res, next) => {
@@ -247,9 +273,10 @@ export function startServer(options = {}) {
         try {
           const old = draft.players.find((p) => p.name.toLowerCase() === r.name.toLowerCase());
           let set = draft.sets.find((x) => x.name.toLowerCase() === r.set.toLowerCase());
-          if (r.set && !set) draft.sets.push(set = { id: randomUUID().slice(0, 6), name: r.set.slice(0, 40) });
+          if (r.set && !set) draft.sets.push((set = { id: randomUUID().slice(0, 6), name: r.set.slice(0, 40) }));
           E.savePlayer(draft, {
-            id: old?.id, name: r.name,
+            id: old?.id,
+            name: r.name,
             role: r.role || old?.role || 'BAT',
             base: r.base || old?.base || 30,
             set: set?.id || old?.set || draft.sets[0].id,
@@ -265,12 +292,15 @@ export function startServer(options = {}) {
       });
       commit(Object.assign(s, draft));
       res.json({ added, updated });
-    } catch (e) { next(e); }
+    } catch (e) {
+      next(e);
+    }
   });
 
   app.use((err, _req, res, _next) => {
     if (!(err instanceof E.RuleError)) console.error(err);
-    res.status(err instanceof E.RuleError ? 400 : err.status || 500)
+    res
+      .status(err instanceof E.RuleError ? 400 : err.status || 500)
       .json({ error: err instanceof E.RuleError ? err.message : 'Something went wrong' });
   });
 
@@ -282,20 +312,33 @@ export function startServer(options = {}) {
       me: { teamId: auth.teamId, host: auth.host, name: auth.name },
       hostPin: auth.host ? hostPin : undefined,
       teams: teams.map(({ pin, ...t }) => ({
-        ...t, pin: auth.host ? pin : undefined, spent: E.spent(s, t.id), left: E.remaining(s, t.id),
+        ...t,
+        pin: auth.host ? pin : undefined,
+        spent: E.spent(s, t.id),
+        left: E.remaining(s, t.id),
         online: online(s.id, t.id),
       })),
       queueLeft: queue.length,
       currentSet: s.players.find((p) => p.id === s.current?.playerId)?.set || s.sets[s.setIndex]?.id,
       nextBid: E.nextBid(s),
-      blocked: s.current && auth.teamId && s.teams.some((t) => t.id === auth.teamId)
-        ? E.blockReason(s, auth.teamId, s.players.find((p) => p.id === s.current.playerId), E.nextBid(s)) : null,
+      blocked:
+        s.current && auth.teamId && s.teams.some((t) => t.id === auth.teamId)
+          ? E.blockReason(
+              s,
+              auth.teamId,
+              s.players.find((p) => p.id === s.current.playerId),
+              E.nextBid(s),
+            )
+          : null,
       log: log.slice(-60),
       now: Date.now(),
     };
   }
   const socketsOf = (id) => [...(io.sockets.adapter.rooms.get(id) || [])].map((x) => io.sockets.sockets.get(x)).filter(Boolean);
-  const online = (id, teamId) => socketsOf(id).filter((x) => x.data.teamId === teamId).map((x) => x.data.name);
+  const online = (id, teamId) =>
+    socketsOf(id)
+      .filter((x) => x.data.teamId === teamId)
+      .map((x) => x.data.name);
 
   function send(socket, s) {
     socket.emit('state', view(s, socket.data));
@@ -318,9 +361,17 @@ export function startServer(options = {}) {
   const actions = {
     'team.add': host((s, a) => E.addTeam(s, a)),
     'team.update': host((s, a) => E.updateTeam(s, a.id, a)),
-    'team.remove': host((s, a) => { E.removeTeam(s, a.id); store.dropTeamTokens(s.id, a.id); }),
+    'team.remove': host((s, a) => {
+      E.removeTeam(s, a.id);
+      store.dropTeamTokens(s.id, a.id);
+    }),
     'settings.save': host((s, a) => E.updateSettings(s, a)),
-    'session.rename': host((s, a) => { s.name = String(a.name || '').trim().slice(0, 60) || s.name; }),
+    'session.rename': host((s, a) => {
+      s.name =
+        String(a.name || '')
+          .trim()
+          .slice(0, 60) || s.name;
+    }),
     'player.save': host((s, a) => E.savePlayer(s, a)),
     'player.delete': host((s, a) => E.deletePlayer(s, a.id)),
     'player.bulk': host((s, a) => E.bulkPlayers(s, a)),
@@ -332,17 +383,26 @@ export function startServer(options = {}) {
       E.setRetentions(s, teamId, a.ids);
     }),
     'retention.lock': mine((s, a, teamId) => E.lockRetention(s, teamId, a.locked)),
-    start: host((s) => { E.startAuction(s); if (s.phase === 'live') E.nextPlayer(s); }),
+    start: host((s) => {
+      E.startAuction(s);
+      if (s.phase === 'live') E.nextPlayer(s);
+    }),
     next: host((s) => E.nextPlayer(s)),
     set: host((s, a) => E.chooseSet(s, a.id)),
     pause: host((s) => E.pause(s)),
-    resume: host((s) => { E.resume(s); if (!s.current && s.settings.autoNext) E.nextPlayer(s); }),
+    resume: host((s) => {
+      E.resume(s);
+      if (!s.current && s.settings.autoNext) E.nextPlayer(s);
+    }),
     hammer: host((s) => E.hammer(s)),
     skip: host((s) => E.skip(s)),
     undo: host((s) => E.undoLast(s)),
     bringBack: host((s, a) => E.bringBack(s, a.playerId)),
     cancel: host((s, a) => E.cancelResult(s, a.playerId)),
-    accel: host((s, a) => { E.startAccelerated(s, a); E.nextPlayer(s); }),
+    accel: host((s, a) => {
+      E.startAccelerated(s, a);
+      E.nextPlayer(s);
+    }),
     finish: host((s) => E.finish(s)),
     reopen: host((s) => E.reopen(s)),
     bid: mine((s, a, teamId) => E.placeBid(s, teamId, a.amount)),
@@ -366,7 +426,10 @@ export function startServer(options = {}) {
     const { sid } = socket.data;
     socket.join(sid);
     broadcast(sessions.get(sid));
-    socket.on('disconnect', () => { const s = sessions.get(sid); if (s) broadcast(s); });
+    socket.on('disconnect', () => {
+      const s = sessions.get(sid);
+      if (s) broadcast(s);
+    });
 
     socket.on('act', (type, args, ack) => {
       const done = typeof ack === 'function' ? ack : () => {};
@@ -389,7 +452,6 @@ export function startServer(options = {}) {
       commit(Object.assign(s, draft));
       done({ ok: true });
     });
-
   });
 
   const clock = setInterval(() => {
@@ -421,20 +483,29 @@ export function startServer(options = {}) {
 
   const ready = new Promise((ok, bad) => {
     http.once('error', bad);
-    http.listen(port, () => { port = http.address().port; ok(port); });
+    http.listen(port, () => {
+      port = http.address().port;
+      ok(port);
+    });
   });
 
   return {
     ready,
-    setShareUrl: (u) => { shareUrl = u; },
+    setShareUrl: (u) => {
+      shareUrl = u;
+    },
     // Stops taking new work, closes every socket, then the database. Every action is already
     // saved when it happens, so nothing is lost; this just avoids cutting writes in half.
-    close: () => new Promise((ok) => {
-      clearInterval(clock);
-      clearInterval(janitor);
-      [adminTries, creations, pinFails].forEach((l) => l.stop());
-      io.close(() => { store.close(); ok(); });
-    }),
+    close: () =>
+      new Promise((ok) => {
+        clearInterval(clock);
+        clearInterval(janitor);
+        [adminTries, creations, pinFails].forEach((l) => l.stop());
+        io.close(() => {
+          store.close();
+          ok();
+        });
+      }),
   };
 }
 
@@ -462,25 +533,27 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       process.exit(0);
     });
   }
-  server.ready.then((port) => {
-    console.log(`\n  IPL Weekend Auction is running.\n  Open on this laptop:  http://localhost:${port}\n`);
-    if (!process.argv.includes('--share')) return;
-    console.log('  Creating a public link for your friends...');
-    tunnel = spawn('cloudflared', ['tunnel', '--url', `http://localhost:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] });
-    let found = false;
-    const watch = (chunk) => {
-      const url = !found && String(chunk).match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/)?.[0];
-      if (!url) return;
-      found = true;
-      server.setShareUrl(url);
-      console.log(`\n  Send this link to your friends:  ${url}\n  Keep this window open while you play.\n`);
-    };
-    tunnel.stdout.on('data', watch);
-    tunnel.stderr.on('data', watch);
-    tunnel.on('error', () => console.log('  Could not start cloudflared. Is it installed and on PATH?'));
-    tunnel.on('exit', () => console.log('  The public link has closed. Restart to get a new one.'));
-  }).catch((e) => {
-    console.error(e.code === 'EADDRINUSE' ? `Port ${process.env.PORT || 3000} is busy. Is the app already running?` : e);
-    process.exit(1);
-  });
+  server.ready
+    .then((port) => {
+      console.log(`\n  IPL Weekend Auction is running.\n  Open on this laptop:  http://localhost:${port}\n`);
+      if (!process.argv.includes('--share')) return;
+      console.log('  Creating a public link for your friends...');
+      tunnel = spawn('cloudflared', ['tunnel', '--url', `http://localhost:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+      let found = false;
+      const watch = (chunk) => {
+        const url = !found && String(chunk).match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/)?.[0];
+        if (!url) return;
+        found = true;
+        server.setShareUrl(url);
+        console.log(`\n  Send this link to your friends:  ${url}\n  Keep this window open while you play.\n`);
+      };
+      tunnel.stdout.on('data', watch);
+      tunnel.stderr.on('data', watch);
+      tunnel.on('error', () => console.log('  Could not start cloudflared. Is it installed and on PATH?'));
+      tunnel.on('exit', () => console.log('  The public link has closed. Restart to get a new one.'));
+    })
+    .catch((e) => {
+      console.error(e.code === 'EADDRINUSE' ? `Port ${process.env.PORT || 3000} is busy. Is the app already running?` : e);
+      process.exit(1);
+    });
 }

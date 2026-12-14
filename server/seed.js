@@ -15,7 +15,8 @@ export const FRANCHISES = [
   { code: 'SRH', name: 'Sunrisers Hyderabad', color: '#f97316', folder: 1153 },
 ];
 
-export const logoUrl = (folder) => `https://www.iplt20.com/api/team-assets?pathname=${encodeURIComponent(`static/teams/${folder}/icon-dark.svg`)}&brand=ipl`;
+export const logoUrl = (folder) =>
+  `https://www.iplt20.com/api/team-assets?pathname=${encodeURIComponent(`static/teams/${folder}/icon-dark.svg`)}&brand=ipl`;
 
 export const DEFAULT_SETS = SETS.map(([id, name]) => ({ id, name }));
 
@@ -31,8 +32,22 @@ const photoOf = (ref) => {
 };
 
 export function defaultPlayers() {
-  return SETS.flatMap(([set, , rows]) => rows.trim().split('\n').map((row) => {
-    const [name, role, base, team, flags, photo] = row.split('|').map((x) => x.trim());
-    return { name, role, team, img: photoOf(photo), base: Number(base), set, overseas: flags.includes('O'), capped: !flags.includes('U') };
-  })).map((p, i) => ({ id: `p${i + 1}`, ...p }));
+  return SETS.flatMap(([set, , rows]) =>
+    rows
+      .trim()
+      .split('\n')
+      .map((row) => {
+        const [name, role, base, team, flags, photo] = row.split('|').map((x) => x.trim());
+        return {
+          name,
+          role,
+          team,
+          img: photoOf(photo),
+          base: Number(base),
+          set,
+          overseas: flags.includes('O'),
+          capped: !flags.includes('U'),
+        };
+      }),
+  ).map((p, i) => ({ id: `p${i + 1}`, ...p }));
 }

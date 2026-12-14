@@ -4,7 +4,10 @@ import { createHmac, timingSafeEqual, createHash } from 'node:crypto';
 // Compares two secrets in constant time, so the response time does not reveal how many
 // leading characters were right. Hashing first makes both sides the same length.
 export function sameSecret(a, b) {
-  const h = (x) => createHash('sha256').update(String(x ?? '')).digest();
+  const h = (x) =>
+    createHash('sha256')
+      .update(String(x ?? ''))
+      .digest();
   return String(a ?? '') !== '' && timingSafeEqual(h(a), h(b));
 }
 

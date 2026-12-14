@@ -20,26 +20,111 @@ export async function exportSession(s) {
   const teamName = (id) => s.teams.find((t) => t.id === id)?.name || '';
   const time = (at) => new Date(at).toLocaleString('en-IN');
 
-  sheet(wb, 'Summary', [['Team', 30], ['Players', 10], ['Overseas', 10], ['Batters', 9], ['Bowlers', 9], ['All-rounders', 13], ['Keepers', 9], ['Purse (Cr)', 12], ['Spent (Cr)', 12], ['Remaining (Cr)', 15], ['RTM left', 10]],
+  sheet(
+    wb,
+    'Summary',
+    [
+      ['Team', 30],
+      ['Players', 10],
+      ['Overseas', 10],
+      ['Batters', 9],
+      ['Bowlers', 9],
+      ['All-rounders', 13],
+      ['Keepers', 9],
+      ['Purse (Cr)', 12],
+      ['Spent (Cr)', 12],
+      ['Remaining (Cr)', 15],
+      ['RTM left', 10],
+    ],
     s.teams.map((t) => {
       const q = squadOf(s, t.id);
-      return [t.name, q.length, q.filter((p) => p.overseas).length, ...ROLES.map((r) => q.filter((p) => p.role === r).length),
-        cr(t.purse), cr(spent(s, t.id)), cr(remaining(s, t.id)), t.rtmLeft];
-    }));
+      return [
+        t.name,
+        q.length,
+        q.filter((p) => p.overseas).length,
+        ...ROLES.map((r) => q.filter((p) => p.role === r).length),
+        cr(t.purse),
+        cr(spent(s, t.id)),
+        cr(remaining(s, t.id)),
+        t.rtmLeft,
+      ];
+    }),
+  );
 
-  sheet(wb, 'Squads', [['Team', 30], ['Player', 28], ['Role', 7], ['Overseas', 10], ['Price (Cr)', 12], ['How', 10]],
-    s.teams.flatMap((t) => squadOf(s, t.id).sort((a, b) => b.price - a.price)
-      .map((p) => [t.name, p.name, p.role, p.overseas ? 'Yes' : 'No', cr(p.price), p.via || 'auction'])));
+  sheet(
+    wb,
+    'Squads',
+    [
+      ['Team', 30],
+      ['Player', 28],
+      ['Role', 7],
+      ['Overseas', 10],
+      ['Price (Cr)', 12],
+      ['How', 10],
+    ],
+    s.teams.flatMap((t) =>
+      squadOf(s, t.id)
+        .sort((a, b) => b.price - a.price)
+        .map((p) => [t.name, p.name, p.role, p.overseas ? 'Yes' : 'No', cr(p.price), p.via || 'auction']),
+    ),
+  );
 
-  sheet(wb, 'Players', [['Name', 28], ['Role', 7], ['Overseas', 10], ['Capped', 8], ['Base (L)', 10], ['Set', 20], ['Former team', 12], ['Status', 10], ['Sold to', 30], ['Price (Cr)', 12], ['Photo', 50]],
-    s.players.map((p) => [p.name, p.role, p.overseas ? 'Yes' : 'No', p.capped ? 'Yes' : 'No', p.base,
-      s.sets.find((x) => x.id === p.set)?.name || '', p.team, p.status, teamName(p.soldTo), p.price ? cr(p.price) : '', p.img]));
+  sheet(
+    wb,
+    'Players',
+    [
+      ['Name', 28],
+      ['Role', 7],
+      ['Overseas', 10],
+      ['Capped', 8],
+      ['Base (L)', 10],
+      ['Set', 20],
+      ['Former team', 12],
+      ['Status', 10],
+      ['Sold to', 30],
+      ['Price (Cr)', 12],
+      ['Photo', 50],
+    ],
+    s.players.map((p) => [
+      p.name,
+      p.role,
+      p.overseas ? 'Yes' : 'No',
+      p.capped ? 'Yes' : 'No',
+      p.base,
+      s.sets.find((x) => x.id === p.set)?.name || '',
+      p.team,
+      p.status,
+      teamName(p.soldTo),
+      p.price ? cr(p.price) : '',
+      p.img,
+    ]),
+  );
 
-  sheet(wb, 'Activity log', [['Time', 22], ['Type', 10], ['What happened', 90]], s.log.map((e) => [time(e.at), e.type, e.text]));
-  sheet(wb, 'Settings', [['Setting', 24], ['Value', 60]], [
-    ['Auction', s.name], ['Room code', s.code], ['Stage', s.phase], ['Created', time(s.createdAt)],
-    ...Object.entries(s.settings).map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v) : v]),
-  ]);
+  sheet(
+    wb,
+    'Activity log',
+    [
+      ['Time', 22],
+      ['Type', 10],
+      ['What happened', 90],
+    ],
+    s.log.map((e) => [time(e.at), e.type, e.text]),
+  );
+  sheet(
+    wb,
+    'Settings',
+    [
+      ['Setting', 24],
+      ['Value', 60],
+    ],
+    [
+      ['Auction', s.name],
+      ['Room code', s.code],
+      ['Stage', s.phase],
+      ['Created', time(s.createdAt)],
+      ...Object.entries(s.settings).map(([k, v]) => [k, typeof v === 'object' ? JSON.stringify(v) : v]),
+    ],
+  );
 
   // Hidden sheet with the exact state, used by "Import".
   const hidden = wb.addWorksheet('_restore');
@@ -63,7 +148,9 @@ export async function importSession(buffer, existing) {
   const hidden = (await load(buffer)).getWorksheet('_restore');
   if (!hidden) throw new RuleError('This workbook was not exported by this app');
   let json = '';
-  hidden.eachRow((row) => { json += row.getCell(1).value; });
+  hidden.eachRow((row) => {
+    json += row.getCell(1).value;
+  });
   let s;
   try {
     s = JSON.parse(json);
@@ -87,7 +174,9 @@ export async function readPlayers(buffer) {
   const wb = await load(buffer);
   const ws = wb.getWorksheet('Players') || wb.worksheets[0];
   const col = {};
-  ws.getRow(1).eachCell((cell, i) => { col[String(cell.value).trim().toLowerCase()] = i; });
+  ws.getRow(1).eachCell((cell, i) => {
+    col[String(cell.value).trim().toLowerCase()] = i;
+  });
   if (!col.name) throw new RuleError('The first row needs a "Name" column');
   const rows = [];
   ws.eachRow((row, n) => {
@@ -95,8 +184,14 @@ export async function readPlayers(buffer) {
     const get = (h) => (col[h] ? String(row.getCell(col[h]).text ?? '').trim() : '');
     if (!get('name')) return;
     rows.push({
-      name: get('name'), role: get('role').toUpperCase(), overseas: get('overseas'), capped: get('capped'),
-      base: get('base (l)'), set: get('set'), team: get('former team'), img: get('photo'),
+      name: get('name'),
+      role: get('role').toUpperCase(),
+      overseas: get('overseas'),
+      capped: get('capped'),
+      base: get('base (l)'),
+      set: get('set'),
+      team: get('former team'),
+      img: get('photo'),
     });
   });
   if (rows.length > 2000) throw new RuleError('Too many rows');

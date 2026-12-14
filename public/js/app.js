@@ -7,7 +7,9 @@ const readRoute = () => {
   const [, page = '', code = ''] = location.hash.split('/');
   return { page, code: code.toUpperCase() };
 };
-export const go = (path) => { location.hash = path; };
+export const go = (path) => {
+  location.hash = path;
+};
 const key = (code, screen) => `${screen ? 'screen' : 'tok'}:${code}`;
 const hostKey = (code) => `host:${code}`; // the host PIN, kept on the device that created the auction
 
@@ -17,13 +19,19 @@ function Home({ meta }) {
   const [sessions, setSessions] = useState(null);
   const [code, setCode] = useState('');
   const [creating, setCreating] = useState(false);
-  const load = () => meta.admin && api('/api/sessions').then(setSessions).catch((e) => toast(e.message));
+  const load = () =>
+    meta.admin &&
+    api('/api/sessions')
+      .then(setSessions)
+      .catch((e) => toast(e.message));
   useEffect(load, [meta.admin]);
   // Friends see the auction being played, so they can join without typing its code.
   const [current, setCurrent] = useState(null);
   useEffect(() => {
     if (meta.admin) return;
-    api('/api/current').then(({ code: c }) => c && api(`/api/room/${c}`).then(setCurrent)).catch(() => {});
+    api('/api/current')
+      .then(({ code: c }) => c && api(`/api/room/${c}`).then(setCurrent))
+      .catch(() => {});
   }, [meta.admin]);
 
   const importFile = async (e) => {
@@ -34,7 +42,9 @@ function Home({ meta }) {
       const { code: c } = await api('/api/import', { method: 'POST', file });
       toast('Auction restored', 'good');
       go(`/room/${c}`);
-    } catch (err) { toast(err.message); }
+    } catch (err) {
+      toast(err.message);
+    }
   };
   const remove = async (id) => {
     await api(`/api/sessions/${id}`, { method: 'DELETE' }).catch((e) => toast(e.message));
@@ -48,13 +58,19 @@ function Home({ meta }) {
     </div>
 
     <div class="desk">
-      ${current && html`<section class="current">
+      ${
+        current &&
+        html`<section class="current">
         <h2>${current.name}</h2>
         <p class="muted">${PHASE[current.phase]}, room ${current.code}</p>
         <div class="row wrap">${current.teams.map((t) => html`<${TeamBadge} key=${t.id} t=${t} size=${40} />`)}</div>
         <button class="btn main block big" onClick=${() => go(`/room/${current.code}`)}>Join this auction</button>
-      </section>`}
-      <form class="join-code" onSubmit=${(e) => { e.preventDefault(); if (code.length === 5) go(`/room/${code}`); }}>
+      </section>`
+      }
+      <form class="join-code" onSubmit=${(e) => {
+        e.preventDefault();
+        if (code.length === 5) go(`/room/${code}`);
+      }}>
         <label for="code">${current ? 'Or use another room code' : 'Join with a room code'}</label>
         <div class="row">
           <input id="code" value=${code} maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE"
@@ -63,7 +79,9 @@ function Home({ meta }) {
         </div>
       </form>
 
-      ${meta.admin && html`<section>
+      ${
+        meta.admin &&
+        html`<section>
         <div class="row between listhead">
           <h2>Your auctions</h2>
           <div class="row">
@@ -73,12 +91,16 @@ function Home({ meta }) {
         </div>
         ${sessions?.length === 0 && html`<p class="empty">No auctions yet. Create one to get a room code for your friends.</p>`}
         ${sessions?.map((s) => html`<${SessionCard} key=${s.id} s=${s} onDelete=${() => remove(s.id)} />`)}
-      </section>`}
-      ${!meta.admin && html`<section class="current">
+      </section>`
+      }
+      ${
+        !meta.admin &&
+        html`<section class="current">
         <h2>Start your own</h2>
         <p class="muted">Pick the teams, and you become the host.</p>
         <button class="btn block big" onClick=${() => setCreating(true)}>New auction</button>
-      </section>`}
+      </section>`
+      }
     </div>
     ${creating && html`<${Create} meta=${meta} onClose=${() => setCreating(false)} />`}
     <${Footer} meta=${meta} />
@@ -95,32 +117,45 @@ function Footer({ meta }) {
       const { token } = await api('/api/admin/login', { method: 'POST', body: { key } });
       localStorage.setItem('admin', token);
       location.reload();
-    } catch (err) { toast(err.message); }
+    } catch (err) {
+      toast(err.message);
+    }
   };
-  const signOut = () => { localStorage.removeItem('admin'); location.reload(); };
+  const signOut = () => {
+    localStorage.removeItem('admin');
+    location.reload();
+  };
   return html`<footer class="fineprint">
     <p>A fan-made game for friends. Not affiliated with or endorsed by the IPL, the BCCI or any franchise.
       Team names, logos and player photos belong to their owners. If you hold rights to any of them and want them removed,
       <a href="https://github.com/SiftainAhmad" target="_blank" rel="noopener noreferrer">contact me on GitHub</a> and I will take them down.</p>
-    ${meta.adminLogin && (adminToken()
-      ? html`<button class="link" onClick=${signOut}>Sign out of admin</button>`
-      : !meta.admin && html`<button class="link" onClick=${() => setOpen(true)}>Admin</button>`)}
-    ${open && html`<${Modal} title="Admin sign-in" onClose=${() => setOpen(false)}>
+    ${
+      meta.adminLogin &&
+      (adminToken()
+        ? html`<button class="link" onClick=${signOut}>Sign out of admin</button>`
+        : !meta.admin && html`<button class="link" onClick=${() => setOpen(true)}>Admin</button>`)
+    }
+    ${
+      open &&
+      html`<${Modal} title="Admin sign-in" onClose=${() => setOpen(false)}>
       <form class="stack" onSubmit=${signIn}>
         <label>Admin key<input type="password" value=${key} autocomplete="current-password" onInput=${(e) => setKey(e.target.value)} /></label>
         <button class="btn main block" disabled=${!key}>Sign in</button>
       </form>
-    </${Modal}>`}
+    </${Modal}>`
+    }
   </footer>`;
 }
 
 // Team picker shared by the create and join forms.
 function Franchises({ teams, isOn, onPick }) {
   const any = teams.some(isOn);
-  return html`<div class="franchises ${any ? 'choosing' : ''}">${teams.map((t) => html`<button type="button" key=${t.id || t.code} style=${tint(t)}
+  return html`<div class="franchises ${any ? 'choosing' : ''}">${teams.map(
+    (t) => html`<button type="button" key=${t.id || t.code} style=${tint(t)}
     class="franchise ${isOn(t) ? 'on' : ''}" aria-pressed=${isOn(t)} onClick=${() => onPick(t)}>
     <${TeamBadge} t=${t} size=${52} on /><b>${t.short || t.code}</b><small>${t.name}</small>
-    ${isOn(t) && html`<span class="tick"><${Icon} name="check" size=${16} /></span>`}</button>`)}</div>`;
+    ${isOn(t) && html`<span class="tick"><${Icon} name="check" size=${16} /></span>`}</button>`,
+  )}</div>`;
 }
 
 function SessionCard({ s, onDelete }) {
@@ -133,10 +168,16 @@ function SessionCard({ s, onDelete }) {
     </button>
     <button class="btn" onClick=${() => go(`/room/${s.code}`)}>${s.phase === 'lobby' || s.phase === 'finished' ? 'Open' : 'Resume'}</button>
     <button class="icon" aria-label="Delete auction" onClick=${() => setSure(true)}><${Icon} name="trash" size=${18} /></button>
-    ${sure && html`<${Modal} title="Delete this auction?" onClose=${() => setSure(false)}>
+    ${
+      sure &&
+      html`<${Modal} title="Delete this auction?" onClose=${() => setSure(false)}>
       <p class="gap">"${s.name}" will be removed from the list. A last copy stays in the <code>data/backups</code> folder.</p>
-      <button class="btn danger block" onClick=${() => { setSure(false); onDelete(); }}>Delete</button>
-    </${Modal}>`}
+      <button class="btn danger block" onClick=${() => {
+        setSure(false);
+        onDelete();
+      }}>Delete</button>
+    </${Modal}>`
+    }
   </div>`;
 }
 
@@ -150,7 +191,9 @@ function Create({ meta, onClose }) {
       const { code, hostPin } = await api('/api/sessions', { method: 'POST', body: { name, teams: picked } });
       localStorage.setItem(hostKey(code), hostPin);
       go(`/room/${code}`);
-    } catch (err) { toast(err.message); }
+    } catch (err) {
+      toast(err.message);
+    }
   };
   return html`<${Modal} title="New auction" onClose=${onClose} wide>
     <form onSubmit=${submit} class="stack">
@@ -172,7 +215,11 @@ function Join({ meta, code, onJoined }) {
   const [hostPin, setHostPin] = useState(savedPin);
   const [name, setName] = useState(localStorage.getItem('name') || '');
   const [asHost, setAsHost] = useState(false);
-  useEffect(() => { api(`/api/room/${code}`).then(setRoom).catch((e) => setError(e.message)); }, [code]);
+  useEffect(() => {
+    api(`/api/room/${code}`)
+      .then(setRoom)
+      .catch((e) => setError(e.message));
+  }, [code]);
 
   const join = async (extra) => {
     try {
@@ -180,7 +227,9 @@ function Join({ meta, code, onJoined }) {
       const { token } = await api('/api/join', { method: 'POST', body: { code, name, ...extra } });
       localStorage.setItem(key(code), token);
       onJoined(token);
-    } catch (e) { toast(e.message); }
+    } catch (e) {
+      toast(e.message);
+    }
   };
 
   if (error) return html`<main class="home"><p class="empty">${error}</p><button class="btn" onClick=${() => go('/')}>Back</button></main>`;
@@ -189,7 +238,10 @@ function Join({ meta, code, onJoined }) {
     <header class="top"><span class="brandbox"><${Brand} height=${28} /></span><span class="grow"></span>
       <button class="btn small" onClick=${() => go('/')}>${meta.admin ? 'All auctions' : 'Home'}</button></header>
     <h1>${room.name}</h1>
-    <form class="stack loose" onSubmit=${(e) => { e.preventDefault(); join({ teamId, pin, ...(asHost || savedPin ? { hostPin } : {}) }); }}>
+    <form class="stack loose" onSubmit=${(e) => {
+      e.preventDefault();
+      join({ teamId, pin, ...(asHost || savedPin ? { hostPin } : {}) });
+    }}>
       <label>Your name<input value=${name} maxlength="24" autocomplete="nickname" onInput=${(e) => setName(e.target.value)} /></label>
       <span class="label">Pick your team</span>
       ${!room.teams.length && html`<p class="empty">The host has not added teams yet.</p>`}
@@ -216,21 +268,40 @@ export function useRoom(code, token, onRejected) {
     socket.current = s;
     s.on('connect', () => setOnline(true));
     s.on('disconnect', () => setOnline(false));
-    s.on('connect_error', (e) => { setOnline(false); if (e.message === 'unauthorized') onRejected(); });
+    s.on('connect_error', (e) => {
+      setOnline(false);
+      if (e.message === 'unauthorized') onRejected();
+    });
     s.on('state', (v) => setState({ ...v, skew: v.now - Date.now() }));
     s.on('players', setPlayers);
-    s.on('gone', () => { toast('This auction was deleted'); go('/'); });
-    return () => { s.close(); setState(null); };
+    s.on('gone', () => {
+      toast('This auction was deleted');
+      go('/');
+    });
+    return () => {
+      s.close();
+      setState(null);
+    };
   }, [code, token]);
 
-  const act = useCallback((type, args = {}) => new Promise((done) => {
-    const s = socket.current;
-    if (!s?.connected) { toast('Reconnecting…'); return done(false); }
-    s.timeout(6000).emit('act', type, args, (err, res) => {
-      if (err || res?.error) { toast(err ? 'No answer from the host laptop' : res.error); return done(false); }
-      done(true);
-    });
-  }), []);
+  const act = useCallback(
+    (type, args = {}) =>
+      new Promise((done) => {
+        const s = socket.current;
+        if (!s?.connected) {
+          toast('Reconnecting…');
+          return done(false);
+        }
+        s.timeout(6000).emit('act', type, args, (err, res) => {
+          if (err || res?.error) {
+            toast(err ? 'No answer from the host laptop' : res.error);
+            return done(false);
+          }
+          done(true);
+        });
+      }),
+    [],
+  );
 
   return { state, players, online, act };
 }
@@ -241,17 +312,21 @@ function Gate({ meta, code, screen }) {
   useEffect(() => {
     if (!screen || token) return;
     api('/api/join', { method: 'POST', body: { code, role: 'screen', name: 'Screen' } })
-      .then(({ token: t }) => { localStorage.setItem(key(code, true), t); setToken(t); })
+      .then(({ token: t }) => {
+        localStorage.setItem(key(code, true), t);
+        setToken(t);
+      })
       .catch((e) => toast(e.message));
   }, [code, screen, token]);
-  const leave = () => { localStorage.removeItem(key(code, screen)); setToken(null); };
+  const leave = () => {
+    localStorage.removeItem(key(code, screen));
+    setToken(null);
+  };
   const room = useRoom(code, token, leave);
 
   if (!token) return screen ? html`<p class="empty">Connecting…</p>` : html`<${Join} meta=${meta} code=${code} onJoined=${setToken} />`;
   if (!room.state || !room.players.length) return html`<p class="empty">Connecting…</p>`;
-  return screen
-    ? html`<${Screen} meta=${meta} room=${room} />`
-    : html`<${Room} meta=${meta} room=${room} token=${token} leave=${leave} />`;
+  return screen ? html`<${Screen} meta=${meta} room=${room} />` : html`<${Room} meta=${meta} room=${room} token=${token} leave=${leave} />`;
 }
 
 function App() {
@@ -264,7 +339,9 @@ function App() {
         setLogos(m.franchises);
         setMeta(m);
         setRoute(readRoute());
-      } catch { /* the host laptop is unreachable; the next navigation retries */ }
+      } catch {
+        /* the host laptop is unreachable; the next navigation retries */
+      }
     };
     addEventListener('hashchange', change);
     change();
@@ -273,9 +350,11 @@ function App() {
   if (!meta) return html`<p class="empty">Loading…</p>`;
   const inRoom = (route.page === 'room' || route.page === 'screen') && route.code;
   return html`
-    ${inRoom
-      ? html`<${Gate} key=${route.page + route.code} meta=${meta} code=${route.code} screen=${route.page === 'screen'} />`
-      : html`<${Home} meta=${meta} />`}
+    ${
+      inRoom
+        ? html`<${Gate} key=${route.page + route.code} meta=${meta} code=${route.code} screen=${route.page === 'screen'} />`
+        : html`<${Home} meta=${meta} />`
+    }
     <${Toasts} />`;
 }
 

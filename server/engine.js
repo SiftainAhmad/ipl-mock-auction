@@ -4,19 +4,37 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { FRANCHISES, DEFAULT_SETS, defaultPlayers } from './seed.js';
 
 export class RuleError extends Error {}
-const fail = (msg) => { throw new RuleError(msg); };
+const fail = (msg) => {
+  throw new RuleError(msg);
+};
 
 export const ROLES = ['BAT', 'BOWL', 'AR', 'WK'];
 
 export const DEFAULT_SETTINGS = {
-  purse: 12000, squadMin: 18, squadMax: 25, overseasMax: 8,
+  purse: 12000,
+  squadMin: 18,
+  squadMax: 25,
+  overseasMax: 8,
   roleMin: { BAT: 4, BOWL: 4, AR: 2, WK: 1 },
-  bidSeconds: 15, firstBidSeconds: 20, rtmSeconds: 20, autoNext: true, nextDelay: 6,
+  bidSeconds: 15,
+  firstBidSeconds: 20,
+  rtmSeconds: 20,
+  autoNext: true,
+  nextDelay: 6,
   // [upTo, step]: below "upTo" the bid rises by "step"
-  increments: [[100, 5], [200, 10], [500, 20], [null, 25]],
-  retentionEnabled: true, rtmEnabled: true,
-  maxRetain: 6, maxRetainCapped: 5, maxRetainUncapped: 2,
-  cappedSlabs: [1800, 1400, 1100, 1800, 1400], uncappedSlab: 400,
+  increments: [
+    [100, 5],
+    [200, 10],
+    [500, 20],
+    [null, 25],
+  ],
+  retentionEnabled: true,
+  rtmEnabled: true,
+  maxRetain: 6,
+  maxRetainCapped: 5,
+  maxRetainUncapped: 2,
+  cappedSlabs: [1800, 1400, 1100, 1800, 1400],
+  uncappedSlab: 400,
   maxReturns: 1,
 };
 
@@ -32,15 +50,26 @@ export const newPin = () => String(randomInt(10000)).padStart(4, '0');
 
 export function createSession({ name, teams = [] } = {}) {
   const s = {
-    version: 1, id: randomUUID(), code: newCode(),
+    version: 1,
+    id: randomUUID(),
+    code: newCode(),
     name: String(name || 'Weekend Auction').slice(0, 60),
-    createdAt: Date.now(), hostPin: newPin(),
+    createdAt: Date.now(),
+    hostPin: newPin(),
     settings: structuredClone(DEFAULT_SETTINGS),
-    phase: 'lobby', paused: false,
-    teams: [], sets: structuredClone(DEFAULT_SETS),
+    phase: 'lobby',
+    paused: false,
+    teams: [],
+    sets: structuredClone(DEFAULT_SETS),
     players: defaultPlayers().map((p) => ({ ...p, status: 'pool', soldTo: null, price: 0, returns: 0 })),
-    setIndex: 0, queue: [], current: null, last: null, undo: null, nextAt: null,
-    log: [], playersRev: 1,
+    setIndex: 0,
+    queue: [],
+    current: null,
+    last: null,
+    undo: null,
+    nextAt: null,
+    log: [],
+    playersRev: 1,
   };
   for (const code of teams) addTeam(s, { franchise: code });
   return s;
@@ -64,10 +93,22 @@ export function addTeam(s, { franchise = '', name, color } = {}) {
   if (f && s.teams.some((t) => t.franchise === f.code)) fail(`${f.code} is already taken`);
   const label = String(name || f?.name || `Team ${s.teams.length + 1}`).slice(0, 40);
   const t = {
-    id: randomUUID().slice(0, 8), franchise: f?.code || '', name: label,
-    short: f?.code || label.split(/\s+/).map((w) => w[0]).join('').slice(0, 4).toUpperCase(),
-    color: color || f?.color || '#94a3b8', pin: newPin(),
-    purse: s.settings.purse, rtmLeft: 0, locked: false,
+    id: randomUUID().slice(0, 8),
+    franchise: f?.code || '',
+    name: label,
+    short:
+      f?.code ||
+      label
+        .split(/\s+/)
+        .map((w) => w[0])
+        .join('')
+        .slice(0, 4)
+        .toUpperCase(),
+    color: color || f?.color || '#94a3b8',
+    pin: newPin(),
+    purse: s.settings.purse,
+    rtmLeft: 0,
+    locked: false,
   };
   s.teams.push(t);
   return t;
@@ -102,10 +143,19 @@ function int(v, min, max, label) {
 export function updateSettings(s, patch) {
   const next = structuredClone(s.settings);
   const ranges = {
-    purse: [100, 1000000], squadMin: [0, 40], squadMax: [1, 40], overseasMax: [0, 40],
-    bidSeconds: [3, 600], firstBidSeconds: [3, 600], rtmSeconds: [5, 600], nextDelay: [2, 60],
-    maxRetain: [0, 10], maxRetainCapped: [0, 10], maxRetainUncapped: [0, 10],
-    uncappedSlab: [0, 100000], maxReturns: [0, 10],
+    purse: [100, 1000000],
+    squadMin: [0, 40],
+    squadMax: [1, 40],
+    overseasMax: [0, 40],
+    bidSeconds: [3, 600],
+    firstBidSeconds: [3, 600],
+    rtmSeconds: [5, 600],
+    nextDelay: [2, 60],
+    maxRetain: [0, 10],
+    maxRetainCapped: [0, 10],
+    maxRetainUncapped: [0, 10],
+    uncappedSlab: [0, 100000],
+    maxReturns: [0, 10],
   };
   for (const [k, [min, max]] of Object.entries(ranges)) {
     if (patch[k] !== undefined) next[k] = int(patch[k], min, max, k);
@@ -132,7 +182,9 @@ export function updateSettings(s, patch) {
   }
 }
 
-const touch = (s) => { s.playersRev++; };
+const touch = (s) => {
+  s.playersRev++;
+};
 
 export function savePlayer(s, data) {
   const fields = {};
@@ -159,8 +211,19 @@ export function savePlayer(s, data) {
     if (!fields.name) fail('Name is required');
     const n = Math.max(0, ...s.players.map((x) => Number(x.id.slice(1)) || 0)) + 1;
     p = {
-      id: `p${n}`, role: 'BAT', base: 30, set: s.sets[0].id, team: '', img: '', overseas: false, capped: true,
-      ...fields, status: 'pool', soldTo: null, price: 0, returns: 0,
+      id: `p${n}`,
+      role: 'BAT',
+      base: 30,
+      set: s.sets[0].id,
+      team: '',
+      img: '',
+      overseas: false,
+      capped: true,
+      ...fields,
+      status: 'pool',
+      soldTo: null,
+      price: 0,
+      returns: 0,
     };
     s.players.push(p);
     if (s.sets[s.setIndex]?.id === p.set) s.queue.push(p.id);
@@ -189,7 +252,8 @@ export function bulkPlayers(s, { ids, set, base, status }) {
   for (const id of ids) {
     const p = player(s, id);
     if (set !== undefined || base !== undefined) savePlayer(s, { id, set, base });
-    if (status === 'withdrawn' && p.status === 'pool' && s.current?.playerId !== id) Object.assign(p, { status: 'withdrawn', excluded: true });
+    if (status === 'withdrawn' && p.status === 'pool' && s.current?.playerId !== id)
+      Object.assign(p, { status: 'withdrawn', excluded: true });
     if (status === 'pool' && (p.status === 'withdrawn' || p.status === 'skipped')) Object.assign(p, { status: 'pool', excluded: false });
   }
   touch(s);
@@ -211,7 +275,11 @@ export function selectPool(s, ids) {
 export function saveSets(s, sets) {
   requirePhase(s, 'lobby', 'retention');
   const clean = sets.map((x) => ({
-    id: String(x.id || randomUUID().slice(0, 6)), name: String(x.name || '').trim().slice(0, 40) || fail('Set name is required'),
+    id: String(x.id || randomUUID().slice(0, 6)),
+    name:
+      String(x.name || '')
+        .trim()
+        .slice(0, 40) || fail('Set name is required'),
   }));
   if (!clean.length) fail('At least one set is required');
   s.sets = clean;
@@ -237,9 +305,7 @@ export function openRetention(s) {
 export function retentionPrices(s, ids) {
   const { cappedSlabs, uncappedSlab } = s.settings;
   let capped = 0;
-  return ids.map((id) => (player(s, id).capped
-    ? cappedSlabs[capped++] ?? cappedSlabs.at(-1) ?? 0
-    : uncappedSlab));
+  return ids.map((id) => (player(s, id).capped ? (cappedSlabs[capped++] ?? cappedSlabs.at(-1) ?? 0) : uncappedSlab));
 }
 
 export function setRetentions(s, teamId, ids) {
@@ -260,7 +326,8 @@ export function setRetentions(s, teamId, ids) {
   const prices = retentionPrices(s, ids);
   if (prices.reduce((a, b) => a + b, 0) > t.purse) fail('Not enough purse for these retentions');
 
-  for (const p of squadOf(s, teamId)) Object.assign(p, { status: p.excluded ? 'withdrawn' : 'pool', soldTo: null, price: 0, via: undefined });
+  for (const p of squadOf(s, teamId))
+    Object.assign(p, { status: p.excluded ? 'withdrawn' : 'pool', soldTo: null, price: 0, via: undefined });
   picks.forEach((p, i) => Object.assign(p, { status: 'retained', soldTo: teamId, price: prices[i], via: 'retained' }));
   t.rtmLeft = st.rtmEnabled && t.franchise ? Math.max(0, st.maxRetain - picks.length) : 0;
   touch(s);
@@ -282,7 +349,9 @@ export function startAuction(s) {
   requirePhase(s, 'lobby', 'retention');
   if (s.teams.length < 2) fail('Add at least 2 teams');
   if (s.phase === 'lobby') for (const t of s.teams) t.rtmLeft = s.settings.rtmEnabled && t.franchise ? s.settings.maxRetain : 0;
-  else for (const t of s.teams) if (!t.locked && !squadOf(s, t.id).length && s.settings.rtmEnabled && t.franchise) t.rtmLeft = s.settings.maxRetain;
+  else
+    for (const t of s.teams)
+      if (!t.locked && !squadOf(s, t.id).length && s.settings.rtmEnabled && t.franchise) t.rtmLeft = s.settings.maxRetain;
   s.phase = 'live';
   s.paused = false;
   s.setIndex = 0;
@@ -360,7 +429,11 @@ export function nextPlayer(s, now = Date.now()) {
 
 function putOnBlock(s, playerId, now) {
   s.current = {
-    playerId, bid: 0, bidder: null, history: [], stage: 'bidding',
+    playerId,
+    bid: 0,
+    bidder: null,
+    history: [],
+    stage: 'bidding',
     deadline: now + s.settings.firstBidSeconds * 1000,
     remaining: s.paused ? s.settings.firstBidSeconds * 1000 : null,
   };
@@ -425,7 +498,11 @@ export function placeBid(s, teamId, amount, now = Date.now()) {
   c.bid = price;
   c.bidder = teamId;
   c.deadline = now + s.settings.bidSeconds * 1000;
-  note(s, 'bid', `${team(s, teamId).short} bid ${money(price)} for ${player(s, c.playerId).name}`, { teamId, playerId: c.playerId, amount: price });
+  note(s, 'bid', `${team(s, teamId).short} bid ${money(price)} for ${player(s, c.playerId).name}`, {
+    teamId,
+    playerId: c.playerId,
+    amount: price,
+  });
 }
 
 export function undoBid(s, now = Date.now()) {
@@ -541,7 +618,11 @@ function sell(s, teamId, price, via, now) {
   Object.assign(p, { status: 'sold', soldTo: teamId, price, via });
   s.last = { playerId: p.id, result: 'sold', teamId, price, via, at: now };
   s.undo = { playerId: p.id, type: 'sale' };
-  note(s, 'sold', `SOLD: ${p.name} to ${team(s, teamId).name} for ${money(price)}${via === 'rtm' ? ' (RTM)' : ''}`, { teamId, playerId: p.id, amount: price });
+  note(s, 'sold', `SOLD: ${p.name} to ${team(s, teamId).name} for ${money(price)}${via === 'rtm' ? ' (RTM)' : ''}`, {
+    teamId,
+    playerId: p.id,
+    amount: price,
+  });
   clearBlock(s, now);
 }
 
@@ -634,7 +715,7 @@ export function startAccelerated(s, { ids, discount = 0 }) {
   if (!picks.length) fail('None of those players can return');
   const pct = int(discount, 0, 90, 'Discount');
   let set = s.sets.find((x) => x.id === 'accel');
-  if (!set) s.sets.push(set = { id: 'accel', name: 'Accelerated' });
+  if (!set) s.sets.push((set = { id: 'accel', name: 'Accelerated' }));
   for (const p of picks) {
     p.status = 'pool';
     p.returns++;
@@ -667,8 +748,14 @@ export function reopen(s) {
 // Drives all clocks. Returns true when something changed.
 export function tick(s, now = Date.now()) {
   if (s.phase !== 'live' || s.paused) return false;
-  if (s.current && now >= s.current.deadline) { hammer(s, now); return true; }
-  if (!s.current && s.nextAt && now >= s.nextAt) { nextPlayer(s, now); return true; }
+  if (s.current && now >= s.current.deadline) {
+    hammer(s, now);
+    return true;
+  }
+  if (!s.current && s.nextAt && now >= s.nextAt) {
+    nextPlayer(s, now);
+    return true;
+  }
   return false;
 }
 

@@ -30,14 +30,25 @@ function tone(freq, start, length, type = 'sine', gain = 0.18, endFreq) {
 }
 
 const effects = {
-  bid: () => { tone(660, 0, 0.09, 'triangle'); tone(990, 0.07, 0.14, 'triangle'); },
+  bid: () => {
+    tone(660, 0, 0.09, 'triangle');
+    tone(990, 0.07, 0.14, 'triangle');
+  },
   tick: () => tone(1200, 0, 0.05, 'square', 0.05),
-  sold: () => { // gavel, then a small fanfare
-    tone(180, 0, 0.15, 'square', 0.35, 60); tone(180, 0.18, 0.2, 'square', 0.35, 60);
+  sold: () => {
+    // gavel, then a small fanfare
+    tone(180, 0, 0.15, 'square', 0.35, 60);
+    tone(180, 0.18, 0.2, 'square', 0.35, 60);
     [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.45 + i * 0.09, 0.3, 'triangle'));
   },
-  unsold: () => { tone(330, 0, 0.25, 'sawtooth', 0.1); tone(220, 0.22, 0.45, 'sawtooth', 0.1); },
-  player: () => { tone(392, 0, 0.12); tone(587, 0.1, 0.25); },
+  unsold: () => {
+    tone(330, 0, 0.25, 'sawtooth', 0.1);
+    tone(220, 0.22, 0.45, 'sawtooth', 0.1);
+  },
+  player: () => {
+    tone(392, 0, 0.12);
+    tone(587, 0.1, 0.25);
+  },
   rtm: () => [880, 660, 880, 660].forEach((f, i) => tone(f, i * 0.12, 0.1, 'square', 0.08)),
 };
 

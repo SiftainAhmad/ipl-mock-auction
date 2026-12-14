@@ -24,13 +24,26 @@ async function serverLike(extra = {}) {
     });
     return { status: r.status, headers: r.headers, body: await r.json().catch(() => ({})) };
   };
-  return { dir, call, stop: async () => { await server.close(); rmSync(dir, { recursive: true, force: true }); } };
+  return {
+    dir,
+    call,
+    stop: async () => {
+      await server.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
 }
 
 test('config: production refuses to start without a strong admin key and an https address', () => {
   assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /ADMIN_KEY/);
   assert.throws(() => loadConfig({ NODE_ENV: 'production', ADMIN_KEY: KEY, PUBLIC_URL: 'http://x' }), /PUBLIC_URL/);
-  const ok = loadConfig({ NODE_ENV: 'production', ADMIN_KEY: KEY, PUBLIC_URL: 'https://a.example.com/', TRUST_PROXY: '1', IDLE_DAYS: '30' });
+  const ok = loadConfig({
+    NODE_ENV: 'production',
+    ADMIN_KEY: KEY,
+    PUBLIC_URL: 'https://a.example.com/',
+    TRUST_PROXY: '1',
+    IDLE_DAYS: '30',
+  });
   assert.equal(ok.localAdmin, false);
   assert.equal(ok.trustProxy, 1);
   assert.equal(ok.publicUrl, 'https://a.example.com');
@@ -64,25 +77,33 @@ test('server: health check, headers, noindex and admin sign-in', async () => {
     assert.equal((await call('/api/sessions')).status, 403);
 
     assert.equal((await call('/api/admin/login', { body: { key: 'wrong' } })).status, 401);
-    const { body: { token } } = await call('/api/admin/login', { body: { key: KEY } });
+    const {
+      body: { token },
+    } = await call('/api/admin/login', { body: { key: KEY } });
     const admin = { 'x-admin-token': token };
     assert.equal((await call('/api/meta', { headers: admin })).body.admin, true);
     assert.equal((await call('/api/sessions', { headers: admin })).status, 200);
     assert.equal((await call('/api/sessions', { headers: { 'x-admin-token': `${token}x` } })).status, 403);
-  } finally { await stop(); }
+  } finally {
+    await stop();
+  }
 });
 
 test('server: rate limits use the real visitor IP from the proxy', async () => {
   const { call, stop } = await serverLike();
   try {
     const from = (ip) => ({ 'X-Forwarded-For': ip });
-    for (let i = 0; i < 5; i++) assert.equal((await call('/api/admin/login', { body: { key: 'x' }, headers: from('1.1.1.1') })).status, 401);
+    for (let i = 0; i < 5; i++)
+      assert.equal((await call('/api/admin/login', { body: { key: 'x' }, headers: from('1.1.1.1') })).status, 401);
     assert.equal((await call('/api/admin/login', { body: { key: KEY }, headers: from('1.1.1.1') })).status, 429, 'blocked after 5 tries');
     assert.equal((await call('/api/admin/login', { body: { key: KEY }, headers: from('2.2.2.2') })).status, 200, 'other visitors are not');
     // A faked Cloudflare header no longer lets anyone dodge the limit.
-    for (let i = 0; i < 5; i++) await call('/api/sessions', { body: {}, headers: { ...from('3.3.3.3'), 'cf-connecting-ip': `9.9.9.${i}` } });
+    for (let i = 0; i < 5; i++)
+      await call('/api/sessions', { body: {}, headers: { ...from('3.3.3.3'), 'cf-connecting-ip': `9.9.9.${i}` } });
     assert.equal((await call('/api/sessions', { body: {}, headers: from('3.3.3.3') })).status, 429);
-  } finally { await stop(); }
+  } finally {
+    await stop();
+  }
 });
 
 test('server: auctions idle for IDLE_DAYS are removed, with a last copy kept', async () => {

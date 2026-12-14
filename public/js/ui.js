@@ -37,15 +37,22 @@ export function Toasts() {
 
 // Photos come from the IPL image service, which can send the size we actually need.
 export const photo = (p, w) => p.img?.replace(/([?&]w=)\d+/, `$1${w}`) || '';
-const initialsOf = (name) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('');
+const initialsOf = (name) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('');
 
 export function Avatar({ p, size = 48 }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [p.img]);
   return html`<span class="avatar" style=${{ width: size + 'px', height: size + 'px', fontSize: size * 0.4 + 'px' }}>
-    ${p.img && !broken
-      ? html`<img src=${photo(p, size > 64 ? 256 : 128)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${() => setBroken(true)} />`
-      : initialsOf(p.name)}
+    ${
+      p.img && !broken
+        ? html`<img src=${photo(p, size > 64 ? 256 : 128)} alt="" loading="lazy" referrerpolicy="no-referrer" onError=${() => setBroken(true)} />`
+        : initialsOf(p.name)
+    }
   </span>`;
 }
 
@@ -67,29 +74,40 @@ export const Tags = ({ p }) => html`<small>${about(p)}</small>`;
 // Each franchise gets a two-tone gradient and a text colour that reads on it, keyed by its
 // default colour. A custom team, or a recoloured one, has them worked out from its colour.
 const TONES = {
-  '#f9cd05': ['#ffd21a', '#f39200', '#1a1300'], '#2f74d0': ['#1f5fc0', '#0a1f52', '#fff'],
-  '#8fb3d9': ['#30527f', '#0c1830', '#fff'], '#8b5cf6': ['#6a34b8', '#250b4d', '#fff'],
-  '#22d3ee': ['#0a7dab', '#122c72', '#fff'], '#3b82f6': ['#1c5fd8', '#061b5c', '#fff'],
-  '#ef4444': ['#dd2633', '#7d0716', '#fff'], '#ec4899': ['#db2679', '#640d70', '#fff'],
-  '#dc2626': ['#c3141f', '#1c090b', '#fff'], '#f97316': ['#dc4405', '#8a1004', '#fff'],
+  '#f9cd05': ['#ffd21a', '#f39200', '#1a1300'],
+  '#2f74d0': ['#1f5fc0', '#0a1f52', '#fff'],
+  '#8fb3d9': ['#30527f', '#0c1830', '#fff'],
+  '#8b5cf6': ['#6a34b8', '#250b4d', '#fff'],
+  '#22d3ee': ['#0a7dab', '#122c72', '#fff'],
+  '#3b82f6': ['#1c5fd8', '#061b5c', '#fff'],
+  '#ef4444': ['#dd2633', '#7d0716', '#fff'],
+  '#ec4899': ['#db2679', '#640d70', '#fff'],
+  '#dc2626': ['#c3141f', '#1c090b', '#fff'],
+  '#f97316': ['#dc4405', '#8a1004', '#fff'],
 };
-const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-  .map((v) => (v <= 0.04 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-  .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+const luminance = (hex) =>
+  [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.04 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 export function tint(t) {
   const c = String(t?.color || '').toLowerCase();
   if (!/^#[0-9a-f]{6}$/.test(c)) return {};
   const light = luminance(c) > 0.3;
-  const [a, b, on] = TONES[c] || (light
-    ? [c, `color-mix(in oklab, ${c} 78%, #a04a00)`, '#151513']
-    : [`color-mix(in oklab, ${c} 88%, black)`, `color-mix(in oklab, ${c} 42%, black)`, '#fff']);
+  const [a, b, on] =
+    TONES[c] ||
+    (light
+      ? [c, `color-mix(in oklab, ${c} 78%, #a04a00)`, '#151513']
+      : [`color-mix(in oklab, ${c} 88%, black)`, `color-mix(in oklab, ${c} 42%, black)`, '#fff']);
   return { '--c': c, '--g1': a, '--g2': b, '--on': on };
 }
 
 // Official marks are loaded from iplt20.com, like the player photos.
 export const IPL_LOGO = 'https://images.ctfassets.net/jot2qw8s50z1/68BTfjWpntEFEBXMhfs9Jf/27b791fb9dc3ee514ef5cddb5e6defb8/image.png?w=480';
 let logos = {};
-export const setLogos = (franchises) => { logos = Object.fromEntries(franchises.map((f) => [f.code, f.logo])); };
+export const setLogos = (franchises) => {
+  logos = Object.fromEntries(franchises.map((f) => [f.code, f.logo]));
+};
 
 // The IPL mark is white, so only place it on ink or a gradient.
 export function Brand({ height = 28 }) {
@@ -107,9 +125,11 @@ export function TeamBadge({ t, size = 34, on }) {
   useEffect(() => setBroken(false), [src]);
   return html`<span class="badge ${src && !broken ? '' : 'plain'}" title=${t.name}
     style=${{ ...tint(t), width: size + 'px', height: size + 'px', fontSize: size * 0.36 + 'px' }}>
-    ${src && !broken
-      ? html`<img src=${src} alt=${t.short || t.code} referrerpolicy="no-referrer" onError=${() => setBroken(true)} />`
-      : t.short || t.code}
+    ${
+      src && !broken
+        ? html`<img src=${src} alt=${t.short || t.code} referrerpolicy="no-referrer" onError=${() => setBroken(true)} />`
+        : t.short || t.code
+    }
   </span>`;
 }
 
@@ -149,7 +169,10 @@ export function useRoll(target, resetKey) {
     const start = from.current.value;
     const jump = from.current.key !== resetKey || target <= start || matchMedia('(prefers-reduced-motion: reduce)').matches;
     from.current = { value: target, key: resetKey };
-    if (jump) { setShown(target); return; }
+    if (jump) {
+      setShown(target);
+      return;
+    }
     const began = performance.now();
     let id = requestAnimationFrame(function step(now) {
       const t = Math.min(1, (now - began) / 380);
@@ -166,13 +189,15 @@ export function MoveSet({ p, state, act, label }) {
   const move = async (e) => {
     const set = state.sets.find((s) => s.id === e.target.value);
     e.target.value = label ? '' : p.set;
-    if (set && set.id !== p.set && await act('player.bulk', { ids: [p.id], set: set.id })) toast(`${p.name} moved to ${set.name}`, 'good');
+    if (set && set.id !== p.set && (await act('player.bulk', { ids: [p.id], set: set.id })))
+      toast(`${p.name} moved to ${set.name}`, 'good');
   };
   return html`<select class="move" aria-label="Move ${p.name} to another set" value=${label ? '' : p.set} onChange=${move}>
     ${label && html`<option value="">${label}</option>`}
     ${state.sets.filter((s) => !label || s.id !== p.set).map((s) => html`<option key=${s.id} value=${s.id}>${s.name}</option>`)}</select>`;
 }
-export const canMove = (p, state) => state.me.host && !p.soldTo && p.id !== state.current?.playerId && ['pool', 'skipped', 'unsold'].includes(p.status);
+export const canMove = (p, state) =>
+  state.me.host && !p.soldTo && p.id !== state.current?.playerId && ['pool', 'skipped', 'unsold'].includes(p.status);
 
 export function Modal({ title, onClose, children, wide }) {
   useEffect(() => {

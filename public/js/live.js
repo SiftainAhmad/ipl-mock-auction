@@ -13,7 +13,10 @@ export function useSounds(state) {
       if (now.last && now.last !== p.last) play(state.last.result === 'sold' ? 'sold' : 'unsold');
       else if (now.id && now.id !== p.id) play('player');
       else if (now.stage !== p.stage && now.stage?.startsWith('rtm')) play('rtm');
-      else if (now.bid && now.bid !== p.bid) { play('bid'); navigator.vibrate?.(30); }
+      else if (now.bid && now.bid !== p.bid) {
+        play('bid');
+        navigator.vibrate?.(30);
+      }
     }
     prev.current = now;
   });
@@ -24,8 +27,16 @@ function useClock(state) {
   const left = useCountdown(state.paused ? null : c?.deadline, state.skew);
   const seconds = state.paused ? (c?.remaining || 0) / 1000 : left;
   const whole = Math.ceil(seconds);
-  const total = !c ? 1 : c.stage !== 'bidding' ? state.settings.rtmSeconds : c.bidder ? state.settings.bidSeconds : state.settings.firstBidSeconds;
-  useEffect(() => { if (c && !state.paused && whole > 0 && whole <= 5) play('tick'); }, [whole]);
+  const total = !c
+    ? 1
+    : c.stage !== 'bidding'
+      ? state.settings.rtmSeconds
+      : c.bidder
+        ? state.settings.bidSeconds
+        : state.settings.firstBidSeconds;
+  useEffect(() => {
+    if (c && !state.paused && whole > 0 && whole <= 5) play('tick');
+  }, [whole]);
   return { whole, share: Math.min(1, seconds / total), hot: whole <= 5 && !state.paused };
 }
 
@@ -65,8 +76,14 @@ export function PlayerStage({ state, players, act }) {
   const sold = !c && state.last.result === 'sold';
   const gone = !c && !sold;
   const label = c
-    ? rtmTeam ? `Right To Match: ${rtmTeam.short} deciding` : team ? `${team.name} lead` : 'Opening price'
-    : sold ? `Sold to ${team?.name}${state.last.via === 'rtm' ? ' by RTM' : ''}` : 'No sale';
+    ? rtmTeam
+      ? `Right To Match: ${rtmTeam.short} deciding`
+      : team
+        ? `${team.name} lead`
+        : 'Opening price'
+    : sold
+      ? `Sold to ${team?.name}${state.last.via === 'rtm' ? ' by RTM' : ''}`
+      : 'No sale';
 
   return html`<div class="stagewrap ${gone ? 'gone' : ''}" style=${tint(team)}>
     <div class="stage ${team ? 'led' : ''}">
@@ -88,8 +105,11 @@ export function PlayerStage({ state, players, act }) {
         <small>${label}${c?.history.length ? html`<u>${c.history.length} ${c.history.length === 1 ? 'bid' : 'bids'}</u>` : ''}</small>
         <strong>${gone ? (state.last.result === 'skipped' ? 'Skipped' : 'Unsold') : money(price)}</strong>
       </button>
-      ${c && html`<div class="clock ${clock.hot ? 'hot' : ''} ${state.paused ? 'held' : ''}" role="timer" aria-label="${clock.whole} seconds left">
-        <b key=${clock.hot ? clock.whole : 'calm'}>${clock.whole}</b><small>${state.paused ? 'Paused' : 'seconds'}</small></div>`}
+      ${
+        c &&
+        html`<div class="clock ${clock.hot ? 'hot' : ''} ${state.paused ? 'held' : ''}" role="timer" aria-label="${clock.whole} seconds left">
+        <b key=${clock.hot ? clock.whole : 'calm'}>${clock.whole}</b><small>${state.paused ? 'Paused' : 'seconds'}</small></div>`
+      }
     </div>
     ${modals}
   </div>`;
@@ -126,16 +146,18 @@ const crore = (l) => `₹${+(l / 100).toFixed(2)}`;
 
 // Every team's money. Compact cells on a phone, full rows on a laptop or TV.
 export function TeamStrip({ state, players, onPick }) {
-  return html`<div class="strip" style=${{ '--cols': state.teams.length > 5 ? Math.ceil(state.teams.length / 2) : state.teams.length }}>${state.teams.map((t) => {
-    const q = players.filter((p) => p.soldTo === t.id);
-    return html`<button key=${t.id} disabled=${!onPick} onClick=${() => onPick?.(t.id)} title="${t.name} squad" style=${tint(t)}
+  return html`<div class="strip" style=${{ '--cols': state.teams.length > 5 ? Math.ceil(state.teams.length / 2) : state.teams.length }}>${state.teams.map(
+    (t) => {
+      const q = players.filter((p) => p.soldTo === t.id);
+      return html`<button key=${t.id} disabled=${!onPick} onClick=${() => onPick?.(t.id)} title="${t.name} squad" style=${tint(t)}
       class="cell ${state.current?.bidder === t.id ? 'leading' : ''} ${state.me.teamId === t.id ? 'mine' : ''}">
       <${TeamBadge} t=${t} size=${36} on=${state.current?.bidder === t.id} />
       <b>${t.short}</b>
       <small>${q.length} bought, ${q.filter((p) => p.overseas).length} overseas</small>
       <span class="purse">${crore(t.left)}<i> Cr</i></span>
     </button>`;
-  })}</div>`;
+    },
+  )}</div>`;
 }
 
 // Your own position in one line.
@@ -151,10 +173,13 @@ export function MyLine({ state, players }) {
 export function BidTrail({ state, all }) {
   const c = state.current;
   if (!c?.history.length) return all ? html`<p class="empty">No bids yet.</p>` : null;
-  return html`<ol class="trail">${c.history.slice(all ? 0 : -5).reverse().map((b) => {
-    const t = state.teams.find((x) => x.id === b.teamId);
-    return html`<li key=${b.at + b.teamId}>${t && html`<${TeamBadge} t=${t} size=${26} />`}<span>${t?.name}</span><b>${money(b.amount)}</b></li>`;
-  })}</ol>`;
+  return html`<ol class="trail">${c.history
+    .slice(all ? 0 : -5)
+    .reverse()
+    .map((b) => {
+      const t = state.teams.find((x) => x.id === b.teamId);
+      return html`<li key=${b.at + b.teamId}>${t && html`<${TeamBadge} t=${t} size=${26} />`}<span>${t?.name}</span><b>${money(b.amount)}</b></li>`;
+    })}</ol>`;
 }
 
 // Does this viewer's team have an RTM decision to make right now?
@@ -170,7 +195,11 @@ export function BidBar({ state, players, act }) {
   const c = state.current;
   const me = state.teams.find((t) => t.id === state.me.teamId);
   if (!me || state.phase !== 'live') return null;
-  const run = async (type, args) => { setBusy(true); await act(type, args); setBusy(false); };
+  const run = async (type, args) => {
+    setBusy(true);
+    await act(type, args);
+    setBusy(false);
+  };
   const name = players.find((p) => p.id === c?.playerId)?.name;
 
   let body;
@@ -204,7 +233,10 @@ function FinalBid({ state, me, run, busy }) {
     <div class="row">
       <button class="btn" aria-label="Lower" disabled=${lakh <= c.bid} onClick=${() => step(-1)}>−</button>
       <input type="number" step="0.25" inputmode="decimal" aria-label="Final bid in crore" value=${lakh / 100}
-        onInput=${(e) => { const v = Math.round(Number(e.target.value) * 100); if (v >= c.bid) setLakh(v); }} />
+        onInput=${(e) => {
+          const v = Math.round(Number(e.target.value) * 100);
+          if (v >= c.bid) setLakh(v);
+        }} />
       <button class="btn" aria-label="Higher" disabled=${lakh >= me.left} onClick=${() => step(1)}>+</button>
       <button class="btn main grow" disabled=${busy} onClick=${() => run('rtm.raise', { amount: lakh })}>
         ${lakh > c.bid ? `Bid ${money(lakh)}` : `Keep ${money(c.bid)}`}</button>
@@ -220,26 +252,43 @@ export function HostBar({ state, players, act }) {
   const busy = bids || (c && c.stage !== 'bidding');
   const left = (id) => players.filter((p) => p.set === id && p.status === 'pool' && p.id !== c?.playerId).length;
   // Colour follows meaning: go moves the auction on, hold delays, stop ends without a sale, back reverses.
-  const tool = (kind, label, onClick, disabled) => html`<button class="tool ${kind}" disabled=${disabled} onClick=${onClick}>${label}</button>`;
+  const tool = (kind, label, onClick, disabled) =>
+    html`<button class="tool ${kind}" disabled=${disabled} onClick=${onClick}>${label}</button>`;
   return html`<div class="hostbar">
     ${state.paused ? tool('go', 'Resume', () => act('resume')) : tool('hold', 'Pause', () => act('pause'))}
-    ${c
-      ? html`<${Confirm} class="tool ${c.stage === 'bidding' && c.bidder ? 'go' : 'stop'}" ask="Sure?" onYes=${() => act('hammer')}>${c.stage !== 'bidding' ? 'End RTM' : c.bidder ? 'Sell now' : 'Unsold'}</${Confirm}>`
-      : tool('go', 'Next', () => act('next'))}
-    ${bids
-      ? html`<${Confirm} class="tool hold" ask="Drop bids?" onYes=${() => act('skip')}>Skip</${Confirm}>`
-      : tool('hold', 'Skip', () => act('skip'), !c)}
+    ${
+      c
+        ? html`<${Confirm} class="tool ${c.stage === 'bidding' && c.bidder ? 'go' : 'stop'}" ask="Sure?" onYes=${() => act('hammer')}>${c.stage !== 'bidding' ? 'End RTM' : c.bidder ? 'Sell now' : 'Unsold'}</${Confirm}>`
+        : tool('go', 'Next', () => act('next'))
+    }
+    ${
+      bids
+        ? html`<${Confirm} class="tool hold" ask="Drop bids?" onYes=${() => act('skip')}>Skip</${Confirm}>`
+        : tool('hold', 'Skip', () => act('skip'), !c)
+    }
     ${tool('back', undoLabel || 'Undo', () => act('undo'), !undoLabel)}
     ${tool('more', 'More', () => setMore(true))}
-    ${more && html`<${Modal} title="Host controls" onClose=${() => setMore(false)}>
+    ${
+      more &&
+      html`<${Modal} title="Host controls" onClose=${() => setMore(false)}>
       <div class="stack">
-        <p class="muted">${busy ? 'Sell or skip the current player first. You can change set or finish once nobody is mid-bid.'
-          : c ? 'Jump to another set. The current player has no bids, so they go back to their set for later.' : 'Jump to another set.'}</p>
-        <div class="row wrap">${state.sets.map((x) => html`<button key=${x.id} class="btn small" disabled=${busy || !left(x.id)}
-          onClick=${async () => { if (await act('set', { id: x.id })) setMore(false); }}>${x.name}<span class="muted">${left(x.id)}</span></button>`)}</div>
+        <p class="muted">${
+          busy
+            ? 'Sell or skip the current player first. You can change set or finish once nobody is mid-bid.'
+            : c
+              ? 'Jump to another set. The current player has no bids, so they go back to their set for later.'
+              : 'Jump to another set.'
+        }</p>
+        <div class="row wrap">${state.sets.map(
+          (x) => html`<button key=${x.id} class="btn small" disabled=${busy || !left(x.id)}
+          onClick=${async () => {
+            if (await act('set', { id: x.id })) setMore(false);
+          }}>${x.name}<span class="muted">${left(x.id)}</span></button>`,
+        )}</div>
         <${Confirm} class="btn danger block" disabled=${busy} onYes=${() => act('finish')}>Finish the auction</${Confirm}>
       </div>
-    </${Modal}>`}
+    </${Modal}>`
+    }
   </div>`;
 }
 
@@ -248,28 +297,34 @@ function SetModal({ state, players, act, onClose }) {
   const [tab, setTab] = useState(state.currentSet || state.sets[0]?.id);
   const inAuction = players.filter((p) => p.status !== 'withdrawn' && p.status !== 'retained');
   const skipped = inAuction.filter((p) => p.status === 'skipped');
-  const list = tab === 'skipped' ? skipped : inAuction.filter((p) => p.set === tab).sort((a, b) => b.base - a.base || a.name.localeCompare(b.name));
+  const list =
+    tab === 'skipped' ? skipped : inAuction.filter((p) => p.set === tab).sort((a, b) => b.base - a.base || a.name.localeCompare(b.name));
   const status = (p) => {
     if (p.id === state.current?.playerId) return html`<small class="now">On the block</small>`;
-    if (p.status === 'sold') return html`<small class="sold">${state.teams.find((t) => t.id === p.soldTo)?.short}, ${money(p.price)}</small>`;
+    if (p.status === 'sold')
+      return html`<small class="sold">${state.teams.find((t) => t.id === p.soldTo)?.short}, ${money(p.price)}</small>`;
     return p.status === 'pool' ? null : html`<small class="out">${p.status}</small>`;
   };
   return html`<${Modal} title="Sets and players" onClose=${onClose}>
     <div class="tabs">
       ${state.sets.map((s) => {
         const n = inAuction.filter((p) => p.set === s.id).length;
-        return n ? html`<button key=${s.id} class="tab ${tab === s.id ? 'on' : ''}" onClick=${() => setTab(s.id)}>${s.name} <i>${n}</i></button>` : null;
+        return n
+          ? html`<button key=${s.id} class="tab ${tab === s.id ? 'on' : ''}" onClick=${() => setTab(s.id)}>${s.name} <i>${n}</i></button>`
+          : null;
       })}
       ${skipped.length > 0 && html`<button class="tab ${tab === 'skipped' ? 'on' : ''}" onClick=${() => setTab('skipped')}>Skipped <i>${skipped.length}</i></button>`}
     </div>
     <div>
       ${!list.length && html`<p class="empty">No players here.</p>`}
-      ${list.map((p) => html`<div key=${p.id} class="prow ${p.status === 'pool' ? '' : 'done'}">
+      ${list.map(
+        (p) => html`<div key=${p.id} class="prow ${p.status === 'pool' ? '' : 'done'}">
         <${Avatar} p=${p} size=${44} />
         <div class="grow"><b>${p.name}</b><small>${about(p)}</small></div>
         <div class="right"><b>${money(p.base)}</b>${status(p)}${canMove(p, state) && html`<${MoveSet} p=${p} state=${state} act=${act} label="Move" />`}</div>
         ${state.me.host && state.phase === 'live' && p.status === 'skipped' && html`<button class="btn small main" onClick=${() => act('bringBack', { playerId: p.id })}>Bring back</button>`}
-      </div>`)}
+      </div>`,
+      )}
     </div>
   </${Modal}>`;
 }
