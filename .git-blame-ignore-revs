@@ -1,0 +1,4 @@
+# Formatting-only commits, hidden from git blame:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Format the codebase with Prettier
+1e4b99ba87bd4f11eda6bca33e8697a5dedd0501
