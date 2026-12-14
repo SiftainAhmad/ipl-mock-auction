@@ -127,7 +127,7 @@ function Footer({ meta }) {
   };
   return html`<footer class="fineprint">
     <p>A fan-made game for friends. Not affiliated with or endorsed by the IPL, the BCCI or any franchise.
-      Team names, logos and player photos belong to their owners. If you hold rights to any of them and want them removed,
+      Team names, logos and player photos belong to their owners. If you hold rights to any of them and want them removed,${' '}
       <a href="https://github.com/SiftainAhmad" target="_blank" rel="noopener noreferrer">contact me on GitHub</a> and I will take them down.</p>
     ${
       meta.adminLogin &&
