@@ -1,5 +1,24 @@
 node_modules/
+
 # Saved auctions hold PINs and join tokens, so they never go into git.
 data/
 data-backup*/
+backups/
 public-backup-before-redesign/
+
+# Secrets and local settings. Only .env.example (placeholders) is committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Editor and OS clutter
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+coverage/
