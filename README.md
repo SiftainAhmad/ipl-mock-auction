@@ -1,55 +1,132 @@
-# IPL Weekend Auction
+# IPL Mock Auction
 
-A local, multiplayer IPL mock auction. It runs on your laptop; friends join from their phones.
+A real-time, multiplayer cricket auction game in the style of the IPL mega auction. Friends join from their phones, bid
+against a live timer, use Right-to-Match cards and build squads under a purse, while one screen plays the auctioneer.
 
-## Play
-1. Double-click `start.bat`. Keep the window open.
-2. Open http://localhost:3000 on this laptop and create (or resume) an auction.
-3. Menu (or the lobby) → **Copy invite**. It has the public link and each team's PIN.
-4. Friends open the link, press **Join this auction**, pick a team, enter the PIN and type their name.
+It began as a game for my friends' weekend auction and is also my end-to-end practice project for shipping software:
+real-time systems, security, containers, CI/CD, cloud hosting, DNS/HTTPS and monitoring.
 
-`start-local-only.bat` runs without a public link.
+> **Live:** coming soon at `auction.siftainahmad.com` &nbsp;·&nbsp; **Stack:** Node.js 22, Express 5, Socket.IO, SQLite, Preact (htm)
 
-Anyone with the link can also press **New auction** on the home page. They host the one they create (up to 5 an hour each);
-only the laptop can list, import or delete auctions.
+<!-- Screenshots: docs/screenshots/home.png, docs/screenshots/live.png, docs/screenshots/phone.png -->
 
-The laptop is always a host. On another device, tick "I am the host" and enter the Host PIN.
+## Features
 
-## Running a game
-- **Choose who is auctioned:** Lobby → "Choose the players" (quick pick a number, then tick by hand).
-- **Host controls:** Pause, Sell, Skip, Undo, More (jump to a set, finish).
-- **See all sets:** tap the set name at the top of the player's photo. Skipped players can be brought back from there.
-- **Move a player to another set:** tap **Move** beside the player in the sets list, or the set name in the Players tab.
-  It works before and during the auction, for anyone who is not on the block or already sold.
-- **See every bid:** tap the price. Tap a team's purse to open its squad.
-- **Team PINs** pop up when you start, and are always in the menu.
-- **RTM:** the former team uses it or passes, the last bidder names one final amount, the former team matches or lets go.
+- **Live bidding** from any phone: tap to raise, a server-side countdown that sells to the highest bidder when it runs out.
+- **Real auction rules:** sets (marquee, batters, bowlers…), purse and squad limits, overseas caps, retentions,
+  Right-to-Match with a final raise, and an accelerated round for unsold players.
+- **Roles:** host controls (pause, sell, skip, undo, move players between sets), team owners and co-owners with PINs, and a read-only TV view.
+- **Crash-safe:** every action is saved in one SQLite transaction. After a restart the auction resumes, paused, at the same bid.
+- **Excel in and out:** export squads, purses and the full log; the same file restores an auction. Player lists can be imported too.
+- **Phone first** design that also works on laptops and TVs.
 
-## Stopping and resuming
-Every bid and sale is saved immediately. Close the window whenever you like; after a restart
-the auction comes back **paused** at the same player and bid. Press Resume.
-The public link changes each restart, so send the new one (team PINs stay the same).
+## Architecture
 
-## Where data lives
-- `data/auction.db` — all sessions
-- `data/backups/<CODE>.json` — a readable copy, updated after each sale
-- **Download Excel** in the menu — squads, purses, players, activity log. The same file can be
-  restored with **Import Excel** on the home page.
+```mermaid
+flowchart LR
+  subgraph Clients
+    P1[Phone: team owner]
+    P2[Phone: host]
+    TV[TV view]
+  end
+  P1 & P2 & TV -- "HTTPS + WebSocket" --> C[Caddy<br/>reverse proxy, TLS]
+  C -- "HTTP :3000" --> N[Node.js app<br/>Express + Socket.IO]
+  N --> G[Auction engine<br/>pure functions]
+  N --> D[(SQLite<br/>WAL mode)]
+  N --> B[JSON backups]
+```
 
-## Players and photos
-The default pool is 282 IPL 2027 players in 21 sets of at most 15 (`server/players.js`): everyone kept by a
-franchise, plus known names from the official auction list with their official base prices. Changes to that file
-apply to new auctions only.
-Edit players, sets and base prices inside the app, or upload an Excel sheet (use **Template**).
-Photos load from iplt20.com, so devices need internet; a player without one shows initials.
-Base prices, overseas and capped flags were set by hand, so check the ones you care about.
+- **One authoritative server.** Clients send *intents* (`bid`, `hammer`, `rtm.match`…); the server validates them with the
+  rules engine and broadcasts the new state to everyone in the room. Clients never decide outcomes, so nobody can cheat by editing the page.
+- **All-or-nothing actions.** Each action runs on a copy of the auction (`structuredClone`); only a fully successful change is
+  saved and broadcast. A rule error never leaves half an update behind.
+- **Per-viewer state.** Each socket receives its own view: PINs only go to the host, and each team sees why it cannot bid.
+- **Server time is the clock.** The bid timer runs on the server; clients correct for their own clock offset.
 
-## Look and feel
-All styling is in `public/style.css`; franchise gradients are in `TONES` in `public/js/ui.js`.
-The font (Archivo, open licence) ships in `public/fonts`.
+| Folder | What lives there |
+|---|---|
+| `server/engine.js` | Auction rules as plain functions (easy to unit test) |
+| `server/index.js` | HTTP API, WebSocket handlers, permissions, rate limits |
+| `server/store.js` | SQLite persistence and backups |
+| `server/config.js`, `server/auth.js` | Environment config, admin tokens, constant-time checks, rate limiter |
+| `server/excel.js` | Excel export and import |
+| `public/` | The web app (Preact + htm, no build step) |
+| `test/` | Node's built-in test runner: rules, API, sockets, restart recovery, security |
 
-## Versions
-The code is in git. `v1-before-redesign` is the old look; `data/` (saved auctions and PINs) is never committed.
+## Design decisions and trade-offs
 
-## Tests
-`npm test`
+| Decision | Why | Trade-off |
+|---|---|---|
+| SQLite (built into Node) instead of Postgres | One file, no extra server, transactions and WAL for crash safety; ideal for one instance | Cannot scale out to several app servers |
+| WebSockets (Socket.IO) instead of polling | Bids must reach everyone in well under a second; automatic reconnects on flaky mobile networks | Stateful connections need sticky sessions if ever scaled out |
+| Whole-state broadcast per change | Simple and always consistent; a reconnecting phone just gets the latest state | More bandwidth than sending diffs (small at this scale) |
+| No frontend build step | Fewer tools, instant start, easy to read | No TypeScript or tree-shaking |
+| Signed admin tokens (HMAC) instead of a user table | Nothing to store; rotating `ADMIN_KEY` revokes all admin sessions | Single admin role only |
+
+## Security
+
+No secrets live in the code. Admin access uses a signed, expiring token; PINs are checked in constant time and rate-limited per IP;
+the visitor IP is only trusted from a known proxy; Helmet sets a strict Content Security Policy. See [SECURITY.md](SECURITY.md).
+
+## Run it locally
+
+Requires **Node.js 22.13+**.
+
+```bash
+npm install
+npm start          # http://localhost:3000, the laptop is the admin
+npm run share      # also opens a public Cloudflare link (needs cloudflared)
+```
+
+On Windows you can double-click `start.bat` (with a public link) or `start-local-only.bat`.
+
+### Playing a game
+
+1. Open http://localhost:3000 and create (or resume) an auction.
+2. Menu (or the lobby) → **Copy invite**: the link plus each team's PIN.
+3. Friends open the link, press **Join this auction**, pick a team, enter the PIN and their name.
+
+Anyone with the link can also create their own auction and host it (rate-limited). On another device, the host ticks
+"I am hosting this auction" and enters the Host PIN. Every bid is saved immediately; after a restart the auction comes back
+paused at the same player and bid.
+
+### Configuration
+
+All settings are environment variables; see [`.env.example`](.env.example). None are needed on a laptop.
+
+| Variable | Purpose |
+|---|---|
+| `NODE_ENV` | `production` turns on HSTS, disables laptop-admin, and requires the two below |
+| `ADMIN_KEY` | Secret used to sign admin sign-ins (32+ random characters) |
+| `PUBLIC_URL` | The `https://` address used in invites |
+| `TRUST_PROXY` | Number of reverse proxies in front (Caddy = `1`) |
+| `IDLE_DAYS` | Remove auctions untouched for this many days (`0` = never) |
+| `MAX_SESSIONS`, `PORT`, `DATA_DIR` | Limits and paths |
+
+## Quality
+
+```bash
+npm run check      # ESLint + Prettier + all tests
+```
+
+25 tests cover the auction rules, Excel round-trips, the HTTP API, live sockets, restart recovery, admin tokens, proxy-aware rate limits and idle cleanup.
+
+## Roadmap
+
+- [x] Production-ready config, admin sign-in, security headers, health check, graceful shutdown
+- [ ] Docker image and Caddy (automatic HTTPS)
+- [ ] Deploy to AWS Lightsail with a custom subdomain
+- [ ] CI/CD with GitHub Actions (tests, lint, secret scanning, deploy on merge)
+- [ ] Monitoring: uptime alerts, server metrics, structured logs
+- [ ] Privacy-first usage analytics
+
+## Disclaimer
+
+This is an unofficial, non-commercial fan project made for playing with friends. It is not affiliated with, endorsed by or
+connected to the Indian Premier League, the BCCI or any franchise. Team names, logos and player images belong to their
+respective owners. If you hold rights to any of this material and would like it removed, please
+[contact me on GitHub](https://github.com/SiftainAhmad) and I will take it down promptly.
+
+## License
+
+© 2026 Siftain Ahmad. All rights reserved. The code is public to read; see [LICENSE](LICENSE).
