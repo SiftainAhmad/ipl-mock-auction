@@ -1,43 +1,90 @@
 import express from 'express';
+import helmet from 'helmet';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { join, dirname, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import * as E from './engine.js';
 import { openStore } from './store.js';
 import { exportSession, importSession, readPlayers, PLAYER_HEADERS } from './excel.js';
 import { FRANCHISES, logoUrl } from './seed.js';
+import { root, loadConfig, loadDotEnv } from './config.js';
+import { sameSecret, issueAdminToken, verifyAdminToken, rateLimiter } from './auth.js';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) {
-  const store = openStore(dataDir);
+// Options override the environment, which lets tests start isolated servers.
+export function startServer(options = {}) {
+  const cfg = { ...loadConfig(), ...options };
+  let { port } = cfg;
+  const store = openStore(cfg.dataDir);
   const sessions = new Map();
   for (const s of store.all()) {
     E.recover(s);
     sessions.set(s.id, s);
-    store.save(s);
+    store.save(s, { touch: false }); // a restart is not activity, or idle auctions would never expire
   }
   let shareUrl = '';
 
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', cfg.trustProxy);
   const http = createServer(app);
   const io = new Server(http, { maxHttpBufferSize: 1e5 });
 
   // "Local" = the laptop running the app. Tunnel traffic also arrives from 127.0.0.1,
   // so it is told apart by the Host header and the forwarding headers.
-  const isLocal = (address, headers) => /^(::1|127\.|::ffff:127\.)/.test(address || '')
+  const loopback = (address) => /^(::1|127\.|::ffff:127\.)/.test(address || '');
+  const isLocal = (address, headers) => loopback(address)
     && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(headers.host || '')
     && !headers['cf-connecting-ip'] && !headers['x-forwarded-for'];
+  // The visitor's real IP, used for rate limits. Behind Caddy (TRUST_PROXY set) Express reads it
+  // from X-Forwarded-For. A Cloudflare quick tunnel runs on this laptop, so its header is only
+  // believed on loopback connections.
+  const clientIp = (req) => {
+    if (cfg.trustProxy) return req.ip;
+    const cf = req.get('cf-connecting-ip');
+    return cf && loopback(req.socket.remoteAddress) ? cf : req.socket.remoteAddress;
+  };
 
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"], // team colours are set as inline styles
+        imgSrc: ["'self'", 'data:', 'https:'], // player photos and logos from image hosts
+        connectSrc: ["'self'"], // the API and the live socket
+        fontSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        frameAncestors: ["'self'"],
+        formAction: ["'self'"],
+        upgradeInsecureRequests: cfg.production ? [] : null,
+      },
+    },
+    strictTransportSecurity: cfg.production, // HTTPS only; Caddy serves it on the server
+    crossOriginEmbedderPolicy: false, // photos come from other sites
+    referrerPolicy: { policy: 'no-referrer' },
+  }));
   app.use((req, res, next) => {
-    res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'SAMEORIGIN' });
+    res.set('X-Robots-Tag', 'noindex, nofollow'); // a game for friends, not for search engines
     req.local = isLocal(req.socket.remoteAddress, req.headers);
+    req.admin = (cfg.localAdmin && req.local) || verifyAdminToken(cfg.adminKey, req.get('x-admin-token'));
     next();
   });
+
+  // Liveness check for Docker, Caddy and the uptime monitor. It proves the database answers.
+  app.get('/healthz', (_req, res) => {
+    try {
+      store.ping();
+      res.set('Cache-Control', 'no-store').json({ status: 'ok', uptime: Math.round(process.uptime()) });
+    } catch {
+      res.status(503).json({ status: 'error' });
+    }
+  });
+
   app.use(express.static(join(root, 'public')));
   app.get('/vendor/htm.js', (_req, res) => res.sendFile(join(root, 'node_modules/htm/preact/standalone.module.js')));
 
@@ -51,17 +98,36 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
     const t = store.token(req.get('x-token') || req.query.token);
     return t && sessions.get(t.session) ? t : null;
   };
-  const localOnly = (req, res, next) => (req.local ? next() : res.status(403).json({ error: 'Only the host laptop can do this' }));
+  const adminOnly = (req, res, next) => (req.admin ? next() : res.status(403).json({ error: 'Admin only' }));
   // Browsers cannot send this content type cross-site without a preflight, which we never approve.
   const xlsxBody = express.raw({ type: 'application/octet-stream', limit: '8mb' });
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/meta', (req, res) => res.json({
-    local: req.local, franchises: FRANCHISES.map(({ code, name, color, folder }) => ({ code, name, color, logo: logoUrl(folder) })),
-    shareUrl: req.local ? shareUrl : '',
+    local: req.local,
+    admin: req.admin,
+    adminLogin: !!cfg.adminKey,
+    franchises: FRANCHISES.map(({ code, name, color, folder }) => ({ code, name, color, logo: logoUrl(folder) })),
+    // The address to invite friends with: the tunnel on the laptop, the domain on a server.
+    shareUrl: cfg.publicUrl || (req.local ? shareUrl : ''),
     lan: req.local ? Object.values(networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal).map((n) => `http://${n.address}:${port}`) : [],
   }));
-  app.get('/api/sessions', localOnly, (_req, res) => res.json(
+
+  // Swaps ADMIN_KEY for a signed 30-day token, so the key itself is never stored in the browser.
+  const adminTries = rateLimiter({ limit: 5, windowMs: 15 * 60000 });
+  app.post('/api/admin/login', (req, res) => {
+    const ip = clientIp(req);
+    if (!cfg.adminKey) return res.status(404).json({ error: 'Admin login is not set up' });
+    if (adminTries.blocked(ip)) return res.status(429).json({ error: 'Too many tries. Wait 15 minutes.' });
+    if (!sameSecret(req.body?.key, cfg.adminKey)) {
+      adminTries.hit(ip);
+      console.warn(`admin login failed from ${ip}`);
+      return res.status(401).json({ error: 'Wrong admin key' });
+    }
+    res.json({ token: issueAdminToken(cfg.adminKey) });
+  });
+
+  app.get('/api/sessions', adminOnly, (_req, res) => res.json(
     [...sessions.values()].sort((a, b) => b.updatedAt - a.updatedAt).map(summary)));
   app.get('/api/current', (_req, res) => {
     const s = [...sessions.values()].filter((x) => x.phase !== 'finished').sort((a, b) => b.updatedAt - a.updatedAt)[0];
@@ -73,33 +139,33 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
     res.json(summary(s));
   });
 
-  // Anyone with the public link may start an auction and becomes its host. Listing, importing and
-  // deleting stay on the laptop, and the limits stop a leaked link from filling the disk.
-  const created = new Map();
+  // Anyone with the link may start an auction and becomes its host. Listing, importing and
+  // deleting are for the admin, and the limits stop strangers from filling the disk.
+  const creations = rateLimiter({ limit: 5, windowMs: 3600000 });
   app.post('/api/sessions', (req, res) => {
     if (!req.is('application/json')) return res.status(415).end();
-    if (!req.local) {
-      const ip = req.get('cf-connecting-ip') || req.socket.remoteAddress;
-      const recent = (created.get(ip) || []).filter((t) => Date.now() - t < 3600000);
-      if (recent.length >= 5 || sessions.size >= 60) return res.status(429).json({ error: 'Too many new auctions. Try again later.' });
-      created.set(ip, [...recent, Date.now()]);
+    if (!req.admin) {
+      const ip = clientIp(req);
+      if (creations.blocked(ip) || sessions.size >= cfg.maxSessions) return res.status(429).json({ error: 'Too many new auctions. Try again later.' });
+      creations.hit(ip);
     }
     const s = E.createSession(req.body);
     sessions.set(s.id, s);
     store.save(s);
     res.json({ code: s.code, hostPin: s.hostPin });
   });
-  app.delete('/api/sessions/:id', localOnly, (req, res) => {
+  const removeSession = (s) => {
+    store.backup(s); // keep a last copy on disk
+    store.remove(s.id);
+    sessions.delete(s.id);
+    io.to(s.id).emit('gone');
+  };
+  app.delete('/api/sessions/:id', adminOnly, (req, res) => {
     const s = sessions.get(req.params.id);
-    if (s) {
-      store.backup(s); // keep a last copy on disk
-      store.remove(s.id);
-      sessions.delete(s.id);
-      io.to(s.id).emit('gone');
-    }
+    if (s) removeSession(s);
     res.json({ ok: true });
   });
-  app.post('/api/import', localOnly, xlsxBody, async (req, res, next) => {
+  app.post('/api/import', adminOnly, xlsxBody, async (req, res, next) => {
     try {
       const s = await importSession(req.body, [...sessions.values()]);
       E.recover(s);
@@ -110,16 +176,15 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
   });
 
   // ---------- joining ----------
-  const fails = new Map();
+  const pinFails = rateLimiter({ limit: 8, windowMs: 60000 });
   app.post('/api/join', (req, res) => {
-    const ip = req.get('cf-connecting-ip') || req.socket.remoteAddress;
-    const recent = (fails.get(ip) || []).filter((t) => Date.now() - t < 60000);
-    if (recent.length >= 8) return res.status(429).json({ error: 'Too many wrong PINs. Wait a minute.' });
+    const ip = clientIp(req);
+    if (pinFails.blocked(ip)) return res.status(429).json({ error: 'Too many wrong PINs. Wait a minute.' });
     const { code, teamId, pin, name, hostPin, role } = req.body || {};
     const s = byCode(code);
     if (!s) return res.status(404).json({ error: 'No auction with that room code' });
     const wrong = () => {
-      fails.set(ip, [...recent, Date.now()]);
+      pinFails.hit(ip);
       res.status(401).json({ error: 'Wrong PIN' });
     };
     let team = null;
@@ -127,15 +192,15 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
     if (role === 'screen') {
       // read-only: needs nothing but the room code
     } else {
-      if (req.local) host = true;
+      if (req.admin) host = true;
       else if (hostPin) {
-        if (String(hostPin) !== s.hostPin) return wrong();
+        if (!sameSecret(hostPin, s.hostPin)) return wrong();
         host = true;
       }
       if (teamId) {
         team = s.teams.find((t) => t.id === teamId);
         if (!team) return res.status(404).json({ error: 'Team not found' });
-        if (!host && String(pin) !== team.pin) return wrong(); // the host sees every team PIN anyway
+        if (!host && !sameSecret(pin, team.pin)) return wrong(); // the host sees every team PIN anyway
       }
       if (!team && !host) return res.status(400).json({ error: 'Pick a team' });
     }
@@ -147,11 +212,11 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
 
   app.get('/api/export', async (req, res, next) => {
     const t = bearer(req);
-    const s = t ? sessions.get(t.session) : req.local ? sessions.get(String(req.query.id)) : null;
+    const s = t ? sessions.get(t.session) : req.admin ? sessions.get(String(req.query.id)) : null;
     if (!s) return res.status(403).json({ error: 'Join the auction first' });
     try {
       // Only the host's copy carries PINs.
-      const copy = req.local || t?.host ? s : { ...s, hostPin: '', teams: s.teams.map((x) => ({ ...x, pin: '' })) };
+      const copy = req.admin || t?.host ? s : { ...s, hostPin: '', teams: s.teams.map((x) => ({ ...x, pin: '' })) };
       const file = await exportSession(copy);
       res.attachment(`${s.name.replace(/[^\w -]+/g, '').trim() || 'auction'}-${s.code}.xlsx`).send(file);
     } catch (e) { next(e); }
@@ -339,6 +404,21 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
     }
   }, 200);
 
+  // On a public server, auctions nobody has touched for IDLE_DAYS are removed (a last copy
+  // stays in data/backups). Off by default, so saved games on the laptop are never deleted.
+  const sweepIdle = () => {
+    if (!cfg.idleDays) return;
+    const cutoff = Date.now() - cfg.idleDays * 86400000;
+    for (const s of [...sessions.values()]) {
+      if (s.updatedAt < cutoff) {
+        removeSession(s);
+        console.log(`removed idle auction ${s.code}`);
+      }
+    }
+  };
+  sweepIdle();
+  const janitor = setInterval(sweepIdle, 3600000);
+
   const ready = new Promise((ok, bad) => {
     http.once('error', bad);
     http.listen(port, () => { port = http.address().port; ok(port); });
@@ -347,18 +427,46 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
   return {
     ready,
     setShareUrl: (u) => { shareUrl = u; },
-    close: () => new Promise((ok) => { clearInterval(clock); io.close(() => { store.close(); ok(); }); }),
+    // Stops taking new work, closes every socket, then the database. Every action is already
+    // saved when it happens, so nothing is lost; this just avoids cutting writes in half.
+    close: () => new Promise((ok) => {
+      clearInterval(clock);
+      clearInterval(janitor);
+      [adminTries, creations, pinFails].forEach((l) => l.stop());
+      io.close(() => { store.close(); ok(); });
+    }),
   };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const port = Number(process.env.PORT) || 3000;
-  const server = startServer({ port });
-  server.ready.then(() => {
+  loadDotEnv();
+  let server;
+  try {
+    server = startServer();
+  } catch (e) {
+    console.error(`Cannot start: ${e.message}`);
+    process.exit(1);
+  }
+  let tunnel = null;
+  // Docker sends SIGTERM on stop and deploy; Ctrl+C sends SIGINT.
+  let stopping = false;
+  for (const sig of ['SIGINT', 'SIGTERM']) {
+    process.on(sig, async () => {
+      if (stopping) return;
+      stopping = true;
+      console.log(`${sig} received, shutting down`);
+      tunnel?.kill();
+      const force = setTimeout(() => process.exit(1), 10000);
+      force.unref();
+      await server.close();
+      process.exit(0);
+    });
+  }
+  server.ready.then((port) => {
     console.log(`\n  IPL Weekend Auction is running.\n  Open on this laptop:  http://localhost:${port}\n`);
     if (!process.argv.includes('--share')) return;
     console.log('  Creating a public link for your friends...');
-    const tunnel = spawn('cloudflared', ['tunnel', '--url', `http://localhost:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+    tunnel = spawn('cloudflared', ['tunnel', '--url', `http://localhost:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] });
     let found = false;
     const watch = (chunk) => {
       const url = !found && String(chunk).match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/)?.[0];
@@ -371,9 +479,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     tunnel.stderr.on('data', watch);
     tunnel.on('error', () => console.log('  Could not start cloudflared. Is it installed and on PATH?'));
     tunnel.on('exit', () => console.log('  The public link has closed. Restart to get a new one.'));
-    for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { tunnel.kill(); process.exit(0); });
   }).catch((e) => {
-    console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. Is the app already running?` : e);
+    console.error(e.code === 'EADDRINUSE' ? `Port ${process.env.PORT || 3000} is busy. Is the app already running?` : e);
     process.exit(1);
   });
 }

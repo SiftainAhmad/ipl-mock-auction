@@ -3,6 +3,9 @@ import { html, useState, useEffect, useRef } from '/vendor/htm.js';
 export const money = (l) => (l >= 100 ? `₹${+(l / 100).toFixed(2)} Cr` : `₹${l} L`);
 export const ROLE = { BAT: 'Batter', BOWL: 'Bowler', AR: 'All-rounder', WK: 'Keeper' };
 
+// Signed admin token from /api/admin/login (never the admin key itself).
+export const adminToken = () => localStorage.getItem('admin') || '';
+
 export async function api(url, { method = 'GET', body, file, token } = {}) {
   const res = await fetch(url, {
     method,
@@ -10,6 +13,7 @@ export async function api(url, { method = 'GET', body, file, token } = {}) {
       ...(body ? { 'Content-Type': 'application/json' } : {}),
       ...(file ? { 'Content-Type': 'application/octet-stream' } : {}),
       ...(token ? { 'x-token': token } : {}),
+      ...(adminToken() ? { 'x-admin-token': adminToken() } : {}),
     },
     body: file || (body ? JSON.stringify(body) : undefined),
   });

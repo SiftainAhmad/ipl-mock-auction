@@ -124,6 +124,9 @@ small.out { text-transform: capitalize; }
 .masthead h1 { font-size: min(21.5vw, 250px); font-weight: 900; line-height: .8; letter-spacing: -.02em; padding: 20px 18px 8px; }
 .masthead h1 span { display: block; }
 .home .desk { display: grid; gap: 44px; margin-top: 28px; }
+.fineprint { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule); color: var(--soft); font-size: 13px; line-height: 1.5; max-width: 720px; }
+.fineprint a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.fineprint .link { color: var(--soft); font-size: 13px; margin-top: 8px; }
 .join-code label { color: var(--ink); font-size: 16px; font-weight: 600; margin-bottom: 8px; }
 .join-code input { text-transform: uppercase; letter-spacing: .2em; font-size: 28px !important; font-weight: 700; font-stretch: 62%; padding: 6px 12px !important; }
 .join-code .btn { min-height: 54px; }

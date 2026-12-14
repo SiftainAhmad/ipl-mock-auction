@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect, useRef, useCallback } from '/vendor/htm.js';
-import { api, toast, Toasts, TeamBadge, Modal, Brand, Icon, setLogos, tint } from '/js/ui.js';
+import { api, adminToken, toast, Toasts, TeamBadge, Modal, Brand, Icon, setLogos, tint } from '/js/ui.js';
 import { Room } from '/js/room.js';
 import { Screen } from '/js/screen.js';
 
@@ -17,14 +17,14 @@ function Home({ meta }) {
   const [sessions, setSessions] = useState(null);
   const [code, setCode] = useState('');
   const [creating, setCreating] = useState(false);
-  const load = () => meta.local && api('/api/sessions').then(setSessions).catch((e) => toast(e.message));
-  useEffect(load, [meta.local]);
+  const load = () => meta.admin && api('/api/sessions').then(setSessions).catch((e) => toast(e.message));
+  useEffect(load, [meta.admin]);
   // Friends see the auction being played, so they can join without typing its code.
   const [current, setCurrent] = useState(null);
   useEffect(() => {
-    if (meta.local) return;
+    if (meta.admin) return;
     api('/api/current').then(({ code: c }) => c && api(`/api/room/${c}`).then(setCurrent)).catch(() => {});
-  }, [meta.local]);
+  }, [meta.admin]);
 
   const importFile = async (e) => {
     const file = e.target.files[0];
@@ -63,7 +63,7 @@ function Home({ meta }) {
         </div>
       </form>
 
-      ${meta.local && html`<section>
+      ${meta.admin && html`<section>
         <div class="row between listhead">
           <h2>Your auctions</h2>
           <div class="row">
@@ -74,14 +74,44 @@ function Home({ meta }) {
         ${sessions?.length === 0 && html`<p class="empty">No auctions yet. Create one to get a room code for your friends.</p>`}
         ${sessions?.map((s) => html`<${SessionCard} key=${s.id} s=${s} onDelete=${() => remove(s.id)} />`)}
       </section>`}
-      ${!meta.local && html`<section class="current">
+      ${!meta.admin && html`<section class="current">
         <h2>Start your own</h2>
         <p class="muted">Pick the teams, and you become the host.</p>
         <button class="btn block big" onClick=${() => setCreating(true)}>New auction</button>
       </section>`}
     </div>
     ${creating && html`<${Create} meta=${meta} onClose=${() => setCreating(false)} />`}
+    <${Footer} meta=${meta} />
   </main>`;
+}
+
+// Fan-project notice, and the admin sign-in for the server (the laptop is admin already).
+function Footer({ meta }) {
+  const [open, setOpen] = useState(false);
+  const [key, setKey] = useState('');
+  const signIn = async (e) => {
+    e.preventDefault();
+    try {
+      const { token } = await api('/api/admin/login', { method: 'POST', body: { key } });
+      localStorage.setItem('admin', token);
+      location.reload();
+    } catch (err) { toast(err.message); }
+  };
+  const signOut = () => { localStorage.removeItem('admin'); location.reload(); };
+  return html`<footer class="fineprint">
+    <p>A fan-made game for friends. Not affiliated with or endorsed by the IPL, the BCCI or any franchise.
+      Team names, logos and player photos belong to their owners. If you hold rights to any of them and want them removed,
+      <a href="https://github.com/SiftainAhmad" target="_blank" rel="noopener noreferrer">contact me on GitHub</a> and I will take them down.</p>
+    ${meta.adminLogin && (adminToken()
+      ? html`<button class="link" onClick=${signOut}>Sign out of admin</button>`
+      : !meta.admin && html`<button class="link" onClick=${() => setOpen(true)}>Admin</button>`)}
+    ${open && html`<${Modal} title="Admin sign-in" onClose=${() => setOpen(false)}>
+      <form class="stack" onSubmit=${signIn}>
+        <label>Admin key<input type="password" value=${key} autocomplete="current-password" onInput=${(e) => setKey(e.target.value)} /></label>
+        <button class="btn main block" disabled=${!key}>Sign in</button>
+      </form>
+    </${Modal}>`}
+  </footer>`;
 }
 
 // Team picker shared by the create and join forms.
@@ -138,7 +168,7 @@ function Join({ meta, code, onJoined }) {
   const [teamId, setTeamId] = useState('');
   const [pin, setPin] = useState('');
   const savedPin = localStorage.getItem(hostKey(code)) || '';
-  const isHost = meta.local || !!savedPin;
+  const isHost = meta.admin || !!savedPin;
   const [hostPin, setHostPin] = useState(savedPin);
   const [name, setName] = useState(localStorage.getItem('name') || '');
   const [asHost, setAsHost] = useState(false);
@@ -157,7 +187,7 @@ function Join({ meta, code, onJoined }) {
   if (!room) return html`<main class="home"><p class="empty">Loading…</p></main>`;
   return html`<main class="home join">
     <header class="top"><span class="brandbox"><${Brand} height=${28} /></span><span class="grow"></span>
-      <button class="btn small" onClick=${() => go('/')}>${meta.local ? 'All auctions' : 'Home'}</button></header>
+      <button class="btn small" onClick=${() => go('/')}>${meta.admin ? 'All auctions' : 'Home'}</button></header>
     <h1>${room.name}</h1>
     <form class="stack loose" onSubmit=${(e) => { e.preventDefault(); join({ teamId, pin, ...(asHost || savedPin ? { hostPin } : {}) }); }}>
       <label>Your name<input value=${name} maxlength="24" autocomplete="nickname" onInput=${(e) => setName(e.target.value)} /></label>

@@ -1,0 +1,109 @@
+// Behaviour that matters once the app runs on a public server behind a reverse proxy.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startServer } from '../server/index.js';
+import { loadConfig } from '../server/config.js';
+import { issueAdminToken, verifyAdminToken, sameSecret } from '../server/auth.js';
+import { openStore } from '../server/store.js';
+import * as E from '../server/engine.js';
+
+const KEY = 'k'.repeat(40);
+// A server as it runs in production: behind one proxy, no laptop admin, admin key set.
+async function serverLike(extra = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const server = startServer({ port: 0, dataDir: dir, trustProxy: 1, localAdmin: false, adminKey: KEY, ...extra });
+  const base = `http://localhost:${await server.ready}`;
+  const call = async (url, { body, headers = {}, method = body ? 'POST' : 'GET' } = {}) => {
+    const r = await fetch(base + url, {
+      method,
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      body: body && JSON.stringify(body),
+    });
+    return { status: r.status, headers: r.headers, body: await r.json().catch(() => ({})) };
+  };
+  return { dir, call, stop: async () => { await server.close(); rmSync(dir, { recursive: true, force: true }); } };
+}
+
+test('config: production refuses to start without a strong admin key and an https address', () => {
+  assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /ADMIN_KEY/);
+  assert.throws(() => loadConfig({ NODE_ENV: 'production', ADMIN_KEY: KEY, PUBLIC_URL: 'http://x' }), /PUBLIC_URL/);
+  const ok = loadConfig({ NODE_ENV: 'production', ADMIN_KEY: KEY, PUBLIC_URL: 'https://a.example.com/', TRUST_PROXY: '1', IDLE_DAYS: '30' });
+  assert.equal(ok.localAdmin, false);
+  assert.equal(ok.trustProxy, 1);
+  assert.equal(ok.publicUrl, 'https://a.example.com');
+  assert.throws(() => loadConfig({ PORT: 'abc' }), /PORT/);
+  assert.equal(loadConfig({}).localAdmin, true, 'the laptop stays admin by default');
+});
+
+test('auth: admin tokens are signed, expire, and die when the key changes', () => {
+  const t = issueAdminToken(KEY, 1000);
+  assert.ok(verifyAdminToken(KEY, t, 2000));
+  assert.ok(!verifyAdminToken('another key'.repeat(4), t, 2000));
+  assert.ok(!verifyAdminToken(KEY, t, 1000 + 31 * 86400000), 'expired');
+  assert.ok(!verifyAdminToken(KEY, `${Number(t.split('.')[0]) + 1}.${t.split('.')[1]}`, 2000), 'tampered expiry');
+  assert.ok(!verifyAdminToken('', t, 2000));
+  assert.ok(sameSecret('1234', '1234'));
+  assert.ok(!sameSecret('', ''), 'an empty secret never matches');
+});
+
+test('server: health check, headers, noindex and admin sign-in', async () => {
+  const { call, stop } = await serverLike();
+  try {
+    const health = await call('/healthz');
+    assert.equal(health.status, 200);
+    assert.equal(health.body.status, 'ok');
+    assert.match(health.headers.get('content-security-policy'), /default-src 'self'/);
+    assert.equal(health.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.equal(health.headers.get('x-powered-by'), null);
+
+    // Nobody is admin just for reaching the app.
+    assert.equal((await call('/api/meta')).body.admin, false);
+    assert.equal((await call('/api/sessions')).status, 403);
+
+    assert.equal((await call('/api/admin/login', { body: { key: 'wrong' } })).status, 401);
+    const { body: { token } } = await call('/api/admin/login', { body: { key: KEY } });
+    const admin = { 'x-admin-token': token };
+    assert.equal((await call('/api/meta', { headers: admin })).body.admin, true);
+    assert.equal((await call('/api/sessions', { headers: admin })).status, 200);
+    assert.equal((await call('/api/sessions', { headers: { 'x-admin-token': `${token}x` } })).status, 403);
+  } finally { await stop(); }
+});
+
+test('server: rate limits use the real visitor IP from the proxy', async () => {
+  const { call, stop } = await serverLike();
+  try {
+    const from = (ip) => ({ 'X-Forwarded-For': ip });
+    for (let i = 0; i < 5; i++) assert.equal((await call('/api/admin/login', { body: { key: 'x' }, headers: from('1.1.1.1') })).status, 401);
+    assert.equal((await call('/api/admin/login', { body: { key: KEY }, headers: from('1.1.1.1') })).status, 429, 'blocked after 5 tries');
+    assert.equal((await call('/api/admin/login', { body: { key: KEY }, headers: from('2.2.2.2') })).status, 200, 'other visitors are not');
+    // A faked Cloudflare header no longer lets anyone dodge the limit.
+    for (let i = 0; i < 5; i++) await call('/api/sessions', { body: {}, headers: { ...from('3.3.3.3'), 'cf-connecting-ip': `9.9.9.${i}` } });
+    assert.equal((await call('/api/sessions', { body: {}, headers: from('3.3.3.3') })).status, 429);
+  } finally { await stop(); }
+});
+
+test('server: auctions idle for IDLE_DAYS are removed, with a last copy kept', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const store = openStore(dir);
+  const old = E.createSession({ teams: ['CSK'] });
+  const fresh = E.createSession({ teams: ['MI'] });
+  store.save(old);
+  store.save(fresh);
+  store.close();
+  // Age the first one by 40 days.
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(join(dir, 'auction.db'));
+  db.prepare('UPDATE sessions SET updated = ? WHERE id = ?').run(Date.now() - 40 * 86400000, old.id);
+  db.close();
+
+  const server = startServer({ port: 0, dataDir: dir, idleDays: 30, localAdmin: true });
+  const base = `http://localhost:${await server.ready}`;
+  const codes = (await (await fetch(`${base}/api/sessions`)).json()).map((s) => s.code);
+  assert.deepEqual(codes, [fresh.code]);
+  assert.ok(existsSync(join(dir, 'backups', `${old.code}.json`)));
+  await server.close();
+  rmSync(dir, { recursive: true, force: true });
+});
