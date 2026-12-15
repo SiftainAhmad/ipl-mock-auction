@@ -455,18 +455,22 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const server = startServer({ port });
   server.ready.then(() => {
     console.log(`\n  IPL Weekend Auction is running.\n  Open on this laptop:  http://localhost:${port}\n`);
-    const backup = process.argv.includes('--backup');
-    if (!process.argv.includes('--share') && !backup) return;
-    console.log(`  Creating a public link for your friends${backup ? ' (localhost.run backup)' : ''}...`);
-    // Cloudflare quick tunnel, or the localhost.run backup over the SSH client built into Windows.
-    const [cmd, args, pattern] = backup
-      ? ['ssh', ['-o', 'StrictHostKeyChecking=accept-new', '-o', 'ServerAliveInterval=30', '-o', 'ExitOnForwardFailure=yes',
-        '-R', `80:localhost:${port}`, 'nokey@localhost.run'], /https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.lhr\.life/]
-      : ['cloudflared', ['tunnel', '--url', `http://localhost:${port}`], /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/];
+    // Cloudflare quick tunnel (--share), ngrok (--ngrok, needs a free account) or localhost.run (--backup, slow).
+    const TUNNELS = {
+      '--share': ['Cloudflare', 'cloudflared', ['tunnel', '--url', `http://localhost:${port}`], /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/],
+      '--ngrok': ['ngrok', 'ngrok', ['http', String(port), '--log', 'stdout', '--log-format', 'logfmt'], /url=(https:\/\/[^\s"]+)/],
+      '--backup': ['localhost.run', 'ssh', ['-o', 'StrictHostKeyChecking=accept-new', '-o', 'ServerAliveInterval=30', '-o', 'ExitOnForwardFailure=yes',
+        '-R', `80:localhost:${port}`, 'nokey@localhost.run'], /https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.lhr\.life/],
+    };
+    const flag = Object.keys(TUNNELS).find((f) => process.argv.includes(f));
+    if (!flag) return;
+    const [label, cmd, args, pattern] = TUNNELS[flag];
+    console.log(`  Creating a public link for your friends (${label})...`);
     const tunnel = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let current = '';
     const watch = (chunk) => {
-      const url = String(chunk).match(pattern)?.[0];
+      const m = String(chunk).match(pattern);
+      const url = m?.[1] || m?.[0];
       if (!url || url === current) return;
       if (current) console.log('  The public link changed. Send the new one.');
       current = url;

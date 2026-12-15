@@ -9,6 +9,7 @@ A local, multiplayer IPL mock auction. It runs on your laptop; friends join from
 4. Friends open the link, press **Join this auction**, pick a team, enter the PIN and type their name.
 
 `start-local-only.bat` runs without a public link.
+`start-ngrok.bat` gives a fast public link through ngrok (free account; set the token once with `ngrok config add-authtoken`). Friends see an ngrok notice the first time: tap **Visit Site**.
 `start-backup.bat` gives a public link through localhost.run (no account) when Cloudflare will not: it is slower (2–3 s per action), so raise the bid timer.
 
 Anyone with the link can also press **New auction** on the home page. They host the one they create (up to 5 an hour each);
