@@ -29,11 +29,15 @@ The laptop is always a host. On another device, tick "I am the host" and enter t
 - When the host finishes, every team gets **Pick your playing XI** on the Results tab: 11 players, at least one keeper,
   at most 4 overseas, a batting order and a captain. Lock it when done (unlock to change, until the ranking starts).
   The host can pick for an absent friend with the team tabs above the picker.
-- The host presses **Rank the teams with AI**. Teams that did not lock get a valid XI picked for them and lose 3 points.
+- The host presses **Rank with ChatGPT (free)**. XIs become final; teams that did not lock get a valid XI picked for them and lose 3 points.
+  1. **Copy prompt and open ChatGPT**: paste it into a new chat and send it (turn on web search if you have it).
+  2. Copy the JSON code block from ChatGPT's answer and paste it into the app, then **Use this ranking**.
+     If a team is missing, the app names it: ask ChatGPT to include every team and paste again.
+  **Cancel and reopen XIs** goes back to picking. The automatic OpenAI API button needs a key with credits (below).
 - The host reveals the ranking from last place to first (also on the TV view). Everyone can open each team's reasons.
 - The public rules page is at `#/ranking` (linked from the home page and the XI picker).
 
-The ranking needs an OpenAI key in `auction-app/.env` (never committed):
+The automatic option needs an OpenAI key with credits in `auction-app/.env` (never committed):
 
 ```
 OPENAI_API_KEY=sk-...

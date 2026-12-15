@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../server/engine.js';
 import * as XI from '../server/xi.js';
-import { judge, rank, PENALTY_UNLOCKED } from '../server/judge.js';
+import { judge, rank, PENALTY_UNLOCKED, chatPrompt, parseChat, chatKeys } from '../server/judge.js';
 
 // Gives each team the first `n` players of the given role mix, then finishes the auction.
 function finished(mixes) {
@@ -97,4 +97,32 @@ test('cancelling a sale clears the ranking and unlocks XIs', () => {
   assert.equal(s.xi[t].locked, false);
   s.verdict = { status: 'running' };
   assert.throws(() => XI.resetAfterSquadChange(s), /Wait/);
+});
+
+test('ChatGPT path: the prompt lists every team, and a pasted answer becomes the ranking', () => {
+  const s = finished([FULL, FULL, FULL]);
+  const teams = XI.lineups(s);
+  const keys = chatKeys(teams);
+  assert.deepEqual(keys, ['CSK', 'MI', 'RCB']);
+  const prompt = chatPrompt(teams);
+  for (const k of keys) assert.match(prompt, new RegExp(`===== ${k} =====`));
+  assert.match(prompt, /Bench:/);
+  assert.match(prompt, /```json/);
+
+  const reply = `Here is my ranking...\n1. MI\n\n\`\`\`json
+{"teams":[{"team":"MI","xi":82,"bench":70,"form":75,"value":60,"reason":"Best XI."},
+{"team":"csk","xi":70,"bench":70,"form":70,"value":70,"reason":"Solid."},
+{"team":"Royal Challengers Bengaluru","xi":60,"bench":50,"form":55,"value":90,"reason":"Thin."}],"verdict":"MI win."}
+\`\`\`\nHope this helps!`;
+  const out = parseChat(teams, reply);
+  assert.deepEqual(out.ranking.map((r) => keys[teams.findIndex((t) => t.teamId === r.teamId)]), ['MI', 'CSK', 'RCB']);
+  assert.equal(out.headline, 'MI win.');
+  assert.equal(out.ranking[0].reason, 'Best XI.');
+  // all three were auto-picked here, so each loses the penalty
+  assert.equal(out.ranking[1].total, 70 - PENALTY_UNLOCKED);
+
+  // Without the fence and with curly quotes still works; a missing team is named.
+  assert.equal(parseChat(teams, reply.replace(/```(json)?/g, '').replace(/"team":"MI"/, '“team”:“MI”')).ranking.length, 3);
+  assert.throws(() => parseChat(teams, '{"teams":[{"team":"MI","xi":1,"bench":1,"form":1,"value":1,"reason":""}]}'), /CSK, RCB/);
+  assert.throws(() => parseChat(teams, 'no json here'), /Could not read/);
 });

@@ -11,7 +11,7 @@ import { openStore } from './store.js';
 import { exportSession, importSession, readPlayers, PLAYER_HEADERS } from './excel.js';
 import { FRANCHISES, logoUrl } from './seed.js';
 import * as XI from './xi.js';
-import { judge, RUBRIC, PENALTY_UNLOCKED, MODEL, SCALE } from './judge.js';
+import { judge, chatPrompt, parseChat, RUBRIC, PENALTY_UNLOCKED, MODEL, SCALE } from './judge.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -245,14 +245,21 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
       now: Date.now(),
     };
   }
+  function freeze(s) {
+    if (s.phase !== 'finished') throw new E.RuleError('Finish the auction first');
+    if (['running', 'awaiting'].includes(s.verdict?.status)) throw new E.RuleError('The ranking is already in progress');
+    if (s.teams.filter((t) => E.squadOf(s, t.id).length).length < 2) throw new E.RuleError('At least two teams need players');
+    return XI.lineups(s).filter((t) => t.xi.length);
+  }
+
   // Ranks are sent only once revealed, so nobody can peek at the winner before the host shows it.
   function verdictView(v, auth) {
     if (!v) return null;
-    const { teams, reports, ranking = [], error, headline, ...rest } = v;
+    const { teams, reports, ranking = [], error, headline, prompt, ...rest } = v;
     const n = ranking.length;
     const revealed = rest.revealed || 0;
     return {
-      ...rest, total: n,
+      ...rest, total: n, prompt: auth.host ? prompt : undefined,
       error: error && (auth.host ? error : 'The ranking failed. The host can try again.'),
       headline: n && revealed >= n ? headline : undefined,
       ranking: ranking.filter((r) => r.rank > n - revealed).map((r) => ({
@@ -337,13 +344,31 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
       if (a.locked && a.ids) XI.saveXI(s, teamId, a);
       XI.lockXI(s, teamId, a.locked);
     }),
+    // Automatic: the server calls the OpenAI API (needs credits).
     'judge.start': host((s) => {
-      if (s.phase !== 'finished') throw new E.RuleError('Finish the auction first');
-      if (s.verdict?.status === 'running') throw new E.RuleError('The ranking is already running');
-      if (s.teams.filter((t) => E.squadOf(s, t.id).length).length < 2) throw new E.RuleError('At least two teams need players');
-      const teams = XI.lineups(s).filter((t) => t.xi.length);
-      s.verdict = { status: 'running', startedAt: Date.now(), progress: { done: 0, total: teams.length }, teams };
+      const teams = freeze(s);
+      s.verdict = { status: 'running', method: 'api', startedAt: Date.now(), progress: { done: 0, total: teams.length }, teams };
       E.note(s, 'phase', 'The AI is ranking the teams');
+    }),
+    // Free: the host copies a prompt into ChatGPT and pastes the answer back.
+    'judge.chat': host((s) => {
+      const teams = freeze(s);
+      s.verdict = { status: 'awaiting', method: 'chatgpt', startedAt: Date.now(), teams, prompt: chatPrompt(teams) };
+      E.note(s, 'phase', 'XIs are final. The host is asking ChatGPT to rank the teams');
+    }),
+    'judge.paste': host((s, a) => {
+      const v = s.verdict;
+      if (v?.status !== 'awaiting') throw new E.RuleError('Start "Rank with ChatGPT" first');
+      let out;
+      try { out = parseChat(v.teams, String(a.text || '').slice(0, 60000)); } catch (e) { throw new E.RuleError(e.message); }
+      Object.assign(v, { status: 'done', finishedAt: Date.now(), revealed: 0, ...out });
+      E.note(s, 'phase', 'The ranking is ready to reveal');
+    }),
+    // Back to picking XIs, while no ranking has been produced.
+    'judge.cancel': host((s) => {
+      if (!['awaiting', 'error'].includes(s.verdict?.status)) throw new E.RuleError('Nothing to cancel');
+      delete s.verdict;
+      E.note(s, 'host', 'Ranking cancelled. Teams can change their XIs again');
     }),
     'judge.reveal': host((s, a) => {
       const v = s.verdict;

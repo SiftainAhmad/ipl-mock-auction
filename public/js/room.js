@@ -212,11 +212,12 @@ function Results({ state, players, act, token, onPick }) {
   const rules = useRules();
   const { host, teamId } = state.me;
   const [xiTeam, setXiTeam] = useState(teamId || state.teams[0]?.id);
-  const done = state.verdict?.status === 'done';
+  // Once the ranking starts the XIs are final, and the ranking shows each team's XI instead.
+  const picking = !state.verdict || state.verdict.status === 'error';
   return html`<div class="page wide">
     <${Ranking} state=${state} rules=${rules} />
     ${host && html`<${JudgePanel} state=${state} act=${act} rules=${rules} />`}
-    ${!done && (teamId || host) && html`<div>
+    ${picking && (teamId || host) && html`<div>
       ${host && html`<div class="tabs">${state.teams.map((x) => html`<button key=${x.id} class="tab ${x.id === xiTeam ? 'on' : ''}" onClick=${() => setXiTeam(x.id)}>${x.short}</button>`)}</div>`}
       <${XIPicker} state=${state} players=${players} act=${act} teamId=${host ? xiTeam : teamId} />
     </div>`}

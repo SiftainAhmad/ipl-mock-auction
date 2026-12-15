@@ -484,3 +484,8 @@ dd.code { font-size: 34px; }
 .rules .table tbody th { display: table-cell; }
 .rules .table tbody tr { cursor: default; }
 @media (max-width: 600px) { .detail { padding-left: 0; } }
+.steps { list-style: decimal; padding-left: 20px; display: flex; flex-direction: column; gap: 18px; }
+.steps li > * + * { margin-top: 10px; }
+.steps li > .btn { display: flex; }
+.chat textarea { width: 100%; font: 13px/1.4 ui-monospace, Consolas, monospace; background: var(--sheet); border: 1px solid var(--rule); border-radius: 4px; padding: 10px; color: var(--ink); resize: vertical; }
+.chat summary { cursor: pointer; font-size: 14px; color: var(--soft); margin-bottom: 8px; }

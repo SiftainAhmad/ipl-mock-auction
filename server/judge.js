@@ -142,3 +142,65 @@ export async function judge(teams, { onProgress = () => {}, signal } = {}) {
   for (const f of final.teams) if (scores[f.teamId]) scores[f.teamId] = f;
   return { model: mock ? 'mock' : MODEL, ranking: rank(teams, scores), reports, headline: final.verdict };
 }
+
+// ---------- Free path: the host asks ChatGPT and pastes its answer back ----------
+// One chat sees every team side by side. The app still applies weights, penalties and ties.
+
+// Each team is named by its short code in the chat; duplicates get a number so they stay distinct.
+export function chatKeys(teams) {
+  const seen = {};
+  return teams.map((t) => {
+    const base = String(t.short || t.name).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'TEAM';
+    seen[base] = (seen[base] || 0) + 1;
+    return seen[base] === 1 ? base : `${base}${seen[base]}`;
+  }).map((key, i, all) => (all.indexOf(key) === i ? key : `${key}-${i + 1}`));
+}
+
+export function chatPrompt(teams) {
+  const keys = chatKeys(teams);
+  const example = JSON.stringify({ teams: [{ team: keys[0], xi: 0, bench: 0, form: 0, value: 0, reason: '...' }], verdict: '...' });
+  return `${ground()}
+
+You are the judge. Score every team below with the same standards, side by side, so the scores are on one common scale.
+If you can browse the web, check recent form (2025 and 2026), injuries and roles before scoring.
+
+${teams.map((t, i) => `===== ${keys[i]} =====\n${teamText(t)}`).join('\n\n')}
+
+How to answer:
+1. First write a short ranking with one or two lines per team, for the people reading.
+2. Then give ONE code block with only this JSON (no comments), with an entry for every team: ${keys.join(', ')}.
+   "team" is the code above, each score is a whole number from 0 to 100, "reason" is 2 to 4 sentences naming players
+   that explain the team's place compared with the teams just above and below it, and "verdict" is 2 to 3 sentences on why the best side is the best.
+   Do not work out totals or penalties: the app does that.
+
+\`\`\`json
+${example}
+\`\`\``;
+}
+
+// Reads the JSON out of a pasted ChatGPT answer (with or without the code fence) and checks every team is there.
+export function parseChat(teams, text) {
+  const raw = String(text || '');
+  const fenced = [...raw.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)].map((m) => m[1]).find((b) => b.includes('{'));
+  const body = fenced ?? raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+  let data;
+  try {
+    data = JSON.parse(body.replace(/[“”]/g, '"'));
+  } catch {
+    throw new Error('Could not read that. Paste the code block from ChatGPT\'s answer (the part in { }).');
+  }
+  const rows = Array.isArray(data) ? data : data?.teams;
+  if (!Array.isArray(rows)) throw new Error('The pasted answer has no "teams" list');
+  const keys = chatKeys(teams);
+  const norm = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const scores = {};
+  const missing = [];
+  teams.forEach((t, i) => {
+    const row = rows.find((r) => [keys[i], t.short, t.name, t.teamId].some((k) => norm(k) && norm(k) === norm(r.team ?? r.teamId ?? r.name)));
+    const bad = row && RUBRIC.find((c) => !Number.isFinite(Number(row[c.key])));
+    if (!row || bad) return missing.push(keys[i]);
+    scores[t.teamId] = { ...Object.fromEntries(RUBRIC.map((c) => [c.key, clamp(row[c.key])])), reason: String(row.reason || '').slice(0, 1200) };
+  });
+  if (missing.length) throw new Error(`Missing or incomplete scores for ${missing.join(', ')}. Ask ChatGPT to include every team.`);
+  return { model: 'ChatGPT', ranking: rank(teams, scores), reports: [], headline: String(data.verdict || '').slice(0, 1200) };
+}

@@ -93,13 +93,14 @@ export function JudgePanel({ state, act, rules }) {
   const v = state.verdict;
   const unlocked = state.teams.filter((t) => !state.xi?.[t.id]?.locked);
   if (v?.status === 'running') return html`<${Progress} v=${v} />`;
+  if (v?.status === 'awaiting') return html`<${ChatPanel} v=${v} act=${act} />`;
   if (v?.status === 'done') {
     const left = v.total - (v.revealed || 0);
     return html`<section class="judge">
       ${left > 0 ? html`<div class="row">
           <button class="btn main big grow" onClick=${() => act('judge.reveal')}>Reveal #${left}</button>
           <${Confirm} class="btn" onYes=${() => act('judge.reveal', { all: true })}>Reveal all</${Confirm}></div>`
-        : html`<${Confirm} class="btn small" ask="Runs the AI again (costs credits). Tap to confirm" onYes=${() => act('judge.start')}>Rank again</${Confirm}>`}
+        : html`<${Confirm} class="btn small" ask="Replaces this ranking. Tap again" onYes=${() => act('judge.chat')}>Rank again with ChatGPT</${Confirm}>`}
     </section>`;
   }
   return html`<section class="judge">
@@ -109,8 +110,43 @@ export function JudgePanel({ state, act, rules }) {
       <small class=${state.xi?.[t.id]?.locked ? 'ok' : 'short'}>${state.xi?.[t.id]?.locked ? 'XI locked' : 'Not locked'}</small></div>`)}</div>
     ${v?.status === 'error' && html`<p class="warn">The ranking failed: ${v.error}</p>`}
     ${unlocked.length > 0 && html`<p class="muted">${unlocked.length} team(s) have not locked. If you start now, the app picks a valid XI for them and takes ${rules?.penaltyUnlocked ?? 3} points off their total.</p>`}
-    <${Confirm} class="btn main block big" ask=${unlocked.length ? `Start with ${unlocked.length} unlocked? Tap again` : 'Tap again to start'} onYes=${() => act('judge.start')}>
-      ${v?.status === 'error' ? 'Try again' : 'Rank the teams with AI'}</${Confirm}>
+    <${Confirm} class="btn main block big" ask=${unlocked.length ? `Start with ${unlocked.length} unlocked? Tap again` : 'Tap again: XIs become final'} onYes=${() => act('judge.chat')}>
+      Rank with ChatGPT (free)</${Confirm}>
+    <${Confirm} class="btn small" ask="Uses API credits. Tap again" onYes=${() => act('judge.start')}>
+      ${v?.status === 'error' ? 'Try the OpenAI API again' : 'Or rank automatically with the OpenAI API'}</${Confirm}>
+  </section>`;
+}
+
+// Writes to the clipboard; on a page where that is not allowed, falls back to selecting the text box.
+async function copy(text, box) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  box?.select();
+  try { return document.execCommand('copy'); } catch { return false; }
+}
+
+// The free path: copy the prompt, ask ChatGPT, paste its code block back.
+function ChatPanel({ v, act }) {
+  const [reply, setReply] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [box, setBox] = useState(null);
+  const ask = async () => {
+    const ok = await copy(v.prompt, box);
+    setCopied(ok);
+    window.open('https://chatgpt.com/', '_blank', 'noopener');
+  };
+  return html`<section class="judge chat">
+    <h2>Rank with ChatGPT</h2>
+    <p class="muted">XIs are final now. Teams that did not lock got an XI picked by the app.</p>
+    <ol class="steps">
+      <li><b>Copy the prompt and open ChatGPT.</b> Paste it into a new chat and send it. Turn on web search if you have it.
+        <button class="btn main block" onClick=${ask}>${copied ? 'Copied. Open ChatGPT again' : 'Copy prompt and open ChatGPT'}</button>
+        ${!copied && html`<details><summary>Copy did not work? Show the prompt</summary>
+          <textarea readonly rows="8" ref=${setBox} value=${v.prompt} onFocus=${(e) => e.target.select()}></textarea></details>`}</li>
+      <li><b>Paste ChatGPT's code block here.</b> Copy the block that starts with <code>{"teams"</code> (the copy button on the code block works).
+        <textarea rows="6" placeholder='{"teams": [ ... ], "verdict": "..."}' value=${reply} onInput=${(e) => setReply(e.target.value)}></textarea>
+        <button class="btn main block" disabled=${!reply.trim()} onClick=${async () => { if (await act('judge.paste', { text: reply })) setReply(''); }}>Use this ranking</button></li>
+    </ol>
+    <${Confirm} class="btn small" ask="Teams can change XIs again. Tap again" onYes=${() => act('judge.cancel')}>Cancel and reopen XIs</${Confirm}>
   </section>`;
 }
 
@@ -132,6 +168,8 @@ export function Ranking({ state, rules }) {
   const [open, setOpen] = useState(null);
   if (!v || v.status === 'error') return null;
   if (v.status === 'running') return state.me.host ? null : html`<${Progress} v=${v} />`;
+  if (v.status === 'awaiting') return state.me.host ? null
+    : html`<section class="judge"><h2>XIs are final</h2><p class="muted">The host is asking ChatGPT to rank the teams. The reveal starts here soon.</p></section>`;
   const list = [...v.ranking].sort((a, b) => a.rank - b.rank);
   const teamOf = (id) => state.teams.find((t) => t.id === id) || { name: '?', short: '?' };
   if (!list.length) return html`<section class="judge"><h2>The ranking is ready</h2><p class="muted">Waiting for the host to reveal it, last place first.</p></section>`;
@@ -193,11 +231,13 @@ export function RulesPage() {
       <p>Lock your XI when you are happy. You can unlock and change it until the host starts the ranking.</p>
     </section>
     <section>
-      <h2>2. Two-step AI judging</h2>
-      <p><b>Analysts, all at once.</b> Each team is sent separately to an AI analyst${rules ? ` (OpenAI ${rules.model})` : ''} with the same instructions and the same rubric.
-        It can search the web for recent form and injuries. Every team is judged at the same moment, so nobody gets an older or newer picture.</p>
-      <p><b>Head judge.</b> One more AI call reads every report and squad side by side and puts all the scores on one common scale,
-        because separate analysts can be a little harsher or kinder. It writes the reason for each team's place.</p>
+      <h2>2. How the AI judges</h2>
+      <p><b>ChatGPT, all teams together (what we use).</b> When the host starts the ranking, every XI becomes final. The app writes one prompt with
+        every team's XI in batting order, captain, bench and money spent, plus the rubric below, and the host sends it to ChatGPT in a new chat.
+        ChatGPT sees all the teams side by side with the same instructions, so they are judged on one common scale. It can check recent form on the web when search is on.
+        The host pastes ChatGPT's scores back into the app, word for word.</p>
+      <p><b>Automatic (optional).</b> The app can also call the OpenAI API${rules ? ` (${rules.model})` : ''} itself: each team is scored by its own analyst at the same moment,
+        then a head judge puts all scores on one scale. It is only used when the host chooses it.</p>
       <p>Scores are on an absolute scale: ${rules?.scale ?? '50 = an average IPL side, 80 = a title favourite.'}</p>
     </section>
     <section>
