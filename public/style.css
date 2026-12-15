@@ -441,3 +441,46 @@ dd.code { font-size: 34px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Playing XI, AI ranking and the rules page ---------- */
+.xi, .judge, .ranking { display: flex; flex-direction: column; gap: 14px; }
+.xi h3 { margin: 6px 0 0; }
+.warn { border-left: 3px solid var(--red); padding: 8px 12px; background: var(--sheet); color: var(--ink); font-size: 15px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; font-weight: 600; color: var(--soft); border-block: 1px solid var(--rule); padding: 10px 0; }
+.checks .ok, .judge .ok { color: var(--green); }
+.checks .short, .judge .short { color: var(--red); }
+.order .num { width: 22px; text-align: right; font-size: 18px; font-weight: 800; font-stretch: 62%; }
+.order .icon:disabled { opacity: .25; }
+.cap { width: 34px; height: 34px; border: 1px solid var(--rule); border-radius: 50%; font-weight: 800; color: var(--soft); flex: none; }
+.cap.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.bench .prow { text-align: left; }
+.bench .prow:disabled { opacity: .45; }
+.locked { font-weight: 700; color: var(--green); }
+.meter { display: block; height: 6px; background: var(--fill); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--ink); transition: width .6s var(--ease); }
+
+.cover.reveal { display: flex; flex-direction: column; gap: 12px; min-height: 300px; justify-content: flex-end; animation: rise .7s var(--ease); }
+.cover.reveal > p:first-child { font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: 14px; }
+.cover.reveal h2 { font-size: clamp(40px, 10vw, 96px); }
+.cover.reveal .row { gap: 16px; align-items: flex-end; }
+.cover.reveal strong { font-size: 56px; font-weight: 900; line-height: 1; }
+.cover.reveal strong i { font-size: 22px; font-weight: 500; opacity: .7; }
+.cover.reveal .why { max-width: 46em; font-size: 16px; line-height: 1.45; }
+@keyframes rise { from { opacity: 0; transform: translateY(24px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cover.reveal { animation: none; } }
+
+.standings .prow { text-align: left; }
+.standings .prow > .num:first-child { width: 40px; font-size: 22px; font-weight: 800; font-stretch: 62%; }
+.standings .prow > .num:last-child { font-size: 22px; font-weight: 800; font-stretch: 62%; }
+.detail { display: flex; flex-direction: column; gap: 12px; padding: 12px 0 18px 52px; border-bottom: 1px solid var(--rule); font-size: 15px; }
+.bars > div { display: grid; grid-template-columns: minmax(0, 1fr) 90px 30px; gap: 10px; align-items: center; font-size: 14px; padding: 3px 0; }
+.bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.columns.two h4 { font-size: 14px; margin-bottom: 4px; }
+.detail ul, .rules ul { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+.rules { max-width: 760px; display: flex; flex-direction: column; gap: 28px; }
+.rules section { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--rule); padding-top: 18px; }
+.rules .table td, .rules .table tbody th { text-align: left; vertical-align: top; padding: 10px 8px 10px 0; font-size: 14px; }
+.rules .table tbody th { display: table-cell; }
+.rules .table tbody tr { cursor: default; }
+@media (max-width: 600px) { .detail { padding-left: 0; } }

@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning server/index.js",
-    "share": "node --disable-warning=ExperimentalWarning server/index.js --share",
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js",
+    "share": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js --share",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
   },
   "engines": {

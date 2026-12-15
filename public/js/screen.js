@@ -2,10 +2,13 @@
 import { html } from '/vendor/htm.js';
 import { money, Brand } from '/js/ui.js';
 import { PlayerStage, Takeover, TeamStrip, BidTrail, useSounds } from '/js/live.js';
+import { Ranking, useRules } from '/js/xi.js';
 
 export function Screen({ meta, room }) {
   const { state, players } = room;
   useSounds(state);
+  const rules = useRules();
+  const ranked = state.phase === 'finished' && state.verdict && state.verdict.status !== 'error';
   const top = players.filter((p) => p.status === 'sold').sort((a, b) => b.price - a.price).slice(0, 5);
   const title = { lobby: 'Teams are joining', retention: 'Retention', accel_select: 'Unsold round', finished: 'Auction complete' }[state.phase];
   return html`<div class="screen">
@@ -15,6 +18,7 @@ export function Screen({ meta, room }) {
     <main>
       ${state.phase === 'live'
         ? html`<${PlayerStage} state=${state} players=${players} act=${() => {}} />`
+        : ranked ? html`<div class="page wide"><${Ranking} state=${state} rules=${rules} /></div>`
         : html`<div class="stagewrap"><div class="stage waiting"><div class="wash"><i></i></div><div class="who"><h2 style=${{ '--n': title.length }}>${title}</h2></div></div></div>`}
     </main>
     <aside>

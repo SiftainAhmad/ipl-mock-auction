@@ -25,6 +25,23 @@ The laptop is always a host. On another device, tick "I am the host" and enter t
 - **Team PINs** pop up when you start, and are always in the menu.
 - **RTM:** the former team uses it or passes, the last bidder names one final amount, the former team matches or lets go.
 
+## After the auction: playing XI and AI ranking
+- When the host finishes, every team gets **Pick your playing XI** on the Results tab: 11 players, at least one keeper,
+  at most 4 overseas, a batting order and a captain. Lock it when done (unlock to change, until the ranking starts).
+  The host can pick for an absent friend with the team tabs above the picker.
+- The host presses **Rank the teams with AI**. Teams that did not lock get a valid XI picked for them and lose 3 points.
+- The host reveals the ranking from last place to first (also on the TV view). Everyone can open each team's reasons.
+- The public rules page is at `#/ranking` (linked from the home page and the XI picker).
+
+The ranking needs an OpenAI key in `auction-app/.env` (never committed):
+
+```
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-6.2-sol   # optional, this is the default
+```
+
+To rehearse without spending credits, start with `JUDGE_MOCK=1` set: scores then come from prices, not from the AI.
+
 ## Stopping and resuming
 Every bid and sale is saved immediately. Close the window whenever you like; after a restart
 the auction comes back **paused** at the same player and bid. Press Resume.

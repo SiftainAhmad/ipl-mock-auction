@@ -10,6 +10,8 @@ import * as E from './engine.js';
 import { openStore } from './store.js';
 import { exportSession, importSession, readPlayers, PLAYER_HEADERS } from './excel.js';
 import { FRANCHISES, logoUrl } from './seed.js';
+import * as XI from './xi.js';
+import { judge, RUBRIC, PENALTY_UNLOCKED, MODEL, SCALE } from './judge.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -18,6 +20,7 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
   const sessions = new Map();
   for (const s of store.all()) {
     E.recover(s);
+    if (s.verdict?.status === 'running') Object.assign(s.verdict, { status: 'error', error: 'The app restarted while ranking. Start it again.' });
     sessions.set(s.id, s);
     store.save(s);
   }
@@ -60,6 +63,11 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
     local: req.local, franchises: FRANCHISES.map(({ code, name, color, folder }) => ({ code, name, color, logo: logoUrl(folder) })),
     shareUrl: req.local ? shareUrl : '',
     lan: req.local ? Object.values(networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal).map((n) => `http://${n.address}:${port}`) : [],
+  }));
+  // Public: the rules page reads the rubric from here, so it always matches what the judge uses.
+  app.get('/api/ranking-rules', (_req, res) => res.json({
+    rubric: RUBRIC, penaltyUnlocked: PENALTY_UNLOCKED, model: MODEL, scale: SCALE,
+    xiSize: XI.XI_SIZE, overseasMax: XI.XI_OVERSEAS_MAX,
   }));
   app.get('/api/sessions', localOnly, (_req, res) => res.json(
     [...sessions.values()].sort((a, b) => b.updatedAt - a.updatedAt).map(summary)));
@@ -150,8 +158,9 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
     const s = t ? sessions.get(t.session) : req.local ? sessions.get(String(req.query.id)) : null;
     if (!s) return res.status(403).json({ error: 'Join the auction first' });
     try {
-      // Only the host's copy carries PINs.
-      const copy = req.local || t?.host ? s : { ...s, hostPin: '', teams: s.teams.map((x) => ({ ...x, pin: '' })) };
+      // Only the host's copy carries PINs, other teams' XIs before the ranking, and an unrevealed ranking.
+      const hidden = s.verdict?.status === 'done' && s.verdict.revealed < s.verdict.ranking.length;
+      const copy = req.local || t?.host ? s : { ...s, hostPin: '', teams: s.teams.map((x) => ({ ...x, pin: '' })), ...(hidden ? { verdict: undefined } : {}), ...(s.verdict ? {} : { xi: undefined }) };
       const file = await exportSession(copy);
       res.attachment(`${s.name.replace(/[^\w -]+/g, '').trim() || 'auction'}-${s.code}.xlsx`).send(file);
     } catch (e) { next(e); }
@@ -211,9 +220,16 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
 
   // ---------- realtime ----------
   function view(s, auth) {
-    const { players, chat, log, hostPin, teams, queue, ...rest } = s; // chat: only in old saves
+    const { players, chat, log, hostPin, teams, queue, xi, verdict, ...rest } = s; // chat: only in old saves
     return {
       ...rest,
+      // Teams see only their own XI until the ranking starts; the host sees all (to help a friend).
+      xi: Object.fromEntries(teams.map((t) => {
+        const x = xi?.[t.id];
+        const open = auth.host || auth.teamId === t.id || verdict;
+        return [t.id, open ? { ids: [], captain: null, locked: false, ...x } : { locked: !!x?.locked }];
+      })),
+      verdict: verdictView(verdict, auth),
       me: { teamId: auth.teamId, host: auth.host, name: auth.name },
       hostPin: auth.host ? hostPin : undefined,
       teams: teams.map(({ pin, ...t }) => ({
@@ -229,6 +245,42 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
       now: Date.now(),
     };
   }
+  // Ranks are sent only once revealed, so nobody can peek at the winner before the host shows it.
+  function verdictView(v, auth) {
+    if (!v) return null;
+    const { teams, reports, ranking = [], error, headline, ...rest } = v;
+    const n = ranking.length;
+    const revealed = rest.revealed || 0;
+    return {
+      ...rest, total: n,
+      error: error && (auth.host ? error : 'The ranking failed. The host can try again.'),
+      headline: n && revealed >= n ? headline : undefined,
+      ranking: ranking.filter((r) => r.rank > n - revealed).map((r) => ({
+        ...r, lineup: teams.find((t) => t.teamId === r.teamId), report: reports.find((x) => x.teamId === r.teamId),
+      })),
+    };
+  }
+
+  // Runs outside any action: the result is written to the live session when OpenAI answers.
+  async function runJudge(s) {
+    const runId = s.verdict.startedAt;
+    const current = () => s.verdict?.status === 'running' && s.verdict.startedAt === runId;
+    try {
+      const out = await judge(s.verdict.teams, {
+        onProgress: (done, total) => { if (current()) { s.verdict.progress = { done, total }; commit(s); } },
+      });
+      if (!current()) return;
+      Object.assign(s.verdict, { status: 'done', finishedAt: Date.now(), revealed: 0, ...out });
+      E.note(s, 'phase', 'The AI ranking is ready to reveal');
+    } catch (e) {
+      if (!current()) return;
+      console.error('Ranking failed:', e.message);
+      // OpenAI can echo part of a wrong key in its message: never pass that on.
+      Object.assign(s.verdict, { status: 'error', error: String(e.message).replace(/sk-[\w*-]+/g, 'sk-…').slice(0, 300) });
+    }
+    commit(s);
+  }
+
   const socketsOf = (id) => [...(io.sockets.adapter.rooms.get(id) || [])].map((x) => io.sockets.sockets.get(x)).filter(Boolean);
   const online = (id, teamId) => socketsOf(id).filter((x) => x.data.teamId === teamId).map((x) => x.data.name);
 
@@ -276,10 +328,28 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
     skip: host((s) => E.skip(s)),
     undo: host((s) => E.undoLast(s)),
     bringBack: host((s, a) => E.bringBack(s, a.playerId)),
-    cancel: host((s, a) => E.cancelResult(s, a.playerId)),
+    cancel: host((s, a) => { XI.resetAfterSquadChange(s); E.cancelResult(s, a.playerId); }),
     accel: host((s, a) => { E.startAccelerated(s, a); E.nextPlayer(s); }),
     finish: host((s) => E.finish(s)),
-    reopen: host((s) => E.reopen(s)),
+    reopen: host((s) => { XI.resetAfterSquadChange(s); E.reopen(s); }),
+    'xi.save': mine((s, a, teamId) => XI.saveXI(s, teamId, a)),
+    'xi.lock': mine((s, a, teamId) => {
+      if (a.locked && a.ids) XI.saveXI(s, teamId, a);
+      XI.lockXI(s, teamId, a.locked);
+    }),
+    'judge.start': host((s) => {
+      if (s.phase !== 'finished') throw new E.RuleError('Finish the auction first');
+      if (s.verdict?.status === 'running') throw new E.RuleError('The ranking is already running');
+      if (s.teams.filter((t) => E.squadOf(s, t.id).length).length < 2) throw new E.RuleError('At least two teams need players');
+      const teams = XI.lineups(s).filter((t) => t.xi.length);
+      s.verdict = { status: 'running', startedAt: Date.now(), progress: { done: 0, total: teams.length }, teams };
+      E.note(s, 'phase', 'The AI is ranking the teams');
+    }),
+    'judge.reveal': host((s, a) => {
+      const v = s.verdict;
+      if (v?.status !== 'done') throw new E.RuleError('The ranking is not ready');
+      v.revealed = a.all ? v.ranking.length : Math.min(v.ranking.length, (v.revealed || 0) + 1);
+    }),
     bid: mine((s, a, teamId) => E.placeBid(s, teamId, a.amount)),
     'rtm.use': mine((s, _a, teamId) => E.rtmUse(s, teamId)),
     'rtm.raise': mine((s, a, teamId) => E.finalBid(s, teamId, a.amount)),
@@ -310,8 +380,8 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
       if (!s || !action) return done({ error: 'Unknown action' });
       const [who, fn] = action;
       const a = args && typeof args === 'object' ? args : {};
-      // The host may act for any team during retention (for a friend who is away).
-      const teamId = socket.data.host && String(type).startsWith('retention.') && a.teamId ? a.teamId : socket.data.teamId;
+      // The host may act for any team during retention or XI picking (for a friend who is away).
+      const teamId = socket.data.host && /^(retention|xi)\./.test(type) && a.teamId ? a.teamId : socket.data.teamId;
       if (who === 'host' && !socket.data.host) return done({ error: 'Host only' });
       if (who === 'team' && !s.teams.some((t) => t.id === teamId)) return done({ error: 'You are not in a team' });
       const draft = structuredClone(s); // a failed action must not leave half a change behind
@@ -323,6 +393,7 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
       }
       commit(Object.assign(s, draft));
       done({ ok: true });
+      if (type === 'judge.start') runJudge(s);
     });
 
   });

@@ -3,6 +3,7 @@ import { money, ROLE, Avatar, Cutout, Tags, TeamBadge, Brand, Icon, Modal, Confi
 import { PlayerStage, Takeover, TeamStrip, MyLine, BidTrail, BidBar, HostBar, useSounds, myRtmTurn } from '/js/live.js';
 import { Lobby, PlayersAdmin, Settings, Retention, Invite } from '/js/setup.js';
 import { isMuted, toggleMute } from '/js/sound.js';
+import { XIPicker, JudgePanel, Ranking, useRules } from '/js/xi.js';
 
 export function Room({ meta, room, token, leave }) {
   const { state, players, online, act } = room;
@@ -208,7 +209,17 @@ function Results({ state, players, act, token, onPick }) {
   const bought = players.filter((p) => p.status === 'sold').sort((a, b) => b.price - a.price);
   const teamOf = (p) => state.teams.find((t) => t.id === p.soldTo);
   const [best, ...rest] = bought.slice(0, 9);
+  const rules = useRules();
+  const { host, teamId } = state.me;
+  const [xiTeam, setXiTeam] = useState(teamId || state.teams[0]?.id);
+  const done = state.verdict?.status === 'done';
   return html`<div class="page wide">
+    <${Ranking} state=${state} rules=${rules} />
+    ${host && html`<${JudgePanel} state=${state} act=${act} rules=${rules} />`}
+    ${!done && (teamId || host) && html`<div>
+      ${host && html`<div class="tabs">${state.teams.map((x) => html`<button key=${x.id} class="tab ${x.id === xiTeam ? 'on' : ''}" onClick=${() => setXiTeam(x.id)}>${x.short}</button>`)}</div>`}
+      <${XIPicker} state=${state} players=${players} act=${act} teamId=${host ? xiTeam : teamId} />
+    </div>`}
     <div class="row between"><h1>Auction complete</h1>
       <div class="row"><a class="btn main" href="/api/export?token=${token}">Download Excel report</a>
         ${state.me.host && html`<${Confirm} class="btn" onYes=${() => act('reopen')}>Reopen auction</${Confirm}>`}</div></div>
