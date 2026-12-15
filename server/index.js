@@ -15,6 +15,9 @@ import { judge, chatPrompt, parseChat, RUBRIC, PENALTY_UNLOCKED, MODEL, SCALE } 
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
+// Who is asking, behind any tunnel: Cloudflare's header, else the first forwarded address.
+const clientIp = (req) => req.get('cf-connecting-ip') || String(req.get('x-forwarded-for') || '').split(',')[0].trim() || req.socket.remoteAddress;
+
 export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) {
   const store = openStore(dataDir);
   const sessions = new Map();
@@ -87,7 +90,7 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
   app.post('/api/sessions', (req, res) => {
     if (!req.is('application/json')) return res.status(415).end();
     if (!req.local) {
-      const ip = req.get('cf-connecting-ip') || req.socket.remoteAddress;
+      const ip = clientIp(req);
       const recent = (created.get(ip) || []).filter((t) => Date.now() - t < 3600000);
       if (recent.length >= 5 || sessions.size >= 60) return res.status(429).json({ error: 'Too many new auctions. Try again later.' });
       created.set(ip, [...recent, Date.now()]);
@@ -120,7 +123,7 @@ export function startServer({ port = 3000, dataDir = join(root, 'data') } = {}) 
   // ---------- joining ----------
   const fails = new Map();
   app.post('/api/join', (req, res) => {
-    const ip = req.get('cf-connecting-ip') || req.socket.remoteAddress;
+    const ip = clientIp(req);
     const recent = (fails.get(ip) || []).filter((t) => Date.now() - t < 60000);
     if (recent.length >= 8) return res.status(429).json({ error: 'Too many wrong PINs. Wait a minute.' });
     const { code, teamId, pin, name, hostPin, role } = req.body || {};
@@ -452,20 +455,27 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const server = startServer({ port });
   server.ready.then(() => {
     console.log(`\n  IPL Weekend Auction is running.\n  Open on this laptop:  http://localhost:${port}\n`);
-    if (!process.argv.includes('--share')) return;
-    console.log('  Creating a public link for your friends...');
-    const tunnel = spawn('cloudflared', ['tunnel', '--url', `http://localhost:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] });
-    let found = false;
+    const backup = process.argv.includes('--backup');
+    if (!process.argv.includes('--share') && !backup) return;
+    console.log(`  Creating a public link for your friends${backup ? ' (localhost.run backup)' : ''}...`);
+    // Cloudflare quick tunnel, or the localhost.run backup over the SSH client built into Windows.
+    const [cmd, args, pattern] = backup
+      ? ['ssh', ['-o', 'StrictHostKeyChecking=accept-new', '-o', 'ServerAliveInterval=30', '-o', 'ExitOnForwardFailure=yes',
+        '-R', `80:localhost:${port}`, 'nokey@localhost.run'], /https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.lhr\.life/]
+      : ['cloudflared', ['tunnel', '--url', `http://localhost:${port}`], /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/];
+    const tunnel = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let current = '';
     const watch = (chunk) => {
-      const url = !found && String(chunk).match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/)?.[0];
-      if (!url) return;
-      found = true;
+      const url = String(chunk).match(pattern)?.[0];
+      if (!url || url === current) return;
+      if (current) console.log('  The public link changed. Send the new one.');
+      current = url;
       server.setShareUrl(url);
       console.log(`\n  Send this link to your friends:  ${url}\n  Keep this window open while you play.\n`);
     };
     tunnel.stdout.on('data', watch);
     tunnel.stderr.on('data', watch);
-    tunnel.on('error', () => console.log('  Could not start cloudflared. Is it installed and on PATH?'));
+    tunnel.on('error', () => console.log(`  Could not start ${cmd}. Is it installed and on PATH?`));
     tunnel.on('exit', () => console.log('  The public link has closed. Restart to get a new one.'));
     for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { tunnel.kill(); process.exit(0); });
   }).catch((e) => {

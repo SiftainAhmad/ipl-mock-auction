@@ -9,6 +9,7 @@ A local, multiplayer IPL mock auction. It runs on your laptop; friends join from
 4. Friends open the link, press **Join this auction**, pick a team, enter the PIN and type their name.
 
 `start-local-only.bat` runs without a public link.
+`start-backup.bat` gives a public link through localhost.run (no account) when Cloudflare will not: it is slower (2–3 s per action), so raise the bid timer.
 
 Anyone with the link can also press **New auction** on the home page. They host the one they create (up to 5 an hour each);
 only the laptop can list, import or delete auctions.

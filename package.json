@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js",
     "share": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js --share",
+    "backup": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js --backup",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
   },
   "engines": {
