@@ -123,6 +123,8 @@ All settings are environment variables; see [`.env.example`](.env.example). None
 npm run check      # ESLint + Prettier + all tests
 ```
 
+`npm run load` runs 10 auctions with 20 phones each against a temporary server and reports how long a bid takes to reach everyone.
+
 34 tests cover the auction rules, playing XIs and ranking, Excel round-trips, the HTTP API, live sockets, restart recovery, admin tokens, proxy-aware rate limits and idle cleanup.
 
 ## Roadmap

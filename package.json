@@ -12,6 +12,7 @@
     "backup": "node --disable-warning=ExperimentalWarning server/index.js --backup",
     "ngrok": "node --disable-warning=ExperimentalWarning server/index.js --ngrok",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "load": "node --disable-warning=ExperimentalWarning scripts/load-test.js",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
