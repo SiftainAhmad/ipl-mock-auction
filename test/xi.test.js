@@ -10,14 +10,29 @@ function finished(mixes) {
   const free = (pred) => s.players.find((p) => !p.soldTo && pred(p));
   mixes.forEach((mix, i) => {
     for (const [role, overseas, n] of mix) {
-      for (let k = 0; k < n; k++) Object.assign(free((p) => p.role === role && !!p.overseas === overseas), { soldTo: s.teams[i].id, status: 'sold', price: 100 + k });
+      for (let k = 0; k < n; k++)
+        Object.assign(
+          free((p) => p.role === role && !!p.overseas === overseas),
+          { soldTo: s.teams[i].id, status: 'sold', price: 100 + k },
+        );
     }
   });
   s.phase = 'finished';
   return s;
 }
-const FULL = [['WK', false, 2], ['BAT', false, 4], ['AR', false, 3], ['BOWL', false, 4], ['BAT', true, 3], ['BOWL', true, 3]];
-const ids = (s, teamId, pred, n) => E.squadOf(s, teamId).filter(pred).slice(0, n).map((p) => p.id);
+const FULL = [
+  ['WK', false, 2],
+  ['BAT', false, 4],
+  ['AR', false, 3],
+  ['BOWL', false, 4],
+  ['BAT', true, 3],
+  ['BOWL', true, 3],
+];
+const ids = (s, teamId, pred, n) =>
+  E.squadOf(s, teamId)
+    .filter(pred)
+    .slice(0, n)
+    .map((p) => p.id);
 
 test('XI rules: 11 players, a keeper, at most 4 overseas, a captain', () => {
   const s = finished([FULL]);
@@ -55,14 +70,29 @@ test('XI: only after the auction, and frozen once the ranking starts', () => {
 });
 
 test('auto XI is always valid, even with a squad heavy on overseas players', () => {
-  const s = finished([[['WK', true, 2], ['BAT', true, 5], ['BOWL', true, 4], ['BAT', false, 3], ['BOWL', false, 4]]]);
+  const s = finished([
+    [
+      ['WK', true, 2],
+      ['BAT', true, 5],
+      ['BOWL', true, 4],
+      ['BAT', false, 3],
+      ['BOWL', false, 4],
+    ],
+  ]);
   const t = s.teams[0].id;
   const auto = XI.autoXI(s, t);
   assert.deepEqual(XI.xiProblems(s, t, auto), []);
 });
 
 test('short squads play what they have and finish last; unlocked XIs lose points', async () => {
-  const s = finished([FULL, FULL, [['BAT', false, 6], ['BOWL', false, 3]]]);
+  const s = finished([
+    FULL,
+    FULL,
+    [
+      ['BAT', false, 6],
+      ['BOWL', false, 3],
+    ],
+  ]);
   const [a, b, c] = s.teams.map((t) => t.id);
   assert.deepEqual(XI.squadIssues(s, c), ['only 9 players', 'no wicketkeeper']);
   XI.saveXI(s, a, XI.autoXI(s, a));
@@ -72,9 +102,17 @@ test('short squads play what they have and finish last; unlocked XIs lose points
   assert.equal(teams.find((t) => t.teamId === b).autoPicked, true);
   assert.equal(teams.find((t) => t.teamId === c).xi.length, 9);
 
-  const scores = { [a]: { xi: 70, bench: 70, form: 70, value: 70 }, [b]: { xi: 71, bench: 71, form: 71, value: 71 }, [c]: { xi: 99, bench: 99, form: 99, value: 99 } };
+  const scores = {
+    [a]: { xi: 70, bench: 70, form: 70, value: 70 },
+    [b]: { xi: 71, bench: 71, form: 71, value: 71 },
+    [c]: { xi: 99, bench: 99, form: 99, value: 99 },
+  };
   const r = rank(teams, scores);
-  assert.deepEqual(r.map((x) => x.teamId), [a, b, c], 'B loses its 1-point lead to the penalty; C is short');
+  assert.deepEqual(
+    r.map((x) => x.teamId),
+    [a, b, c],
+    'B loses its 1-point lead to the penalty; C is short',
+  );
   assert.equal(r[1].penalty, PENALTY_UNLOCKED);
   assert.equal(r[0].total, 70);
 
@@ -115,7 +153,10 @@ test('ChatGPT path: the prompt lists every team, and a pasted answer becomes the
 {"team":"Royal Challengers Bengaluru","xi":60,"bench":50,"form":55,"value":90,"reason":"Thin."}],"verdict":"MI win."}
 \`\`\`\nHope this helps!`;
   const out = parseChat(teams, reply);
-  assert.deepEqual(out.ranking.map((r) => keys[teams.findIndex((t) => t.teamId === r.teamId)]), ['MI', 'CSK', 'RCB']);
+  assert.deepEqual(
+    out.ranking.map((r) => keys[teams.findIndex((t) => t.teamId === r.teamId)]),
+    ['MI', 'CSK', 'RCB'],
+  );
   assert.equal(out.headline, 'MI win.');
   assert.equal(out.ranking[0].reason, 'Best XI.');
   // all three were auto-picked here, so each loses the penalty

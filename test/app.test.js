@@ -62,7 +62,11 @@ test('retention slabs and the RTM sequence', () => {
   const [csk, mi] = s.teams;
   E.openRetention(s);
   assert.throws(() => E.setRetentions(s, csk.id, [byName(s, 'Rohit Sharma').id]), /not in your squad/);
-  E.setRetentions(s, csk.id, ['Sanju Samson', 'Ayush Mhatre', 'Ruturaj Gaikwad'].map((n) => byName(s, n).id));
+  E.setRetentions(
+    s,
+    csk.id,
+    ['Sanju Samson', 'Ayush Mhatre', 'Ruturaj Gaikwad'].map((n) => byName(s, n).id),
+  );
   assert.equal(E.spent(s, csk.id), 1800 + 400 + 1400);
   assert.equal(csk.rtmLeft, 3);
   E.lockRetention(s, mi.id, true);
@@ -85,11 +89,14 @@ test('a whole auction runs to the end, with one accelerated round', () => {
   let now = 0;
   const run = () => {
     for (let guard = 0; guard < 2000 && s.phase === 'live'; guard++) {
-      if (!s.current) { E.nextPlayer(s, now); continue; }
+      if (!s.current) {
+        E.nextPlayer(s, now);
+        continue;
+      }
       const t = s.teams[guard % 2];
       const p = s.players.find((x) => x.id === s.current.playerId);
       if (guard % 3 && !E.blockReason(s, t.id, p, E.nextBid(s))) E.placeBid(s, t.id, E.nextBid(s), now);
-      E.hammer(s, now += 1000);
+      E.hammer(s, (now += 1000));
     }
   };
   run();
@@ -122,23 +129,30 @@ test('server: join, permissions, bidding and restart recovery', async () => {
   let server = startServer({ port: 0, dataDir: dir });
   let base = `http://localhost:${await server.ready}`;
   const post = async (url, body, headers = {}) => {
-    const r = await fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    const r = await fetch(base + url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
     return { status: r.status, ...(await r.json().catch(() => ({}))) };
   };
   const tunnel = { 'cf-connecting-ip': '9.9.9.9' };
   const sockets = [];
-  const connect = (token) => new Promise((ok, bad) => {
-    const c = io(base, { auth: { token }, transports: ['websocket'], reconnection: false });
-    sockets.push(c);
-    c.once('state', (state) => ok({ c, state }));
-    c.once('connect_error', bad);
-  });
+  const connect = (token) =>
+    new Promise((ok, bad) => {
+      const c = io(base, { auth: { token }, transports: ['websocket'], reconnection: false });
+      sockets.push(c);
+      c.once('state', (state) => ok({ c, state }));
+      c.once('connect_error', bad);
+    });
   const act = (c, type, args) => c.timeout(2000).emitWithAck('act', type, args);
 
   const { code } = await post('/api/sessions', { teams: ['CSK', 'MI'] });
   const theirs = await post('/api/sessions', { teams: ['RR'] }, tunnel);
   assert.ok(theirs.code && theirs.hostPin, 'friends can create an auction and host it');
-  const { teams: [rr] } = await (await fetch(`${base}/api/room/${theirs.code}`)).json();
+  const {
+    teams: [rr],
+  } = await (await fetch(`${base}/api/room/${theirs.code}`)).json();
   assert.equal((await post('/api/join', { code: theirs.code, teamId: rr.id }, tunnel)).status, 401);
   assert.ok((await post('/api/join', { code: theirs.code, teamId: rr.id, hostPin: theirs.hostPin }, tunnel)).token);
   for (let i = 0; i < 4; i++) await post('/api/sessions', {}, tunnel);

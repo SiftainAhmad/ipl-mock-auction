@@ -6,17 +6,38 @@
 // The OpenAI key is read from the environment on the server only; it never reaches a browser.
 
 export const RUBRIC = [
-  { key: 'xi', label: 'Playing XI strength and balance', weight: 60,
-    detail: 'Quality of the top order, middle order and finishers; pace and spin options with at least five bowlers; wicketkeeper quality; whether players bat in roles that suit them; captain choice; how well the side suits Indian conditions.' },
-  { key: 'bench', label: 'Bench depth and injury cover', weight: 20,
-    detail: 'Like-for-like replacements for each role, cover for the key players, overseas backups, and enough options to change the XI for different grounds.' },
-  { key: 'form', label: 'Recent form and availability', weight: 10,
-    detail: 'How the XI has played in 2025 and 2026 (IPL, internationals and other T20 leagues), plus known injuries or availability problems, checked on the web.' },
-  { key: 'value', label: 'Value for money', weight: 10,
-    detail: 'Quality bought per crore: smart buys and bargains score high, big overpays score low. Leftover purse is neither a bonus nor a penalty by itself.' },
+  {
+    key: 'xi',
+    label: 'Playing XI strength and balance',
+    weight: 60,
+    detail:
+      'Quality of the top order, middle order and finishers; pace and spin options with at least five bowlers; wicketkeeper quality; whether players bat in roles that suit them; captain choice; how well the side suits Indian conditions.',
+  },
+  {
+    key: 'bench',
+    label: 'Bench depth and injury cover',
+    weight: 20,
+    detail:
+      'Like-for-like replacements for each role, cover for the key players, overseas backups, and enough options to change the XI for different grounds.',
+  },
+  {
+    key: 'form',
+    label: 'Recent form and availability',
+    weight: 10,
+    detail:
+      'How the XI has played in 2025 and 2026 (IPL, internationals and other T20 leagues), plus known injuries or availability problems, checked on the web.',
+  },
+  {
+    key: 'value',
+    label: 'Value for money',
+    weight: 10,
+    detail:
+      'Quality bought per crore: smart buys and bargains score high, big overpays score low. Leftover purse is neither a bonus nor a penalty by itself.',
+  },
 ];
 export const PENALTY_UNLOCKED = 3; // points off the total for a team whose XI the app had to pick
-export const MODEL = process.env.OPENAI_MODEL || 'gpt-6.2-sol';
+// Read when used, not when this file loads: .env is loaded after the imports.
+export const judgeModel = () => process.env.OPENAI_MODEL || 'gpt-6.2-sol';
 export const SCALE = '50 = an average real IPL side, 70 = a play-off side, 80 = a title favourite, 90+ = an all-time great side.';
 
 const scoreProps = Object.fromEntries(RUBRIC.map((r) => [r.key, { type: 'integer', minimum: 0, maximum: 100 }]));
@@ -37,15 +58,21 @@ const FINAL = obj({
 
 const crore = (l) => `₹${+(l / 100).toFixed(2)} Cr`;
 const rubricText = RUBRIC.map((r) => `- ${r.key} (${r.weight}%): ${r.label}. ${r.detail}`).join('\n');
-const playerLine = (p, i) => `${i === undefined ? '-' : `${i + 1}.`} ${p.name} (${p.role}${p.overseas ? ', overseas' : ''}${p.capped ? '' : ', uncapped'}) bought for ${crore(p.price)}${p.via === 'retained' ? ' (retained)' : p.via === 'rtm' ? ' (RTM)' : ''}`;
-const teamText = (t) => [
-  `Team: ${t.name} (${t.short})`,
-  `Purse ${crore(t.purse)}, spent ${crore(t.spent)}, left ${crore(t.purse - t.spent)}.`,
-  `Captain: ${t.captain || 'none'}`,
-  'Playing XI in batting order:', ...t.xi.map(playerLine),
-  'Bench:', ...(t.bench.length ? t.bench.map((p) => playerLine(p)) : ['(none)']),
-  t.issues.length ? `Squad problems: ${t.issues.join(', ')}.` : '',
-].filter(Boolean).join('\n');
+const playerLine = (p, i) =>
+  `${i === undefined ? '-' : `${i + 1}.`} ${p.name} (${p.role}${p.overseas ? ', overseas' : ''}${p.capped ? '' : ', uncapped'}) bought for ${crore(p.price)}${p.via === 'retained' ? ' (retained)' : p.via === 'rtm' ? ' (RTM)' : ''}`;
+const teamText = (t) =>
+  [
+    `Team: ${t.name} (${t.short})`,
+    `Purse ${crore(t.purse)}, spent ${crore(t.spent)}, left ${crore(t.purse - t.spent)}.`,
+    `Captain: ${t.captain || 'none'}`,
+    'Playing XI in batting order:',
+    ...t.xi.map(playerLine),
+    'Bench:',
+    ...(t.bench.length ? t.bench.map((p) => playerLine(p)) : ['(none)']),
+    t.issues.length ? `Squad problems: ${t.issues.join(', ')}.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 
 const today = () => new Date().toISOString().slice(0, 10);
 const ground = () => `Context: friends ran a mock IPL auction for the IPL 2027 season and picked playing XIs. Today is ${today()}.
@@ -70,7 +97,9 @@ async function ask({ instructions, input, schema, name, search, signal }) {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new Error('OPENAI_API_KEY is not set on the host laptop');
   const body = {
-    model: MODEL, instructions, input,
+    model: judgeModel(),
+    instructions,
+    input,
     ...(search ? { tools: [{ type: 'web_search' }] } : {}),
     text: { format: { type: 'json_schema', name, strict: true, schema } },
   };
@@ -99,9 +128,14 @@ function mockReport(t) {
   const avg = t.xi.reduce((n, p) => n + p.price, 0) / Math.max(1, t.xi.length);
   const base = Math.max(20, Math.min(95, Math.round(40 + avg / 40)));
   return {
-    xi: base, bench: Math.max(10, base - 10), form: base, value: Math.max(10, 100 - base),
-    strengths: [`${t.xi[0]?.name || 'Nobody'} leads the batting`], weaknesses: ['Mock judge: no real analysis'],
-    formNotes: 'Mock mode, no web search.', summary: `${t.name} mock summary.`,
+    xi: base,
+    bench: Math.max(10, base - 10),
+    form: base,
+    value: Math.max(10, 100 - base),
+    strengths: [`${t.xi[0]?.name || 'Nobody'} leads the batting`],
+    weaknesses: ['Mock judge: no real analysis'],
+    formNotes: 'Mock mode, no web search.',
+    summary: `${t.name} mock summary.`,
   };
 }
 
@@ -110,12 +144,21 @@ const clamp = (v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 
 // Teams with a short squad finish below every complete squad; then by total, then by XI score.
 export function rank(teams, scores) {
-  return teams.map((t) => {
-    const sc = Object.fromEntries(RUBRIC.map((r) => [r.key, clamp(scores[t.teamId]?.[r.key])]));
-    const penalty = t.autoPicked ? PENALTY_UNLOCKED : 0;
-    return { teamId: t.teamId, scores: sc, weighted: total(sc), penalty, total: Math.round((total(sc) - penalty) * 10) / 10,
-      shortSquad: t.issues.length > 0, reason: scores[t.teamId]?.reason || '' };
-  }).sort((a, b) => a.shortSquad - b.shortSquad || b.total - a.total || b.scores.xi - a.scores.xi)
+  return teams
+    .map((t) => {
+      const sc = Object.fromEntries(RUBRIC.map((r) => [r.key, clamp(scores[t.teamId]?.[r.key])]));
+      const penalty = t.autoPicked ? PENALTY_UNLOCKED : 0;
+      return {
+        teamId: t.teamId,
+        scores: sc,
+        weighted: total(sc),
+        penalty,
+        total: Math.round((total(sc) - penalty) * 10) / 10,
+        shortSquad: t.issues.length > 0,
+        reason: scores[t.teamId]?.reason || '',
+      };
+    })
+    .sort((a, b) => a.shortSquad - b.shortSquad || b.total - a.total || b.scores.xi - a.scores.xi)
     .map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
@@ -123,16 +166,22 @@ export function rank(teams, scores) {
 export async function judge(teams, { onProgress = () => {}, signal } = {}) {
   const mock = process.env.JUDGE_MOCK === '1';
   let done = 0;
-  const reports = await Promise.all(teams.map(async (t) => {
-    const r = mock ? mockReport(t) : await ask({ instructions: step1(), input: teamText(t), schema: REPORT, name: 'team_report', search: true, signal });
-    onProgress(++done, teams.length);
-    return { teamId: t.teamId, ...r };
-  }));
+  const reports = await Promise.all(
+    teams.map(async (t) => {
+      const r = mock
+        ? mockReport(t)
+        : await ask({ instructions: step1(), input: teamText(t), schema: REPORT, name: 'team_report', search: true, signal });
+      onProgress(++done, teams.length);
+      return { teamId: t.teamId, ...r };
+    }),
+  );
 
-  const input = teams.map((t) => {
-    const r = reports.find((x) => x.teamId === t.teamId);
-    return `teamId: ${t.teamId}\n${teamText(t)}\nAnalyst report: ${JSON.stringify(r)}`;
-  }).join('\n\n---\n\n');
+  const input = teams
+    .map((t) => {
+      const r = reports.find((x) => x.teamId === t.teamId);
+      return `teamId: ${t.teamId}\n${teamText(t)}\nAnalyst report: ${JSON.stringify(r)}`;
+    })
+    .join('\n\n---\n\n');
   const final = mock
     ? { teams: reports.map((r) => ({ ...r, reason: `${r.summary} (mock)` })), verdict: 'Mock verdict.' }
     : await ask({ instructions: step2(), input, schema: FINAL, name: 'final_ranking', signal });
@@ -140,7 +189,7 @@ export async function judge(teams, { onProgress = () => {}, signal } = {}) {
   // Any team the head judge left out keeps its analyst scores.
   const scores = Object.fromEntries(reports.map((r) => [r.teamId, { ...r, reason: r.summary }]));
   for (const f of final.teams) if (scores[f.teamId]) scores[f.teamId] = f;
-  return { model: mock ? 'mock' : MODEL, ranking: rank(teams, scores), reports, headline: final.verdict };
+  return { model: mock ? 'mock' : judgeModel(), ranking: rank(teams, scores), reports, headline: final.verdict };
 }
 
 // ---------- Free path: the host asks ChatGPT and pastes its answer back ----------
@@ -149,11 +198,16 @@ export async function judge(teams, { onProgress = () => {}, signal } = {}) {
 // Each team is named by its short code in the chat; duplicates get a number so they stay distinct.
 export function chatKeys(teams) {
   const seen = {};
-  return teams.map((t) => {
-    const base = String(t.short || t.name).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'TEAM';
-    seen[base] = (seen[base] || 0) + 1;
-    return seen[base] === 1 ? base : `${base}${seen[base]}`;
-  }).map((key, i, all) => (all.indexOf(key) === i ? key : `${key}-${i + 1}`));
+  return teams
+    .map((t) => {
+      const base =
+        String(t.short || t.name)
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '') || 'TEAM';
+      seen[base] = (seen[base] || 0) + 1;
+      return seen[base] === 1 ? base : `${base}${seen[base]}`;
+    })
+    .map((key, i, all) => (all.indexOf(key) === i ? key : `${key}-${i + 1}`));
 }
 
 export function chatPrompt(teams) {
@@ -187,19 +241,27 @@ export function parseChat(teams, text) {
   try {
     data = JSON.parse(body.replace(/[“”]/g, '"'));
   } catch {
-    throw new Error('Could not read that. Paste the code block from ChatGPT\'s answer (the part in { }).');
+    throw new Error("Could not read that. Paste the code block from ChatGPT's answer (the part in { }).");
   }
   const rows = Array.isArray(data) ? data : data?.teams;
   if (!Array.isArray(rows)) throw new Error('The pasted answer has no "teams" list');
   const keys = chatKeys(teams);
-  const norm = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const norm = (v) =>
+    String(v ?? '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
   const scores = {};
   const missing = [];
   teams.forEach((t, i) => {
-    const row = rows.find((r) => [keys[i], t.short, t.name, t.teamId].some((k) => norm(k) && norm(k) === norm(r.team ?? r.teamId ?? r.name)));
+    const row = rows.find((r) =>
+      [keys[i], t.short, t.name, t.teamId].some((k) => norm(k) && norm(k) === norm(r.team ?? r.teamId ?? r.name)),
+    );
     const bad = row && RUBRIC.find((c) => !Number.isFinite(Number(row[c.key])));
     if (!row || bad) return missing.push(keys[i]);
-    scores[t.teamId] = { ...Object.fromEntries(RUBRIC.map((c) => [c.key, clamp(row[c.key])])), reason: String(row.reason || '').slice(0, 1200) };
+    scores[t.teamId] = {
+      ...Object.fromEntries(RUBRIC.map((c) => [c.key, clamp(row[c.key])])),
+      reason: String(row.reason || '').slice(0, 1200),
+    };
   });
   if (missing.length) throw new Error(`Missing or incomplete scores for ${missing.join(', ')}. Ask ChatGPT to include every team.`);
   return { model: 'ChatGPT', ranking: rank(teams, scores), reports: [], headline: String(data.verdict || '').slice(0, 1200) };

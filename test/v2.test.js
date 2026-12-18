@@ -77,9 +77,15 @@ test('RTM: every clock running out resolves the sale', () => {
 
 test('RTM: not offered when the former team cannot take the player', () => {
   for (const spoil of [
-    ({ csk }) => { csk.rtmLeft = 0; },
-    ({ csk }) => { csk.purse = 100; },
-    ({ s }) => { s.settings.rtmEnabled = false; },
+    ({ csk }) => {
+      csk.rtmLeft = 0;
+    },
+    ({ csk }) => {
+      csk.purse = 100;
+    },
+    ({ s }) => {
+      s.settings.rtmEnabled = false;
+    },
   ]) {
     const game = rtmSetup();
     spoil(game);
@@ -136,7 +142,10 @@ test('RTM cards reach a team that never touched the retention screen', () => {
   const s = E.createSession({ teams: ['CSK', 'MI'] });
   E.openRetention(s);
   E.startAuction(s);
-  assert.deepEqual(s.teams.map((t) => t.rtmLeft), [6, 6]);
+  assert.deepEqual(
+    s.teams.map((t) => t.rtmLeft),
+    [6, 6],
+  );
 });
 
 test('skip and undo, with and without the next player already on the block', () => {
@@ -170,7 +179,10 @@ test('skip and undo, with and without the next player already on the block', () 
 
 test('jumping to a later set does not lose the earlier ones', () => {
   const s = E.createSession({ teams: ['CSK', 'MI'] });
-  E.selectPool(s, ['Virat Kohli', 'Noor Ahmad'].map((n) => byName(s, n).id));
+  E.selectPool(
+    s,
+    ['Virat Kohli', 'Noor Ahmad'].map((n) => byName(s, n).id),
+  );
   E.startAuction(s);
   E.chooseSet(s, byName(s, 'Noor Ahmad').set);
   E.nextPlayer(s, 0);
@@ -191,7 +203,11 @@ test('choosing 100 players: only they are auctioned; retention still sees the fu
   assert.equal(new Set(ids).size, 100);
   const chosen = s.players.filter((p) => ids.includes(p.id));
   for (const role of E.ROLES) assert.ok(chosen.filter((p) => p.role === role).length >= 10, role);
-  assert.equal(chosen.filter((p) => p.set === 'marquee').length, s.players.filter((p) => p.set === 'marquee').length, 'every marquee player is picked');
+  assert.equal(
+    chosen.filter((p) => p.set === 'marquee').length,
+    s.players.filter((p) => p.set === 'marquee').length,
+    'every marquee player is picked',
+  );
   E.selectPool(s, ids);
   assert.equal(s.players.filter((p) => p.status === 'pool').length, 100);
 
@@ -205,7 +221,10 @@ test('choosing 100 players: only they are auctioned; retention still sees the fu
   const seen = new Set();
   while (s.phase === 'live') {
     E.nextPlayer(s, 0);
-    if (s.current) { seen.add(s.current.playerId); E.hammer(s, 0); }
+    if (s.current) {
+      seen.add(s.current.playerId);
+      E.hammer(s, 0);
+    }
   }
   assert.equal(seen.size, 100);
 });
@@ -243,9 +262,16 @@ test('default pool: IPL 2027 players only, in sets of at most 15, best sets firs
     const list = s.players.filter((p) => p.set === x.id);
     assert.ok(list.length > 0 && list.length <= 15, `${x.name} has ${list.length}`);
     const role = { bat: 'BAT', ar: 'AR', wk: 'WK', bowl: 'BOWL' }[x.id.replace(/\d/, '')];
-    if (role) assert.ok(list.every((p) => p.role === role), x.name);
+    if (role)
+      assert.ok(
+        list.every((p) => p.role === role),
+        x.name,
+      );
   }
-  assert.deepEqual(s.sets.slice(0, 3).map((x) => x.name), ['Marquee 1', 'Marquee 2', 'Batters 1']);
+  assert.deepEqual(
+    s.sets.slice(0, 3).map((x) => x.name),
+    ['Marquee 1', 'Marquee 2', 'Batters 1'],
+  );
   assert.equal(byName(s, 'Virat Kohli').set, 'marquee');
   for (const n of ['Ben Stokes', 'Shai Hope', 'Sonny Baker']) assert.equal(byName(s, n).set, 'marquee2');
   assert.equal(byName(s, 'Rishabh Pant').team, 'DC', '2027 teams');
@@ -268,7 +294,13 @@ test('moving a player to another set keeps the running queue right', () => {
   assert.ok(!s.queue.includes(onBlock.id));
   assert.throws(() => move(salt, 'nope'), /Unknown set/);
   const seen = [];
-  while (s.phase === 'live') { if (s.current) { seen.push(s.current.playerId); E.hammer(s, 0); } E.nextPlayer(s, 0); }
+  while (s.phase === 'live') {
+    if (s.current) {
+      seen.push(s.current.playerId);
+      E.hammer(s, 0);
+    }
+    E.nextPlayer(s, 0);
+  }
   assert.equal(new Set(seen).size, seen.length, 'nobody comes up twice');
   assert.equal(seen.length, 282, 'and nobody is lost');
 });

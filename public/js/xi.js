@@ -26,7 +26,10 @@ export function XIPicker({ state, players, act, teamId }) {
   const [captain, setCaptain] = useState(server.captain || null);
   // A co-owner's change, or the host's, replaces what this phone shows.
   const sig = JSON.stringify([server.ids, server.captain]);
-  useEffect(() => { setIds(server.ids || []); setCaptain(server.captain || null); }, [sig, teamId]);
+  useEffect(() => {
+    setIds(server.ids || []);
+    setCaptain(server.captain || null);
+  }, [sig, teamId]);
 
   const frozen = !!state.verdict && state.verdict.status !== 'error';
   const locked = !!server.locked || frozen;
@@ -42,9 +45,16 @@ export function XIPicker({ state, players, act, teamId }) {
   const os = picks.filter((p) => p.overseas).length;
   const wk = picks.filter((p) => p.role === 'WK').length;
   const todo = problems(squad, ids, captain);
-  const move = (i, d) => { const n = [...ids]; [n[i], n[i + d]] = [n[i + d], n[i]]; save(n); };
+  const move = (i, d) => {
+    const n = [...ids];
+    [n[i], n[i + d]] = [n[i + d], n[i]];
+    save(n);
+  };
   const bench = squad.filter((p) => !ids.includes(p.id));
-  const issues = [squad.length < XI_SIZE && `only ${squad.length} players`, !squad.some((p) => p.role === 'WK') && 'no wicketkeeper'].filter(Boolean);
+  const issues = [
+    squad.length < XI_SIZE && `only ${squad.length} players`,
+    !squad.some((p) => p.role === 'WK') && 'no wicketkeeper',
+  ].filter(Boolean);
 
   if (!team) return null;
   return html`<section class="xi">
@@ -59,32 +69,47 @@ export function XIPicker({ state, players, act, teamId }) {
 
     <h3>Batting order</h3>
     ${!picks.length && html`<p class="empty">Tap players below to add them, in the order they bat.</p>`}
-    <ol class="order">${picks.map((p, i) => html`<li key=${p.id} class="prow">
+    <ol class="order">${picks.map(
+      (p, i) => html`<li key=${p.id} class="prow">
       <b class="num">${i + 1}</b>
       <${Avatar} p=${p} size=${40} />
       <div class="grow"><b>${p.name}${captain === p.id ? ' (c)' : ''}</b><${Tags} p=${p} /></div>
-      ${!locked && html`
+      ${
+        !locked &&
+        html`
         <button class="cap ${captain === p.id ? 'on' : ''}" aria-pressed=${captain === p.id} aria-label="Make ${p.name} captain" onClick=${() => save(ids, p.id)}>C</button>
         <button class="icon" aria-label="Bat ${p.name} higher" disabled=${i === 0} onClick=${() => move(i, -1)}><${Icon} name="up" size=${18} /></button>
         <button class="icon" aria-label="Bat ${p.name} lower" disabled=${i === picks.length - 1} onClick=${() => move(i, 1)}><${Icon} name="down" size=${18} /></button>
-        <button class="icon" aria-label="Drop ${p.name}" onClick=${() => save(ids.filter((x) => x !== p.id))}><${Icon} name="close" size=${18} /></button>`}
-    </li>`)}</ol>
+        <button class="icon" aria-label="Drop ${p.name}" onClick=${() => save(ids.filter((x) => x !== p.id))}><${Icon} name="close" size=${18} /></button>`
+      }
+    </li>`,
+    )}</ol>
 
-    ${!locked && html`<h3>Bench <i>${bench.length}</i></h3>
-      <div class="bench">${Object.keys(ROLE).map((r) => bench.filter((p) => p.role === r).map((p) => {
-        const full = picks.length >= need;
-        const osFull = p.overseas && os >= OS_MAX;
-        return html`<button key=${p.id} class="prow" disabled=${full || osFull} onClick=${() => save([...ids, p.id])}>
+    ${
+      !locked &&
+      html`<h3>Bench <i>${bench.length}</i></h3>
+      <div class="bench">${Object.keys(ROLE).map((r) =>
+        bench
+          .filter((p) => p.role === r)
+          .map((p) => {
+            const full = picks.length >= need;
+            const osFull = p.overseas && os >= OS_MAX;
+            return html`<button key=${p.id} class="prow" disabled=${full || osFull} onClick=${() => save([...ids, p.id])}>
           <${Avatar} p=${p} size=${40} /><div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
           <small>${full ? 'XI full' : osFull ? 'Overseas full' : money(p.price)}</small></button>`;
-      }))}</div>`}
+          }),
+      )}</div>`
+    }
     ${locked && bench.length > 0 && html`<p class="muted">Bench: ${bench.map((p) => p.name).join(', ')}</p>`}
 
-    ${frozen ? html`<p class="muted">XIs are final: the ranking has started.</p>`
-      : server.locked
-        ? html`<div class="row"><span class="grow locked">XI locked</span><button class="btn" onClick=${() => act('xi.lock', { teamId, locked: false })}>Unlock to change</button></div>`
-        : html`<button class="btn main block big" disabled=${todo.length > 0} onClick=${() => act('xi.lock', { teamId, locked: true, ids, captain })}>
-            ${todo.length ? todo.join(' · ') : 'Lock my XI'}</button>`}
+    ${
+      frozen
+        ? html`<p class="muted">XIs are final: the ranking has started.</p>`
+        : server.locked
+          ? html`<div class="row"><span class="grow locked">XI locked</span><button class="btn" onClick=${() => act('xi.lock', { teamId, locked: false })}>Unlock to change</button></div>`
+          : html`<button class="btn main block big" disabled=${todo.length > 0} onClick=${() => act('xi.lock', { teamId, locked: true, ids, captain })}>
+            ${todo.length ? todo.join(' · ') : 'Lock my XI'}</button>`
+    }
   </section>`;
 }
 
@@ -97,31 +122,48 @@ export function JudgePanel({ state, act, rules }) {
   if (v?.status === 'done') {
     const left = v.total - (v.revealed || 0);
     return html`<section class="judge">
-      ${left > 0 ? html`<div class="row">
+      ${
+        left > 0
+          ? html`<div class="row">
           <button class="btn main big grow" onClick=${() => act('judge.reveal')}>Reveal #${left}</button>
           <${Confirm} class="btn" onYes=${() => act('judge.reveal', { all: true })}>Reveal all</${Confirm}></div>`
-        : html`<${Confirm} class="btn small" ask="Replaces this ranking. Tap again" onYes=${() => act('judge.chat')}>Rank again with ChatGPT</${Confirm}>`}
+          : html`<${Confirm} class="btn small" ask="Replaces this ranking. Tap again" onYes=${() => act('judge.chat')}>Rank again with ChatGPT</${Confirm}>`
+      }
     </section>`;
   }
   return html`<section class="judge">
     <h2>AI ranking</h2>
-    <div>${state.teams.map((t) => html`<div key=${t.id} class="prow">
+    <div>${state.teams.map(
+      (t) => html`<div key=${t.id} class="prow">
       <${TeamBadge} t=${t} size=${32} /><div class="grow"><b>${t.name}</b></div>
-      <small class=${state.xi?.[t.id]?.locked ? 'ok' : 'short'}>${state.xi?.[t.id]?.locked ? 'XI locked' : 'Not locked'}</small></div>`)}</div>
+      <small class=${state.xi?.[t.id]?.locked ? 'ok' : 'short'}>${state.xi?.[t.id]?.locked ? 'XI locked' : 'Not locked'}</small></div>`,
+    )}</div>
     ${v?.status === 'error' && html`<p class="warn">The ranking failed: ${v.error}</p>`}
     ${unlocked.length > 0 && html`<p class="muted">${unlocked.length} team(s) have not locked. If you start now, the app picks a valid XI for them and takes ${rules?.penaltyUnlocked ?? 3} points off their total.</p>`}
     <${Confirm} class="btn main block big" ask=${unlocked.length ? `Start with ${unlocked.length} unlocked? Tap again` : 'Tap again: XIs become final'} onYes=${() => act('judge.chat')}>
       Rank with ChatGPT (free)</${Confirm}>
-    <${Confirm} class="btn small" ask="Uses API credits. Tap again" onYes=${() => act('judge.start')}>
-      ${v?.status === 'error' ? 'Try the OpenAI API again' : 'Or rank automatically with the OpenAI API'}</${Confirm}>
+    ${
+      rules?.apiJudge &&
+      html`<${Confirm} class="btn small" ask="Uses API credits. Tap again" onYes=${() => act('judge.start')}>
+      ${v?.status === 'error' ? 'Try the OpenAI API again' : 'Or rank automatically with the OpenAI API'}</${Confirm}>`
+    }
   </section>`;
 }
 
 // Writes to the clipboard; on a page where that is not allowed, falls back to selecting the text box.
 async function copy(text, box) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    /* fall through */
+  }
   box?.select();
-  try { return document.execCommand('copy'); } catch { return false; }
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  }
 }
 
 // The free path: copy the prompt, ask ChatGPT, paste its code block back.
@@ -140,11 +182,16 @@ function ChatPanel({ v, act }) {
     <ol class="steps">
       <li><b>Copy the prompt and open ChatGPT.</b> Paste it into a new chat and send it. Turn on web search if you have it.
         <button class="btn main block" onClick=${ask}>${copied ? 'Copied. Open ChatGPT again' : 'Copy prompt and open ChatGPT'}</button>
-        ${!copied && html`<details><summary>Copy did not work? Show the prompt</summary>
-          <textarea readonly rows="8" ref=${setBox} value=${v.prompt} onFocus=${(e) => e.target.select()}></textarea></details>`}</li>
+        ${
+          !copied &&
+          html`<details><summary>Copy did not work? Show the prompt</summary>
+          <textarea readonly rows="8" ref=${setBox} value=${v.prompt} onFocus=${(e) => e.target.select()}></textarea></details>`
+        }</li>
       <li><b>Paste ChatGPT's code block here.</b> Copy the block that starts with <code>{"teams"</code> (the copy button on the code block works).
         <textarea rows="6" placeholder='{"teams": [ ... ], "verdict": "..."}' value=${reply} onInput=${(e) => setReply(e.target.value)}></textarea>
-        <button class="btn main block" disabled=${!reply.trim()} onClick=${async () => { if (await act('judge.paste', { text: reply })) setReply(''); }}>Use this ranking</button></li>
+        <button class="btn main block" disabled=${!reply.trim()} onClick=${async () => {
+          if (await act('judge.paste', { text: reply })) setReply('');
+        }}>Use this ranking</button></li>
     </ol>
     <${Confirm} class="btn small" ask="Teams can change XIs again. Tap again" onYes=${() => act('judge.cancel')}>Cancel and reopen XIs</${Confirm}>
   </section>`;
@@ -168,11 +215,14 @@ export function Ranking({ state, rules }) {
   const [open, setOpen] = useState(null);
   if (!v || v.status === 'error') return null;
   if (v.status === 'running') return state.me.host ? null : html`<${Progress} v=${v} />`;
-  if (v.status === 'awaiting') return state.me.host ? null
-    : html`<section class="judge"><h2>XIs are final</h2><p class="muted">The host is asking ChatGPT to rank the teams. The reveal starts here soon.</p></section>`;
+  if (v.status === 'awaiting')
+    return state.me.host
+      ? null
+      : html`<section class="judge"><h2>XIs are final</h2><p class="muted">The host is asking ChatGPT to rank the teams. The reveal starts here soon.</p></section>`;
   const list = [...v.ranking].sort((a, b) => a.rank - b.rank);
   const teamOf = (id) => state.teams.find((t) => t.id === id) || { name: '?', short: '?' };
-  if (!list.length) return html`<section class="judge"><h2>The ranking is ready</h2><p class="muted">Waiting for the host to reveal it, last place first.</p></section>`;
+  if (!list.length)
+    return html`<section class="judge"><h2>The ranking is ready</h2><p class="muted">Waiting for the host to reveal it, last place first.</p></section>`;
   const latest = list[0];
   const t = teamOf(latest.teamId);
   const champion = latest.rank === 1;
@@ -191,16 +241,24 @@ export function Ranking({ state, rules }) {
           <b class="num">#${r.rank}</b><${TeamBadge} t=${tm} size=${36} />
           <div class="grow"><b>${tm.name}</b><small>${[r.penalty && `−${r.penalty} not locked`, r.shortSquad && 'short squad'].filter(Boolean).join(', ') || 'Tap for details'}</small></div>
           <b class="num">${r.total}</b></button>
-        ${isOpen && html`<div class="detail">
+        ${
+          isOpen &&
+          html`<div class="detail">
           <p>${r.reason}</p>
-          <div class="bars">${(rules?.rubric || []).map((c) => html`<div key=${c.key}><span>${c.label} <i>${c.weight}%</i></span>
-            <span class="meter"><i style=${{ width: pct(r.scores[c.key]) }}></i></span><b>${r.scores[c.key]}</b></div>`)}</div>
-          ${r.report && html`<div class="columns two">
+          <div class="bars">${(rules?.rubric || []).map(
+            (c) => html`<div key=${c.key}><span>${c.label} <i>${c.weight}%</i></span>
+            <span class="meter"><i style=${{ width: pct(r.scores[c.key]) }}></i></span><b>${r.scores[c.key]}</b></div>`,
+          )}</div>
+          ${
+            r.report &&
+            html`<div class="columns two">
             <div><h4>Strengths</h4><ul>${r.report.strengths.map((x, i) => html`<li key=${i}>${x}</li>`)}</ul></div>
             <div><h4>Weaknesses</h4><ul>${r.report.weaknesses.map((x, i) => html`<li key=${i}>${x}</li>`)}</ul></div></div>
-            <p class="muted">${r.report.formNotes}</p>`}
+            <p class="muted">${r.report.formNotes}</p>`
+          }
           ${r.lineup && html`<p><b>XI${r.lineup.autoPicked ? ' (picked by the app)' : ''}:</b> ${r.lineup.xi.map((p) => `${p.name}${p.name === r.lineup.captain ? ' (c)' : ''}`).join(', ')}</p>`}
-        </div>`}
+        </div>`
+        }
       </li>`;
     })}</ol>
   </section>`;
@@ -208,7 +266,11 @@ export function Ranking({ state, rules }) {
 
 export function useRules() {
   const [rules, setRules] = useState(null);
-  useEffect(() => { api('/api/ranking-rules').then(setRules).catch(() => {}); }, []);
+  useEffect(() => {
+    api('/api/ranking-rules')
+      .then(setRules)
+      .catch(() => {});
+  }, []);
   return rules;
 }
 
@@ -236,8 +298,11 @@ export function RulesPage() {
         every team's XI in batting order, captain, bench and money spent, plus the rubric below, and the host sends it to ChatGPT in a new chat.
         ChatGPT sees all the teams side by side with the same instructions, so they are judged on one common scale. It can check recent form on the web when search is on.
         The host pastes ChatGPT's scores back into the app, word for word.</p>
-      <p><b>Automatic (optional).</b> The app can also call the OpenAI API${rules ? ` (${rules.model})` : ''} itself: each team is scored by its own analyst at the same moment,
-        then a head judge puts all scores on one scale. It is only used when the host chooses it.</p>
+      ${
+        rules?.apiJudge &&
+        html`<p><b>Automatic (optional).</b> The app can also call the OpenAI API (${rules.model}) itself: each team is scored by its own analyst at the same moment,
+        then a head judge puts all scores on one scale. It is only used when the host chooses it.</p>`
+      }
       <p>Scores are on an absolute scale: ${rules?.scale ?? '50 = an average IPL side, 80 = a title favourite.'}</p>
     </section>
     <section>

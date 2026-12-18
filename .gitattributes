@@ -1,3 +1,8 @@
-* text=auto
+# Store and check out text as LF everywhere (Linux servers and Docker need LF),
+# except Windows batch files, which need CRLF.
+* text=auto eol=lf
 *.bat text eol=crlf
 *.woff2 binary
+*.png binary
+*.jpg binary
+*.xlsx binary

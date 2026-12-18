@@ -5,7 +5,10 @@
 //   flags      O = overseas, U = uncapped
 //   photo      iplt20.com team folder/player id, or espn/id; empty shows initials
 export const SETS = [
-  ['marquee', 'Marquee 1', `
+  [
+    'marquee',
+    'Marquee 1',
+    `
     Virat Kohli | BAT | 200 | RCB |  | 2138/13144
     Rohit Sharma | BAT | 200 | MI |  | 1854/11326
     Jasprit Bumrah | BOWL | 200 | MI |  | 1854/16096
@@ -21,8 +24,12 @@ export const SETS = [
     Abhishek Sharma | BAT | 200 | SRH |  | 1153/65346
     Heinrich Klaasen | WK | 200 | SRH | O | 1153/23673
     Jos Buttler | WK | 200 | GT | O | 2879/16261
-  `],
-  ['marquee2', 'Marquee 2', `
+  `,
+  ],
+  [
+    'marquee2',
+    'Marquee 2',
+    `
     Arshdeep Singh | BOWL | 200 | MI |  | 2040/67190
     Kuldeep Yadav | BOWL | 200 | LSG |  | 1396/20030
     Ishan Kishan | WK | 200 | SRH |  | 1153/20227
@@ -38,8 +45,12 @@ export const SETS = [
     Josh Hazlewood | BOWL | 200 | RCB | O | 2138/14327
     Shai Hope | WK | 200 |  | O |
     Sonny Baker | BOWL | 200 |  | O |
-  `],
-  ['bat1', 'Batters 1', `
+  `,
+  ],
+  [
+    'bat1',
+    'Batters 1',
+    `
     Ruturaj Gaikwad | BAT | 200 | CSK |  | 1622/64377
     Tilak Varma | BAT | 200 | MI |  | 1854/69845
     Rinku Singh | BAT | 200 | KKR |  | 1873/33718
@@ -55,8 +66,12 @@ export const SETS = [
     Aiden Markram | BAT | 200 | LSG | O | 2880/27774
     Shimron Hetmyer | BAT | 200 | RR | O | 1558/23713
     Mitch Marsh | BAT | 200 | LSG | O | 2880/12612
-  `],
-  ['ar1', 'All-rounders 1', `
+  `,
+  ],
+  [
+    'ar1',
+    'All-rounders 1',
+    `
     Axar Patel | AR | 200 | DC |  | 1396/17616
     Shivam Dube | AR | 200 | CSK |  | 1622/63520
     Riyan Parag | AR | 100 | RR |  | 1558/65476
@@ -70,8 +85,12 @@ export const SETS = [
     Mitch Santner | AR | 100 | MI | O | 1854/14334
     Rachin Ravindra | AR | 200 | KKR | O | 1873/26162
     Azmatullah Omarzai | AR | 100 | PBKS | O | 2040/66512
-  `],
-  ['wk1', 'Wicketkeepers 1', `
+  `,
+  ],
+  [
+    'wk1',
+    'Wicketkeepers 1',
+    `
     Dhruv Jurel | WK | 100 | RR |  | 1558/71456
     Jitesh Sharma | WK | 100 | RCB |  | 2138/20033
     Rahul Tripathi | WK | 75 | KKR |  | 1873/22692
@@ -82,8 +101,12 @@ export const SETS = [
     Kusal Mendis | WK | 100 |  | O | espn/629074
     Prabhsimran Singh | WK | 30 | PBKS | U | 2040/68831
     Abishek Porel | WK | 40 | DC | U | 1396/76558
-  `],
-  ['bowl1', 'Bowlers 1', `
+  `,
+  ],
+  [
+    'bowl1',
+    'Bowlers 1',
+    `
     Mohammed Shami | BOWL | 200 | RR |  | 2880/11458
     Mohammed Siraj | BOWL | 200 | GT |  | 2879/44904
     Yuzvendra Chahal | BOWL | 200 | PBKS |  | 2040/14621
@@ -98,8 +121,12 @@ export const SETS = [
     Noor Ahmad | BOWL | 200 | CSK | O | 1622/71151
     Anrich Nortje | BOWL | 200 | LSG | O | 2880/23659
     Lungi Ngidi | BOWL | 100 | DC | O | 1396/28230
-  `],
-  ['bat2', 'Batters 2', `
+  `,
+  ],
+  [
+    'bat2',
+    'Batters 2',
+    `
     Naman Dhir | BAT | 30 | MI |  | 1854/79429
     Ramandeep Singh | BAT | 30 | KKR |  | 1873/65478
     Prithvi Shaw | BAT | 100 | DC |  | 1396/65301
@@ -115,8 +142,12 @@ export const SETS = [
     Jake Fraser-McGurk | BAT | 200 |  | O |
     Finn Allen | BAT | 100 | KKR | O | 1873/26170
     Sherfane Rutherford | BAT | 100 | MI | O | 1854/66048
-  `],
-  ['ar2', 'All-rounders 2', `
+  `,
+  ],
+  [
+    'ar2',
+    'All-rounders 2',
+    `
     Shahbaz Ahmed | AR | 30 | LSG |  | 2880/70625
     Deepak Hooda | AR | 75 |  |  |
     Jayant Yadav | AR | 30 | GT |  | 2879/18001
@@ -130,8 +161,12 @@ export const SETS = [
     Dan Lawrence | AR | 200 |  | O |
     Daniel Sams | AR | 150 |  | O |
     Corbin Bosch | AR | 30 | MI | O | 1854/22181
-  `],
-  ['wk2', 'Wicketkeepers 2', `
+  `,
+  ],
+  [
+    'wk2',
+    'Wicketkeepers 2',
+    `
     Connor Esterhuizen | WK | 75 | GT | O | 2879/77032
     Kumar Kushagra | WK | 30 | GT | U | 2879/72805
     Urvil Patel | WK | 30 | CSK | U | 1622/67543
@@ -141,8 +176,12 @@ export const SETS = [
     Tejasvi Dahiya | WK | 30 | KKR | U | 1873/86769
     Ruchit Ahir | WK | 30 | MI | U | 1854/87900
     Ravi Singh | WK | 30 | RR | U | 1558/86608
-  `],
-  ['bowl2', 'Bowlers 2', `
+  `,
+  ],
+  [
+    'bowl2',
+    'Bowlers 2',
+    `
     Avesh Khan | BOWL | 200 | LSG |  | 2880/20223
     Deepak Chahar | BOWL | 200 | MI |  | 1854/19257
     Khaleel Ahmed | BOWL | 200 | SRH |  | 1622/43272
@@ -157,8 +196,12 @@ export const SETS = [
     Fazalhaq Farooqi | BOWL | 200 |  | O |
     Gerald Coetzee | BOWL | 200 | SRH | O | 1153/66452
     Spencer Johnson | BOWL | 200 | CSK | O | 1622/66728
-  `],
-  ['bat3', 'Batters 3', `
+  `,
+  ],
+  [
+    'bat3',
+    'Batters 3',
+    `
     Suryansh Shedge | BAT | 30 | GT |  | 2040/78777
     Cooper Connolly | BAT | 30 | PBKS | O | 2040/73472
     Rovman Powell | BAT | 100 | KKR | O | 1873/20866
@@ -173,8 +216,12 @@ export const SETS = [
     Rahul Tewatia | BAT | 30 | GT | U | 2879/50536
     Ayush Badoni | BAT | 30 | LSG | U | 2880/68296
     Ashutosh Sharma | BAT | 30 | DC | U | 1396/67627
-  `],
-  ['ar3', 'All-rounders 3', `
+  `,
+  ],
+  [
+    'ar3',
+    'All-rounders 3',
+    `
     Jack Edwards | AR | 30 | CSK | O | 1153/65954
     Keemo Paul | AR | 150 |  | O |
     David Wiese | AR | 150 |  | O |
@@ -188,8 +235,12 @@ export const SETS = [
     Anukul Roy | AR | 30 | KKR | U | 1873/65841
     Shreyas Gopal | AR | 30 | CSK | U | 1622/16937
     Raj Bawa | AR | 30 | MI | U | 1854/76211
-  `],
-  ['bowl3', 'Bowlers 3', `
+  `,
+  ],
+  [
+    'bowl3',
+    'Bowlers 3',
+    `
     Tushar Deshpande | BOWL | 100 | RR |  | 1558/44044
     Jaydev Unadkat | BOWL | 100 | SRH |  | 1153/15271
     Akash Deep | BOWL | 100 | KKR |  | 1873/70603
@@ -204,8 +255,12 @@ export const SETS = [
     AM Ghazanfar | BOWL | 150 | MI | O | 1854/78206
     Dushmantha Chameera | BOWL | 100 | DC | O | 1396/13294
     Adam Milne | BOWL | 200 | RR | O | 1558/20007
-  `],
-  ['bat4', 'Batters 4', `
+  `,
+  ],
+  [
+    'bat4',
+    'Batters 4',
+    `
     Nehal Wadhera | BAT | 30 | PBKS | U | 2040/68289
     Priyansh Arya | BAT | 30 | PBKS | U | 2040/75656
     Angkrish Raghuvanshi | BAT | 30 | KKR | U | 1873/76204
@@ -220,8 +275,12 @@ export const SETS = [
     Vishnu Vinod | BAT | 30 | PBKS | U | 2040/34672
     Ravichandran Smaran | BAT | 30 | SRH | U | 1153/83039
     Shubham Dubey | BAT | 30 | RR | U | 1558/74047
-  `],
-  ['ar4', 'All-rounders 4', `
+  `,
+  ],
+  [
+    'ar4',
+    'All-rounders 4',
+    `
     Aman Khan | AR | 30 | CSK | U | 1622/74139
     Prashant Veer | AR | 30 | CSK | U | 1622/82907
     Daksh Kamra | AR | 30 | KKR | U | 1873/95066
@@ -234,8 +293,12 @@ export const SETS = [
     RS Ambrish | AR | 30 | SRH | U | 1153/90360
     Manvanth Kumar | AR | 30 |  | U |
     Ajay Mandal | AR | 30 | DC | U | 1396/41417
-  `],
-  ['bowl4', 'Bowlers 4', `
+  `,
+  ],
+  [
+    'bowl4',
+    'Bowlers 4',
+    `
     Yash Thakur | BOWL | 30 | PBKS |  | 2040/65344
     Gurnoor Brar | BOWL | 30 | PBKS |  | 2879/76164
     Auqib Nabi | BOWL | 30 | DC |  | 1396/68788
@@ -250,8 +313,12 @@ export const SETS = [
     Nuwan Thushara | BOWL | 30 | RCB | O | 2138/51461
     Reece Topley | BOWL | 75 |  | O |
     Riley Meredith | BOWL | 150 |  | O |
-  `],
-  ['bat5', 'Batters 5', `
+  `,
+  ],
+  [
+    'bat5',
+    'Batters 5',
+    `
     Mukul Choudhary | BAT | 30 | LSG | U | 2880/79805
     Akshat Raghuwanshi | BAT | 30 | LSG | U | 2880/76593
     Madhav Tiwari | BAT | 30 | DC | U | 1396/87978
@@ -266,8 +333,12 @@ export const SETS = [
     Himmat Singh | BAT | 30 | LSG | U | 2880/54303
     Danish Malewar | BAT | 30 | MI | U | 1854/87528
     Vihaan Malhotra | BAT | 30 | RCB | U | 2138/86477
-  `],
-  ['bowl5', 'Bowlers 5', `
+  `,
+  ],
+  [
+    'bowl5',
+    'Bowlers 5',
+    `
     Mahli Beardman | BOWL | 200 |  | O |
     Xavier Bartlett | BOWL | 30 | PBKS | O | 2040/55170
     Richard Gleeson | BOWL | 150 | RCB | O | 2138/27711
@@ -282,8 +353,12 @@ export const SETS = [
     Rasikh Salam | BOWL | 30 | RCB | U | 2138/68859
     Yash Dayal | BOWL | 30 | RCB | U | 2138/68716
     Mohsin Khan | BOWL | 30 | LSG | U | 2880/67617
-  `],
-  ['bowl6', 'Bowlers 6', `
+  `,
+  ],
+  [
+    'bowl6',
+    'Bowlers 6',
+    `
     Suyash Sharma | BOWL | 30 | RCB | U | 2138/80525
     Vaibhav Arora | BOWL | 30 | KKR | U | 1873/72965
     Vijaykumar Vyshak | BOWL | 30 | PBKS | U | 2040/74053
@@ -298,8 +373,12 @@ export const SETS = [
     Mayank Markande | BOWL | 30 | MI | U | 1854/67641
     Mukesh Choudhary | BOWL | 30 | CSK | U | 1622/70580
     Arjun Tendulkar | BOWL | 30 | LSG | U | 2880/68286
-  `],
-  ['bowl7', 'Bowlers 7', `
+  `,
+  ],
+  [
+    'bowl7',
+    'Bowlers 7',
+    `
     Gurjapneet Singh | BOWL | 30 | CSK | U | 1622/74631
     Akash Singh | BOWL | 30 | LSG | U | 2880/69004
     Ashwani Kumar | BOWL | 30 | MI | U | 1854/72996
@@ -313,8 +392,12 @@ export const SETS = [
     Raghu Sharma | BOWL | 30 | MI | U | 1854/66897
     Abhinandan Singh | BOWL | 30 | RCB | U | 2138/86886
     Kuldip Yadav | BOWL | 30 | CSK | U | 1622/72756
-  `],
-  ['bowl8', 'Bowlers 8', `
+  `,
+  ],
+  [
+    'bowl8',
+    'Bowlers 8',
+    `
     Brijesh Sharma | BOWL | 30 | RR | U | 1558/90896
     Kanishk Chouhan | BOWL | 30 | RCB | U | 2138/91255
     Vicky Ostwal | BOWL | 30 | RCB | U | 2138/76210
@@ -328,5 +411,6 @@ export const SETS = [
     Satvik Deswal | BOWL | 30 | RCB | U | 2138/91380
     Amit Kumar | BOWL | 30 | SRH | U | 1153/94972
     Onkar Tarmale | BOWL | 30 | SRH | U | 1153/90418
-  `],
+  `,
+  ],
 ];

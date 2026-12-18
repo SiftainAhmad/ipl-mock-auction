@@ -3,13 +3,15 @@
 // s.verdict      = { status: 'running' | 'done' | 'error', ... } once the host starts the ranking
 import { RuleError, squadOf } from './engine.js';
 
-const fail = (msg) => { throw new RuleError(msg); };
+const fail = (msg) => {
+  throw new RuleError(msg);
+};
 
 export const XI_SIZE = 11;
 export const XI_OVERSEAS_MAX = 4;
 
 const teamOf = (s, id) => s.teams.find((t) => t.id === id) || fail('Team not found');
-const xiOf = (s, teamId) => (s.xi ||= {})[teamId] ||= { ids: [], captain: null, locked: false };
+const xiOf = (s, teamId) => ((s.xi ||= {})[teamId] ||= { ids: [], captain: null, locked: false });
 
 // What a squad cannot do, whatever XI is picked: fewer than 11 players, or no keeper.
 export function squadIssues(s, teamId) {
@@ -80,14 +82,20 @@ export function autoXI(s, teamId) {
   const squad = squadOf(s, teamId).sort((a, b) => b.price - a.price);
   const need = sizeFor(s, teamId);
   const picks = [];
-  const take = (p) => { if (p && !picks.includes(p)) picks.push(p); };
+  const take = (p) => {
+    if (p && !picks.includes(p)) picks.push(p);
+  };
   const os = () => picks.filter((p) => p.overseas).length;
   const fits = (p) => !picks.includes(p) && (!p.overseas || os() < XI_OVERSEAS_MAX);
   take(squad.find((p) => p.role === 'WK' && fits(p)) || squad.find((p) => p.role === 'WK'));
-  for (const p of squad) if (picks.filter((x) => x.role === 'BOWL' || x.role === 'AR').length < 5 && (p.role === 'BOWL' || p.role === 'AR') && fits(p)) take(p);
+  for (const p of squad)
+    if (picks.filter((x) => x.role === 'BOWL' || x.role === 'AR').length < 5 && (p.role === 'BOWL' || p.role === 'AR') && fits(p)) take(p);
   for (const p of squad) if (picks.length < need && fits(p)) take(p);
   for (const p of squad) if (picks.length < need) take(p); // only when overseas players are all that is left
-  const ids = picks.slice(0, need).sort((a, b) => ORDER[a.role] - ORDER[b.role] || b.price - a.price).map((p) => p.id);
+  const ids = picks
+    .slice(0, need)
+    .sort((a, b) => ORDER[a.role] - ORDER[b.role] || b.price - a.price)
+    .map((p) => p.id);
   // Captain: the most expensive player in the XI (the squad is sorted by price).
   return { ids, captain: squad.find((p) => ids.includes(p.id))?.id || null };
 }
@@ -99,14 +107,29 @@ export function lineups(s) {
     const locked = !!x?.locked && !xiProblems(s, t.id, x).length;
     const { ids, captain } = locked ? x : autoXI(s, t.id);
     const squad = squadOf(s, t.id);
-    const card = (p) => ({ id: p.id, name: p.name, role: p.role, overseas: !!p.overseas, capped: p.capped !== false, price: p.price, via: p.via || 'auction' });
+    const card = (p) => ({
+      id: p.id,
+      name: p.name,
+      role: p.role,
+      overseas: !!p.overseas,
+      capped: p.capped !== false,
+      price: p.price,
+      via: p.via || 'auction',
+    });
     return {
-      teamId: t.id, name: t.name, short: t.short,
+      teamId: t.id,
+      name: t.name,
+      short: t.short,
       xi: ids.map((id) => card(squad.find((p) => p.id === id))),
       captain: squad.find((p) => p.id === captain)?.name || null,
-      bench: squad.filter((p) => !ids.includes(p.id)).sort((a, b) => b.price - a.price).map(card),
-      purse: t.purse, spent: squad.reduce((n, p) => n + p.price, 0),
-      autoPicked: !locked, issues: squadIssues(s, t.id),
+      bench: squad
+        .filter((p) => !ids.includes(p.id))
+        .sort((a, b) => b.price - a.price)
+        .map(card),
+      purse: t.purse,
+      spent: squad.reduce((n, p) => n + p.price, 0),
+      autoPicked: !locked,
+      issues: squadIssues(s, t.id),
     };
   });
 }

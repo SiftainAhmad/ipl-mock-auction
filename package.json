@@ -1,14 +1,23 @@
 {
-  "name": "ipl-weekend-auction",
-  "version": "1.0.0",
+  "name": "ipl-mock-auction",
+  "version": "1.1.0",
+  "description": "A real-time multiplayer cricket (IPL-style) mock auction for friends: phones as paddles, a laptop or server as the auctioneer.",
   "private": true,
+  "license": "UNLICENSED",
+  "author": "Siftain Ahmad (https://github.com/SiftainAhmad)",
   "type": "module",
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js",
-    "share": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js --share",
-    "backup": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js --backup",
-    "ngrok": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js --ngrok",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "share": "node --disable-warning=ExperimentalWarning server/index.js --share",
+    "backup": "node --disable-warning=ExperimentalWarning server/index.js --backup",
+    "ngrok": "node --disable-warning=ExperimentalWarning server/index.js --ngrok",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "load": "node --disable-warning=ExperimentalWarning scripts/load-test.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run lint && npm run format:check && npm test",
+    "prepare": "node -e \"try{require('child_process').execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch{}\""
   },
   "engines": {
     "node": ">=22.13"
@@ -16,8 +25,19 @@
   "dependencies": {
     "exceljs": "^4.4.0",
     "express": "^5.3.0",
+    "helmet": "^8.3.1",
     "htm": "^3.1.1",
-    "socket.io": "^4.8.4",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
     "socket.io-client": "^4.8.4"
+  },
+  "overrides": {
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1"
   }
 }

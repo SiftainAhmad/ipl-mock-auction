@@ -4,14 +4,23 @@ import { money, ROLE, about, api, toast, Avatar, Cutout, Tags, TeamBadge, Modal,
 import { quickPick } from '/js/pick.js';
 
 const copy = async (text) => {
-  try { await navigator.clipboard.writeText(text); toast('Copied', 'good'); } catch { toast('Copy it manually'); }
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied', 'good');
+  } catch {
+    toast('Copy it manually');
+  }
 };
 
 export function Invite({ meta, state }) {
   const base = meta.shareUrl || (meta.local ? '' : location.origin);
   const link = base && `${base}/#/room/${state.code}`;
-  const message = [`🏏 ${state.name}`, link ? `Join: ${link}` : `Room code: ${state.code}`, '',
-    ...state.teams.map((t) => `${t.name}: PIN ${t.pin}`)].join('\n');
+  const message = [
+    `🏏 ${state.name}`,
+    link ? `Join: ${link}` : `Room code: ${state.code}`,
+    '',
+    ...state.teams.map((t) => `${t.name}: PIN ${t.pin}`),
+  ].join('\n');
   return html`<section class="invite">
     <h2>Invite friends</h2>
     ${link ? html`<p class="link">${link}</p>` : html`<p class="muted">There is no public link yet. Close the app window and start it with <code>start.bat</code> to get one.</p>`}
@@ -30,27 +39,39 @@ export function Lobby({ meta, room }) {
   return html`<div class="page wide lobby">
     <section>
       <h1>Teams <i>${state.teams.length} of 10</i></h1>
-      <div>${state.teams.map((t) => html`<div key=${t.id} class="prow team">
+      <div>${state.teams.map(
+        (t) => html`<div key=${t.id} class="prow team">
         <${TeamBadge} t=${t} size=${56} />
         <div class="grow"><b>${t.name}</b><small>${t.online.length ? html`<span class="online">${t.online.join(', ')} joined</span>` : 'Waiting to join'}</small></div>
         ${host && html`<span class="code">${t.pin}</span><button class="btn small" onClick=${() => setEditing(t)}>Edit</button>`}
-      </div>`)}</div>
-      ${host && state.teams.length < 10 && html`<div><h3>Add a team</h3><div class="row wrap">
-        ${meta.franchises.filter((f) => !taken.has(f.code)).map((f) => html`<button key=${f.code} class="btn" title=${f.name}
-          onClick=${() => act('team.add', { franchise: f.code })}><${TeamBadge} t=${f} size=${24} />${f.code}</button>`)}
+      </div>`,
+      )}</div>
+      ${
+        host &&
+        state.teams.length < 10 &&
+        html`<div><h3>Add a team</h3><div class="row wrap">
+        ${meta.franchises
+          .filter((f) => !taken.has(f.code))
+          .map(
+            (f) => html`<button key=${f.code} class="btn" title=${f.name}
+          onClick=${() => act('team.add', { franchise: f.code })}><${TeamBadge} t=${f} size=${24} />${f.code}</button>`,
+          )}
         <button class="btn" onClick=${() => act('team.add', {})}>Custom team</button>
-      </div></div>`}
+      </div></div>`
+      }
     </section>
     <aside>
       ${host && html`<${Invite} meta=${meta} state=${state} />`}
       <section>
         <h2>${players.filter((p) => p.status === 'pool').length} players, ${money(state.settings.purse)} each</h2>
         ${host && html`<button class="btn block" onClick=${() => setPool(true)}>Choose the players</button>`}
-        ${host
-          ? html`<button class="btn main block big" disabled=${state.teams.length < 2}
+        ${
+          host
+            ? html`<button class="btn main block big" disabled=${state.teams.length < 2}
               onClick=${() => act(state.settings.retentionEnabled ? 'retention.open' : 'start')}>
               ${state.teams.length < 2 ? 'Add at least 2 teams' : state.settings.retentionEnabled ? 'Open retention' : 'Start auction'}</button>`
-          : html`<p class="muted">The auction begins when the host starts it.</p>`}
+            : html`<p class="muted">The auction begins when the host starts it.</p>`
+        }
       </section>
     </aside>
     ${pool && html`<${PoolPicker} state=${state} players=${players} act=${act} onClose=${() => setPool(false)} />`}
@@ -72,7 +93,9 @@ function TeamEditor({ team, act, onClose }) {
       <div class="row"><label class="grow">PIN (4-8 digits)<input ...${field('pin')} inputmode="numeric" maxlength="8" /></label>
         <label class="grow">Purse (Cr)<input type="number" step="0.5" ...${field('purse')} /></label></div>
       <button class="btn main block">Save</button>
-      <${Confirm} class="btn danger block" onYes=${async () => { if (await act('team.remove', { id: team.id })) onClose(); }}>Remove team</${Confirm}>
+      <${Confirm} class="btn danger block" onYes=${async () => {
+        if (await act('team.remove', { id: team.id })) onClose();
+      }}>Remove team</${Confirm}>
     </form>
   </${Modal}>`;
 }
@@ -86,10 +109,20 @@ function PoolPicker({ state, players, act, onClose }) {
   const [set, setSet] = useState('');
   const [role, setRole] = useState('');
   const [only, setOnly] = useState(false);
-  const list = free.filter((p) => (!q || p.name.toLowerCase().includes(q.toLowerCase())) && (!set || p.set === set)
-    && (!role || p.role === role) && (!only || picked.has(p.id)));
+  const list = free.filter(
+    (p) =>
+      (!q || p.name.toLowerCase().includes(q.toLowerCase())) &&
+      (!set || p.set === set) &&
+      (!role || p.role === role) &&
+      (!only || picked.has(p.id)),
+  );
   const chosen = free.filter((p) => picked.has(p.id));
-  const change = (ids, on) => setPicked((old) => { const next = new Set(old); ids.forEach((id) => (on ? next.add(id) : next.delete(id))); return next; });
+  const change = (ids, on) =>
+    setPicked((old) => {
+      const next = new Set(old);
+      ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      return next;
+    });
   const save = async () => {
     if (await act('pool.select', { ids: chosen.map((p) => p.id) })) {
       toast(`${chosen.length} players in the auction`, 'good');
@@ -99,7 +132,10 @@ function PoolPicker({ state, players, act, onClose }) {
   return html`<${Modal} title="Players in this auction" onClose=${onClose} wide>
     <div class="stack">
       <div class="row"><label class="inline">How many?<input type="number" min="1" max=${free.length} value=${n} onInput=${(e) => setN(e.target.value)} /></label>
-        <button class="btn grow" onClick=${() => { setPicked(new Set(quickPick(free, Number(n)))); setOnly(true); }}>Quick pick top ${n}</button></div>
+        <button class="btn grow" onClick=${() => {
+          setPicked(new Set(quickPick(free, Number(n))));
+          setOnly(true);
+        }}>Quick pick top ${n}</button></div>
       <div class="picksum"><b>${chosen.length} selected</b>${Object.keys(ROLE).map((r) => html`<span key=${r}>${r} ${chosen.filter((p) => p.role === r).length}</span>`)}
         <span>Overseas ${chosen.filter((p) => p.overseas).length}</span></div>
       <input type="search" placeholder="Search a player" value=${q} onInput=${(e) => setQ(e.target.value)} />
@@ -108,14 +144,24 @@ function PoolPicker({ state, players, act, onClose }) {
         <select aria-label="Role" value=${role} onChange=${(e) => setRole(e.target.value)}><option value="">All roles</option>${Object.entries(ROLE).map(([v, l]) => html`<option key=${v} value=${v}>${l}</option>`)}</select>
       </div>
       <div class="row wrap">
-        <button class="btn small" onClick=${() => change(list.map((p) => p.id), true)}>Tick ${list.length} shown</button>
-        <button class="btn small" onClick=${() => change(list.map((p) => p.id), false)}>Untick shown</button>
+        <button class="btn small" onClick=${() =>
+          change(
+            list.map((p) => p.id),
+            true,
+          )}>Tick ${list.length} shown</button>
+        <button class="btn small" onClick=${() =>
+          change(
+            list.map((p) => p.id),
+            false,
+          )}>Untick shown</button>
         <label class="check"><input type="checkbox" checked=${only} onChange=${(e) => setOnly(e.target.checked)} /> Selected only</label>
       </div>
-      <div class="picklist">${list.map((p) => html`<label key=${p.id} class="prow">
+      <div class="picklist">${list.map(
+        (p) => html`<label key=${p.id} class="prow">
         <input type="checkbox" checked=${picked.has(p.id)} onChange=${(e) => change([p.id], e.target.checked)} />
         <${Avatar} p=${p} size=${40} />
-        <div class="grow"><b>${p.name}</b><small>${about(p)}</small></div><b class="num">${money(p.base)}</b></label>`)}</div>
+        <div class="grow"><b>${p.name}</b><small>${about(p)}</small></div><b class="num">${money(p.base)}</b></label>`,
+      )}</div>
       <button class="btn main block big savebar" disabled=${!chosen.length} onClick=${save}>Use these ${chosen.length} players</button>
     </div>
   </${Modal}>`;
@@ -133,12 +179,31 @@ export function PlayersAdmin({ room, token }) {
   const [sets, setSets] = useState(false);
   const [manage, setManage] = useState(false);
 
-  const list = useMemo(() => players.filter((p) => (!q || p.name.toLowerCase().includes(q.toLowerCase()))
-    && (!f.set || p.set === f.set) && (!f.role || p.role === f.role) && (!f.status || p.status === f.status)), [players, q, f]);
-  const flip = (id) => setPicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const select = (k, label, options) => html`<select aria-label=${label} value=${f[k]} onChange=${(e) => { setF({ ...f, [k]: e.target.value }); setLimit(60); }}>
+  const list = useMemo(
+    () =>
+      players.filter(
+        (p) =>
+          (!q || p.name.toLowerCase().includes(q.toLowerCase())) &&
+          (!f.set || p.set === f.set) &&
+          (!f.role || p.role === f.role) &&
+          (!f.status || p.status === f.status),
+      ),
+    [players, q, f],
+  );
+  const flip = (id) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+  const select = (k, label, options) => html`<select aria-label=${label} value=${f[k]} onChange=${(e) => {
+    setF({ ...f, [k]: e.target.value });
+    setLimit(60);
+  }}>
     <option value="">${label}</option>${options.map(([v, l]) => html`<option key=${v} value=${v}>${l}</option>`)}</select>`;
-  const bulk = async (patch) => { if (await act('player.bulk', { ids: [...picked], ...patch })) setPicked(new Set()); };
+  const bulk = async (patch) => {
+    if (await act('player.bulk', { ids: [...picked], ...patch })) setPicked(new Set());
+  };
   const upload = async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
@@ -146,53 +211,99 @@ export function PlayersAdmin({ room, token }) {
     try {
       const r = await api('/api/players/import', { method: 'POST', file, token });
       toast(`${r.added} added, ${r.updated} updated`, 'good');
-    } catch (err) { toast(err.message); }
+    } catch (err) {
+      toast(err.message);
+    }
   };
 
   return html`<div class="page">
     <div class="row between"><h1>Players <i>${list.length}</i></h1>
-      ${host && html`<div class="row">
+      ${
+        host &&
+        html`<div class="row">
         ${['lobby', 'retention'].includes(state.phase) && html`<button class="btn main" onClick=${() => setPool(true)}>Choose players</button>`}
         <button class="btn" onClick=${() => setManage(true)}>Manage</button>
-      </div>`}</div>
-    <input type="search" placeholder="Search a player" value=${q} onInput=${(e) => { setQ(e.target.value); setLimit(60); }} />
+      </div>`
+      }</div>
+    <input type="search" placeholder="Search a player" value=${q} onInput=${(e) => {
+      setQ(e.target.value);
+      setLimit(60);
+    }} />
     <div class="filters">
-      ${select('set', 'All sets', state.sets.map((s) => [s.id, s.name]))}
+      ${select(
+        'set',
+        'All sets',
+        state.sets.map((s) => [s.id, s.name]),
+      )}
       ${select('role', 'All roles', Object.entries(ROLE))}
-      ${select('status', 'Any status', [['pool', 'To be auctioned'], ['sold', 'Sold'], ['retained', 'Retained'], ['unsold', 'Unsold'], ['skipped', 'Skipped'], ['withdrawn', 'Not in auction']])}
+      ${select('status', 'Any status', [
+        ['pool', 'To be auctioned'],
+        ['sold', 'Sold'],
+        ['retained', 'Retained'],
+        ['unsold', 'Unsold'],
+        ['skipped', 'Skipped'],
+        ['withdrawn', 'Not in auction'],
+      ])}
     </div>
-    ${host && html`<div class="bulk ${picked.size ? 'active' : ''}">
-      ${picked.size === 0
-        ? html`<button class="link" onClick=${() => setPicked(new Set(list.map((p) => p.id)))}>Select all ${list.length} to change them together</button>`
-        : html`<b>${picked.size} selected</b>
-        <select aria-label="Move to set" onChange=${(e) => { if (e.target.value) bulk({ set: e.target.value }); e.target.value = ''; }}>
+    ${
+      host &&
+      html`<div class="bulk ${picked.size ? 'active' : ''}">
+      ${
+        picked.size === 0
+          ? html`<button class="link" onClick=${() => setPicked(new Set(list.map((p) => p.id)))}>Select all ${list.length} to change them together</button>`
+          : html`<b>${picked.size} selected</b>
+        <select aria-label="Move to set" onChange=${(e) => {
+          if (e.target.value) bulk({ set: e.target.value });
+          e.target.value = '';
+        }}>
           <option value="">Move to set…</option>${state.sets.map((s) => html`<option key=${s.id} value=${s.id}>${s.name}</option>`)}</select>
-        <select aria-label="Set base price" onChange=${(e) => { if (e.target.value) bulk({ base: Number(e.target.value) }); e.target.value = ''; }}>
+        <select aria-label="Set base price" onChange=${(e) => {
+          if (e.target.value) bulk({ base: Number(e.target.value) });
+          e.target.value = '';
+        }}>
           <option value="">Base price…</option>${[30, 40, 50, 75, 100, 125, 150, 200].map((v) => html`<option key=${v} value=${v}>${money(v)}</option>`)}</select>
         <button class="btn small" onClick=${() => bulk({ status: 'withdrawn' })}>Remove from auction</button>
         <button class="btn small" onClick=${() => bulk({ status: 'pool' })}>Put in auction</button>
-        <button class="btn small" onClick=${() => setPicked(new Set())}>Clear</button>`}
-    </div>`}
+        <button class="btn small" onClick=${() => setPicked(new Set())}>Clear</button>`
+      }
+    </div>`
+    }
     <div>    ${list.slice(0, limit).map((p) => {
       const owner = state.teams.find((t) => t.id === p.soldTo);
       return html`<div key=${p.id} class="prow ${p.status === 'withdrawn' ? 'off' : ''}">
         ${host && html`<input type="checkbox" aria-label="Select ${p.name}" checked=${picked.has(p.id)} onChange=${() => flip(p.id)} />`}
         <${Avatar} p=${p} size=${52} />
-        ${host
-          ? html`<button class="grow plain" title="Edit ${p.name}" onClick=${() => setEdit({ ...p })}><b>${p.name}</b><${Tags} p=${p} /></button>`
-          : html`<div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>`}
-        <div class="right"><b class="num">${money(owner ? p.price : p.base)}</b>${canMove(p, state) && p.status === 'pool'
-          ? html`<${MoveSet} p=${p} state=${state} act=${act} />`
-          : html`<small>${owner ? owner.short : p.status === 'pool' ? state.sets.find((s) => s.id === p.set)?.name : p.status === 'withdrawn' ? 'Not in auction' : p.status}</small>`}</div>
+        ${
+          host
+            ? html`<button class="grow plain" title="Edit ${p.name}" onClick=${() => setEdit({ ...p })}><b>${p.name}</b><${Tags} p=${p} /></button>`
+            : html`<div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>`
+        }
+        <div class="right"><b class="num">${money(owner ? p.price : p.base)}</b>${
+          canMove(p, state) && p.status === 'pool'
+            ? html`<${MoveSet} p=${p} state=${state} act=${act} />`
+            : html`<small>${owner ? owner.short : p.status === 'pool' ? state.sets.find((s) => s.id === p.set)?.name : p.status === 'withdrawn' ? 'Not in auction' : p.status}</small>`
+        }</div>
       </div>`;
     })}</div>
     ${list.length > limit && html`<button class="btn block" onClick=${() => setLimit(limit + 100)}>Show ${Math.min(100, list.length - limit)} more</button>`}
-    ${manage && html`<${Modal} title="Manage players" onClose=${() => setManage(false)}><div class="menu">
-      <button onClick=${() => { setManage(false); setEdit({ name: '', role: 'BAT', base: 30, set: state.sets[0].id, team: '', img: '', overseas: false, capped: true }); }}>Add a player</button>
-      <button onClick=${() => { setManage(false); setSets(true); }}>Edit sets and their order</button>
-      <label tabindex="0">Upload players from Excel<input type="file" accept=".xlsx" hidden onChange=${(e) => { setManage(false); upload(e); }} /></label>
+    ${
+      manage &&
+      html`<${Modal} title="Manage players" onClose=${() => setManage(false)}><div class="menu">
+      <button onClick=${() => {
+        setManage(false);
+        setEdit({ name: '', role: 'BAT', base: 30, set: state.sets[0].id, team: '', img: '', overseas: false, capped: true });
+      }}>Add a player</button>
+      <button onClick=${() => {
+        setManage(false);
+        setSets(true);
+      }}>Edit sets and their order</button>
+      <label tabindex="0">Upload players from Excel<input type="file" accept=".xlsx" hidden onChange=${(e) => {
+        setManage(false);
+        upload(e);
+      }} /></label>
       <a href="/api/template">Download the Excel template</a>
-    </div></${Modal}>`}
+    </div></${Modal}>`
+    }
     ${edit && html`<${PlayerEditor} init=${edit} state=${state} act=${act} onClose=${() => setEdit(null)} />`}
     ${pool && html`<${PoolPicker} state=${state} players=${players} act=${act} onClose=${() => setPool(false)} />`}
     ${sets && html`<${SetsEditor} state=${state} act=${act} onClose=${() => setSets(false)} />`}
@@ -225,11 +336,22 @@ function PlayerEditor({ init, state, act, onClose }) {
         <label class="grow">Set<select value=${p.set} onChange=${on('set')}>${state.sets.map((s) => html`<option key=${s.id} value=${s.id}>${s.name}</option>`)}</select></label>
         <label class="grow">Franchise (for RTM)<input value=${p.team} onInput=${on('team')} placeholder="CSK" maxlength="5" /></label>
       </div>
-      <${Choice} label="Player type" value=${p.capped} onChange=${(capped) => setP({ ...p, capped })} options=${[[true, 'Capped'], [false, 'Uncapped']]} />
-      <${Choice} label="From" value=${p.overseas} onChange=${(overseas) => setP({ ...p, overseas })} options=${[[false, 'India'], [true, 'Overseas']]} />
+      <${Choice} label="Player type" value=${p.capped} onChange=${(capped) => setP({ ...p, capped })} options=${[
+        [true, 'Capped'],
+        [false, 'Uncapped'],
+      ]} />
+      <${Choice} label="From" value=${p.overseas} onChange=${(overseas) => setP({ ...p, overseas })} options=${[
+        [false, 'India'],
+        [true, 'Overseas'],
+      ]} />
       <label>Photo link<input type="url" value=${p.img} onInput=${on('img')} placeholder="https://…" /></label>
       <button class="btn main block">Save</button>
-      ${init.id && html`<${Confirm} class="btn danger block" onYes=${async () => { if (await act('player.delete', { id: init.id })) onClose(); }}>Delete player</${Confirm}>`}
+      ${
+        init.id &&
+        html`<${Confirm} class="btn danger block" onYes=${async () => {
+          if (await act('player.delete', { id: init.id })) onClose();
+        }}>Delete player</${Confirm}>`
+      }
     </form>
   </${Modal}>`;
 }
@@ -243,35 +365,53 @@ function SetsEditor({ state, act, onClose }) {
   };
   return html`<${Modal} title="Sets, in auction order" onClose=${onClose}>
     <div class="stack">
-      ${sets.map((s, i) => html`<div class="row" key=${s.id || 'new' + i}>
+      ${sets.map(
+        (s, i) => html`<div class="row" key=${s.id || 'new' + i}>
         <input class="grow" aria-label="Set name" value=${s.name} onInput=${(e) => setSets(sets.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
         <button class="icon" aria-label="Move up" disabled=${i === 0} onClick=${() => move(i, -1)}><${Icon} name="up" /></button>
         <button class="icon" aria-label="Move down" disabled=${i === sets.length - 1} onClick=${() => move(i, 1)}><${Icon} name="down" /></button>
         <button class="icon" aria-label="Remove" onClick=${() => setSets(sets.filter((_, j) => j !== i))}><${Icon} name="close" /></button>
-      </div>`)}
+      </div>`,
+      )}
       <button class="btn" onClick=${() => setSets([...sets, { name: `Set ${sets.length + 1}` }])}>New set</button>
       <small class="muted">Players from a removed set move to the last set.</small>
-      <button class="btn main block" onClick=${async () => { if (await act('sets.save', { sets })) onClose(); }}>Save</button>
+      <button class="btn main block" onClick=${async () => {
+        if (await act('sets.save', { sets })) onClose();
+      }}>Save</button>
     </div>
   </${Modal}>`;
 }
 
 const toForm = (name, s) => ({
   name,
-  purse: s.purse / 100, squadMin: s.squadMin, squadMax: s.squadMax, overseasMax: s.overseasMax,
+  purse: s.purse / 100,
+  squadMin: s.squadMin,
+  squadMax: s.squadMax,
+  overseasMax: s.overseasMax,
   ...Object.fromEntries(Object.entries(s.roleMin).map(([r, v]) => [`role_${r}`, v])),
-  firstBidSeconds: s.firstBidSeconds, bidSeconds: s.bidSeconds, rtmSeconds: s.rtmSeconds, nextDelay: s.nextDelay, autoNext: s.autoNext,
+  firstBidSeconds: s.firstBidSeconds,
+  bidSeconds: s.bidSeconds,
+  rtmSeconds: s.rtmSeconds,
+  nextDelay: s.nextDelay,
+  autoNext: s.autoNext,
   steps: s.increments.map(([to, step]) => ({ to: to === null ? '' : to / 100, step })),
-  retentionEnabled: s.retentionEnabled, rtmEnabled: s.rtmEnabled,
-  maxRetain: s.maxRetain, maxRetainCapped: s.maxRetainCapped, maxRetainUncapped: s.maxRetainUncapped,
-  slabs: s.cappedSlabs.map((v) => v / 100).join(', '), uncappedSlab: s.uncappedSlab / 100, maxReturns: s.maxReturns,
+  retentionEnabled: s.retentionEnabled,
+  rtmEnabled: s.rtmEnabled,
+  maxRetain: s.maxRetain,
+  maxRetainCapped: s.maxRetainCapped,
+  maxRetainUncapped: s.maxRetainUncapped,
+  slabs: s.cappedSlabs.map((v) => v / 100).join(', '),
+  uncappedSlab: s.uncappedSlab / 100,
+  maxReturns: s.maxReturns,
 });
 
 export function Settings({ room }) {
   const { state, act } = room;
   const [f, setF] = useState(() => toForm(state.name, state.settings));
-  const num = (k, label, step = 1) => html`<label>${label}<input type="number" step=${step} value=${f[k]} onInput=${(e) => setF({ ...f, [k]: e.target.value })} /></label>`;
-  const check = (k, label) => html`<label class="check"><input type="checkbox" checked=${f[k]} onChange=${(e) => setF({ ...f, [k]: e.target.checked })} /> ${label}</label>`;
+  const num = (k, label, step = 1) =>
+    html`<label>${label}<input type="number" step=${step} value=${f[k]} onInput=${(e) => setF({ ...f, [k]: e.target.value })} /></label>`;
+  const check = (k, label) =>
+    html`<label class="check"><input type="checkbox" checked=${f[k]} onChange=${(e) => setF({ ...f, [k]: e.target.checked })} /> ${label}</label>`;
   const setStep = (i, k, v) => setF({ ...f, steps: f.steps.map((x, j) => (j === i ? { ...x, [k]: v } : x)) });
   const early = ['lobby', 'retention'].includes(state.phase);
 
@@ -281,15 +421,29 @@ export function Settings({ room }) {
     const lakh = (v) => Math.round(n(v) * 100);
     const ok = await act('settings.save', {
       ...(early ? { purse: lakh(f.purse) } : {}),
-      squadMin: n(f.squadMin), squadMax: n(f.squadMax), overseasMax: n(f.overseasMax),
+      squadMin: n(f.squadMin),
+      squadMax: n(f.squadMax),
+      overseasMax: n(f.overseasMax),
       roleMin: { BAT: n(f.role_BAT), BOWL: n(f.role_BOWL), AR: n(f.role_AR), WK: n(f.role_WK) },
-      firstBidSeconds: n(f.firstBidSeconds), bidSeconds: n(f.bidSeconds), rtmSeconds: n(f.rtmSeconds), nextDelay: n(f.nextDelay), autoNext: f.autoNext,
+      firstBidSeconds: n(f.firstBidSeconds),
+      bidSeconds: n(f.bidSeconds),
+      rtmSeconds: n(f.rtmSeconds),
+      nextDelay: n(f.nextDelay),
+      autoNext: f.autoNext,
       increments: f.steps.map((s) => [s.to === '' ? null : lakh(s.to), n(s.step)]),
-      retentionEnabled: f.retentionEnabled, rtmEnabled: f.rtmEnabled,
-      maxRetain: n(f.maxRetain), maxRetainCapped: n(f.maxRetainCapped), maxRetainUncapped: n(f.maxRetainUncapped),
-      cappedSlabs: String(f.slabs).split(',').filter((x) => x.trim()).map(lakh), uncappedSlab: lakh(f.uncappedSlab), maxReturns: n(f.maxReturns),
+      retentionEnabled: f.retentionEnabled,
+      rtmEnabled: f.rtmEnabled,
+      maxRetain: n(f.maxRetain),
+      maxRetainCapped: n(f.maxRetainCapped),
+      maxRetainUncapped: n(f.maxRetainUncapped),
+      cappedSlabs: String(f.slabs)
+        .split(',')
+        .filter((x) => x.trim())
+        .map(lakh),
+      uncappedSlab: lakh(f.uncappedSlab),
+      maxReturns: n(f.maxReturns),
     });
-    if (ok && await act('session.rename', { name: f.name })) toast('Rules saved', 'good');
+    if (ok && (await act('session.rename', { name: f.name }))) toast('Rules saved', 'good');
   };
 
   return html`<form class="page" onSubmit=${save}>
@@ -307,10 +461,12 @@ export function Settings({ room }) {
       ${num('maxReturns', 'Times an unsold player may return')}
     </div></div>
     <div class="sect"><h3>Bid steps</h3><div class="stack">
-      ${f.steps.map((s, i) => html`<div class="row" key=${i}>
+      ${f.steps.map(
+        (s, i) => html`<div class="row" key=${i}>
         <label class="grow">Below (Cr)<input type="number" step="0.25" value=${s.to} placeholder="no limit" disabled=${i === f.steps.length - 1} onInput=${(e) => setStep(i, 'to', e.target.value)} /></label>
         <label class="grow">Raise by (lakh)<input type="number" value=${s.step} onInput=${(e) => setStep(i, 'step', e.target.value)} /></label>
-      </div>`)}
+      </div>`,
+      )}
       <div class="row">
         <button type="button" class="btn small" onClick=${() => setF({ ...f, steps: [{ to: 1, step: 5 }, ...f.steps] })}>Add step</button>
         <button type="button" class="btn small" disabled=${f.steps.length < 2} onClick=${() => setF({ ...f, steps: f.steps.slice(1) })}>Remove first</button>
@@ -334,8 +490,12 @@ export function Retention({ room }) {
   const mine = host || t.id === teamId;
   const squad = players.filter((p) => p.team && p.team === t.franchise).sort((a, b) => b.base - a.base || a.name.localeCompare(b.name));
   // Keep the order players were picked in, because it decides their price slab.
-  const picked = players.filter((p) => p.soldTo === t.id).sort((a, b) => Number(b.capped) - Number(a.capped) || b.price - a.price).map((p) => p.id);
-  const toggle = (id) => act('retention.set', { teamId: t.id, ids: picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id] });
+  const picked = players
+    .filter((p) => p.soldTo === t.id)
+    .sort((a, b) => Number(b.capped) - Number(a.capped) || b.price - a.price)
+    .map((p) => p.id);
+  const toggle = (id) =>
+    act('retention.set', { teamId: t.id, ids: picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id] });
   const waiting = state.teams.filter((x) => !x.locked);
 
   return html`<div class="page wide">
@@ -361,8 +521,11 @@ export function Retention({ room }) {
       </button>`;
     })}</div>
     <div class="actions savebar">
-      ${mine && html`<button class="btn ${t.locked || host ? '' : 'main'} grow" onClick=${() => act('retention.lock', { teamId: t.id, locked: !t.locked })}>
-        ${t.locked ? `Unlock ${t.short}` : `Lock ${t.short}'s choice`}</button>`}
+      ${
+        mine &&
+        html`<button class="btn ${t.locked || host ? '' : 'main'} grow" onClick=${() => act('retention.lock', { teamId: t.id, locked: !t.locked })}>
+        ${t.locked ? `Unlock ${t.short}` : `Lock ${t.short}'s choice`}</button>`
+      }
       ${host && html`<${Confirm} class="btn main grow" ask=${waiting.length ? `${waiting.length} not locked. Start anyway?` : 'Tap again to start'} onYes=${() => act('start')}>Start the auction</${Confirm}>`}
     </div>
   </div>`;

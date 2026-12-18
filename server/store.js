@@ -17,10 +17,14 @@ export function openStore(dir) {
     ON CONFLICT(id) DO UPDATE SET updated = excluded.updated, state = excluded.state`);
 
   return {
-    all: () => db.prepare('SELECT state, updated FROM sessions ORDER BY updated DESC').all()
-      .map((r) => ({ ...JSON.parse(r.state), updatedAt: r.updated })),
-    save(s) {
-      s.updatedAt = Date.now();
+    all: () =>
+      db
+        .prepare('SELECT state, updated FROM sessions ORDER BY updated DESC')
+        .all()
+        .map((r) => ({ ...JSON.parse(r.state), updatedAt: r.updated })),
+    // touch = false keeps the last-activity time (used when re-saving on startup).
+    save(s, { touch = true } = {}) {
+      if (touch || !s.updatedAt) s.updatedAt = Date.now();
       upsert.run(s.id, s.code, s.updatedAt, JSON.stringify(s));
     },
     // A readable copy on disk, written atomically, in case the database file is ever damaged.
@@ -34,9 +38,10 @@ export function openStore(dir) {
       db.prepare('DELETE FROM tokens WHERE session = ?').run(id);
     },
     token: (t) => db.prepare('SELECT * FROM tokens WHERE token = ?').get(String(t || '')),
-    addToken: (t, session, teamId, name, host) => db.prepare('INSERT INTO tokens VALUES (?, ?, ?, ?, ?)')
-      .run(t, session, teamId, name, host ? 1 : 0),
+    addToken: (t, session, teamId, name, host) =>
+      db.prepare('INSERT INTO tokens VALUES (?, ?, ?, ?, ?)').run(t, session, teamId, name, host ? 1 : 0),
     dropTeamTokens: (session, teamId) => db.prepare('DELETE FROM tokens WHERE session = ? AND team = ?').run(session, teamId),
+    ping: () => db.prepare('SELECT 1').get(),
     close: () => db.close(),
   };
 }
