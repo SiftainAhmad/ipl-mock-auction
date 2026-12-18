@@ -1,0 +1,7 @@
+# Ignore everything, then allow only what the image needs. Secrets and saved auctions
+# can then never end up inside an image, even if new files are added later.
+*
+!package.json
+!package-lock.json
+!server
+!public

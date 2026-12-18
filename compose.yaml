@@ -1,0 +1,47 @@
+# The whole production system on one machine: Caddy (HTTPS) in front of the app.
+#   docker compose up -d --build     start or update
+#   docker compose logs -f app       follow the logs
+#   docker compose down              stop; the data volumes are kept (never add -v on the server)
+# Needs DOMAIN and ADMIN_KEY in .env, see .env.example.
+services:
+  app:
+    build: .
+    image: ipl-mock-auction
+    restart: unless-stopped
+    environment:
+      ADMIN_KEY: ${ADMIN_KEY:?set ADMIN_KEY in .env}
+      PUBLIC_URL: https://${DOMAIN:?set DOMAIN in .env}
+      TRUST_PROXY: 1 # Caddy is the one proxy in front
+      IDLE_DAYS: 30
+    volumes:
+      - auction_data:/data
+    # No "ports": only Caddy can reach the app, over the private Docker network.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 512m
+    stop_grace_period: 15s # the app closes the database cleanly within 10 s
+    logging: &logs
+      options: { max-size: 10m, max-file: '3' }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app: { condition: service_healthy }
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp' # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificates: keep them, or Let's Encrypt may rate-limit new ones
+      - caddy_config:/config
+    logging: *logs
+
+volumes:
+  auction_data:
+  caddy_data:
+  caddy_config:
