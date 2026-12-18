@@ -84,6 +84,18 @@ npm run share      # also opens a public Cloudflare link (needs cloudflared)
 On Windows you can double-click `start.bat` (with a public link) or `start-local-only.bat`. If Cloudflare is down,
 `start-ngrok.bat` (free account, set the token once with `ngrok config add-authtoken`) and `start-backup.bat` (localhost.run, slower) also give a public link.
 
+### Run it like production, with Docker
+
+Put `DOMAIN=auction.localhost` and an `ADMIN_KEY` (32+ random characters) in `.env`, then:
+
+```bash
+docker compose up -d --build --wait    # app + Caddy, at https://auction.localhost
+docker compose logs -f app
+docker compose down                    # stops it; saved auctions stay in a volume
+```
+
+On `localhost` names Caddy signs the certificate itself, so the browser shows a warning. With a real domain it gets a trusted one.
+
 ### Playing a game
 
 1. Open http://localhost:3000 and create (or resume) an auction.
@@ -130,7 +142,7 @@ npm run check      # ESLint + Prettier + all tests
 ## Roadmap
 
 - [x] Production-ready config, admin sign-in, security headers, health check, graceful shutdown
-- [ ] Docker image and Caddy (automatic HTTPS)
+- [x] Docker image and Caddy (automatic HTTPS)
 - [ ] Deploy to AWS Lightsail with a custom subdomain
 - [ ] CI/CD with GitHub Actions (tests, lint, secret scanning, deploy on merge)
 - [ ] Monitoring: uptime alerts, server metrics, structured logs
