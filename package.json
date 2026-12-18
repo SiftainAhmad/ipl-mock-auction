@@ -9,6 +9,8 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "share": "node --disable-warning=ExperimentalWarning server/index.js --share",
+    "backup": "node --disable-warning=ExperimentalWarning server/index.js --backup",
+    "ngrok": "node --disable-warning=ExperimentalWarning server/index.js --ngrok",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
     "lint": "eslint .",
     "format": "prettier --write .",

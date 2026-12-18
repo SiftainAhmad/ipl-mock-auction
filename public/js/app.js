@@ -2,6 +2,7 @@ import { html, render, useState, useEffect, useRef, useCallback } from '/vendor/
 import { api, adminToken, toast, Toasts, TeamBadge, Modal, Brand, Icon, setLogos, tint } from '/js/ui.js';
 import { Room } from '/js/room.js';
 import { Screen } from '/js/screen.js';
+import { RulesPage } from '/js/xi.js';
 
 const readRoute = () => {
   const [, page = '', code = ''] = location.hash.split('/');
@@ -101,6 +102,7 @@ function Home({ meta }) {
         <button class="btn block big" onClick=${() => setCreating(true)}>New auction</button>
       </section>`
       }
+      <a class="link" href="#/ranking">How the AI ranks teams after the auction</a>
     </div>
     ${creating && html`<${Create} meta=${meta} onClose=${() => setCreating(false)} />`}
     <${Footer} meta=${meta} />
@@ -351,9 +353,11 @@ function App() {
   const inRoom = (route.page === 'room' || route.page === 'screen') && route.code;
   return html`
     ${
-      inRoom
-        ? html`<${Gate} key=${route.page + route.code} meta=${meta} code=${route.code} screen=${route.page === 'screen'} />`
-        : html`<${Home} meta=${meta} />`
+      route.page === 'ranking'
+        ? html`<${RulesPage} />`
+        : inRoom
+          ? html`<${Gate} key=${route.page + route.code} meta=${meta} code=${route.code} screen=${route.page === 'screen'} />`
+          : html`<${Home} meta=${meta} />`
     }
     <${Toasts} />`;
 }

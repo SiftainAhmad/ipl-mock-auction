@@ -15,6 +15,8 @@ real-time systems, security, containers, CI/CD, cloud hosting, DNS/HTTPS and mon
 - **Live bidding** from any phone: tap to raise, a server-side countdown that sells to the highest bidder when it runs out.
 - **Real auction rules:** sets (marquee, batters, bowlers…), purse and squad limits, overseas caps, retentions,
   Right-to-Match with a final raise, and an accelerated round for unsold players.
+- **Playing XI and AI ranking:** after the auction each team locks an XI and a captain; ChatGPT scores the squads and the host
+  reveals the ranking from last to first. Weights, penalties and ties are worked out in code, not by the model.
 - **Roles:** host controls (pause, sell, skip, undo, move players between sets), team owners and co-owners with PINs, and a read-only TV view.
 - **Crash-safe:** every action is saved in one SQLite transaction. After a restart the auction resumes, paused, at the same bid.
 - **Excel in and out:** export squads, purses and the full log; the same file restores an auction. Player lists can be imported too.
@@ -47,6 +49,7 @@ flowchart LR
 |---|---|
 | `server/engine.js` | Auction rules as plain functions (easy to unit test) |
 | `server/index.js` | HTTP API, WebSocket handlers, permissions, rate limits |
+| `server/xi.js`, `server/judge.js` | Playing XI rules, and the AI ranking of finished squads |
 | `server/store.js` | SQLite persistence and backups |
 | `server/config.js`, `server/auth.js` | Environment config, admin tokens, constant-time checks, rate limiter |
 | `server/excel.js` | Excel export and import |
@@ -78,7 +81,8 @@ npm start          # http://localhost:3000, the laptop is the admin
 npm run share      # also opens a public Cloudflare link (needs cloudflared)
 ```
 
-On Windows you can double-click `start.bat` (with a public link) or `start-local-only.bat`.
+On Windows you can double-click `start.bat` (with a public link) or `start-local-only.bat`. If Cloudflare is down,
+`start-ngrok.bat` (free account, set the token once with `ngrok config add-authtoken`) and `start-backup.bat` (localhost.run, slower) also give a public link.
 
 ### Playing a game
 
@@ -89,6 +93,16 @@ On Windows you can double-click `start.bat` (with a public link) or `start-local
 Anyone with the link can also create their own auction and host it (rate-limited). On another device, the host ticks
 "I am hosting this auction" and enters the Host PIN. Every bid is saved immediately; after a restart the auction comes back
 paused at the same player and bid.
+
+### Ranking the squads
+
+1. When the host finishes, every team picks 11 players (a keeper, at most 4 overseas) and a captain on the Results tab, then locks.
+   Teams that did not lock get a valid XI picked for them and lose 3 points.
+2. The host presses **Rank with ChatGPT (free)**, pastes the copied prompt into ChatGPT, and pastes the JSON answer back.
+3. The host reveals the ranking, also on the TV view. The rules are public at `#/ranking`.
+
+On a laptop the app can also call the OpenAI API by itself, with `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`) in `.env`.
+A production server refuses this, because any visitor can host an auction and would spend the owner's credits.
 
 ### Configuration
 
@@ -109,7 +123,7 @@ All settings are environment variables; see [`.env.example`](.env.example). None
 npm run check      # ESLint + Prettier + all tests
 ```
 
-25 tests cover the auction rules, Excel round-trips, the HTTP API, live sockets, restart recovery, admin tokens, proxy-aware rate limits and idle cleanup.
+34 tests cover the auction rules, playing XIs and ranking, Excel round-trips, the HTTP API, live sockets, restart recovery, admin tokens, proxy-aware rate limits and idle cleanup.
 
 ## Roadmap
 

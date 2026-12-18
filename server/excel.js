@@ -100,6 +100,61 @@ export async function exportSession(s) {
     ]),
   );
 
+  // Only once fully revealed, so the file cannot spoil the reveal.
+  const v = s.verdict?.status === 'done' && s.verdict.revealed >= s.verdict.ranking.length ? s.verdict : null;
+  if (v) {
+    sheet(
+      wb,
+      'Ranking',
+      [
+        ['Rank', 7],
+        ['Team', 30],
+        ['Total', 9],
+        ['XI', 7],
+        ['Bench', 8],
+        ['Form', 7],
+        ['Value', 7],
+        ['Penalty', 9],
+        ['Reason', 100],
+      ],
+      v.ranking.map((r) => [
+        r.rank,
+        teamName(r.teamId),
+        r.total,
+        r.scores.xi,
+        r.scores.bench,
+        r.scores.form,
+        r.scores.value,
+        r.penalty || '',
+        r.reason,
+      ]),
+    );
+    sheet(
+      wb,
+      'Playing XI',
+      [
+        ['Team', 30],
+        ['Order', 7],
+        ['Player', 28],
+        ['Role', 7],
+        ['Overseas', 10],
+        ['Captain', 9],
+        ['XI picked by', 14],
+      ],
+      v.teams.flatMap((t) =>
+        t.xi.map((p, i) => [
+          t.name,
+          i + 1,
+          p.name,
+          p.role,
+          p.overseas ? 'Yes' : 'No',
+          p.name === t.captain ? 'Yes' : '',
+          t.autoPicked ? 'App' : 'Team',
+        ]),
+      ),
+    );
+  }
+
   sheet(
     wb,
     'Activity log',

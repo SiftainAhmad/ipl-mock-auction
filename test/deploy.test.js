@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { io } from 'socket.io-client';
 import { startServer } from '../server/index.js';
 import { loadConfig } from '../server/config.js';
 import { issueAdminToken, verifyAdminToken, sameSecret } from '../server/auth.js';
@@ -13,7 +14,7 @@ import * as E from '../server/engine.js';
 const KEY = 'k'.repeat(40);
 // A server as it runs in production: behind one proxy, no laptop admin, admin key set.
 async function serverLike(extra = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const dir = extra.dataDir || mkdtempSync(join(tmpdir(), 'auction-'));
   const server = startServer({ port: 0, dataDir: dir, trustProxy: 1, localAdmin: false, adminKey: KEY, ...extra });
   const base = `http://localhost:${await server.ready}`;
   const call = async (url, { body, headers = {}, method = body ? 'POST' : 'GET' } = {}) => {
@@ -26,6 +27,8 @@ async function serverLike(extra = {}) {
   };
   return {
     dir,
+    base,
+    server,
     call,
     stop: async () => {
       await server.close();
@@ -127,4 +130,67 @@ test('server: auctions idle for IDLE_DAYS are removed, with a last copy kept', a
   assert.ok(existsSync(join(dir, 'backups', `${old.code}.json`)));
   await server.close();
   rmSync(dir, { recursive: true, force: true });
+});
+
+// A finished auction with two full squads, saved before the server starts.
+function finishedAuction(dir) {
+  const s = E.createSession({ teams: ['CSK', 'MI'] });
+  s.players
+    .filter((p) => !p.overseas)
+    .slice(0, 30)
+    .forEach((p, i) => Object.assign(p, { soldTo: s.teams[i % 2].id, status: 'sold', price: 100 }));
+  s.phase = 'finished';
+  const store = openStore(dir);
+  store.save(s);
+  store.close();
+  return s;
+}
+async function hostSocket(app, s) {
+  const { body } = await app.call('/api/join', { body: { code: s.code, hostPin: s.hostPin } });
+  const socket = io(app.base, { auth: { token: body.token }, transports: ['websocket'], reconnection: false });
+  const seen = {};
+  socket.on('state', (state) => (seen.state = state));
+  await new Promise((ok, bad) => socket.once('state', ok).once('connect_error', bad));
+  return { socket, seen, act: (type, args) => socket.timeout(2000).emitWithAck('act', type, args) };
+}
+
+test('ranking: cancelling it really reopens the XIs', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const s = finishedAuction(dir);
+  const app = await serverLike({ dataDir: dir });
+  t.after(app.stop);
+  const host = await hostSocket(app, s);
+  t.after(() => host.socket.close());
+  assert.ok((await host.act('judge.chat')).ok);
+  assert.equal(host.seen.state.verdict.status, 'awaiting');
+  assert.ok((await host.act('judge.cancel')).ok);
+  assert.equal(host.seen.state.verdict, null);
+});
+
+test('ranking: a public server refuses the paid OpenAI ranking, whoever asks', async (t) => {
+  assert.equal(loadConfig({ NODE_ENV: 'production', ADMIN_KEY: KEY, PUBLIC_URL: 'https://a.example.com' }).apiJudge, false);
+  assert.equal(loadConfig({}).apiJudge, true);
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const s = finishedAuction(dir);
+  const app = await serverLike({ dataDir: dir, apiJudge: false });
+  t.after(app.stop);
+  const host = await hostSocket(app, s);
+  t.after(() => host.socket.close());
+  assert.match((await host.act('judge.start')).error, /off on this server/);
+  assert.equal((await app.call('/api/ranking-rules')).body.apiJudge, false);
+});
+
+test('tunnels: behind ngrok, made-up headers do not dodge the PIN limit', async (t) => {
+  const app = await serverLike({ trustProxy: false });
+  t.after(app.stop);
+  app.server.setTunnel('forwarded');
+  const { code } = (await app.call('/api/sessions', { body: {} })).body;
+  const guess = (i, real) =>
+    app.call('/api/join', {
+      body: { code, hostPin: 'wrong' },
+      headers: { 'cf-connecting-ip': `8.8.8.${i}`, 'x-forwarded-for': `7.7.7.${i}, ${real}` },
+    });
+  for (let i = 0; i < 8; i++) assert.equal((await guess(i, '1.1.1.1')).status, 401);
+  assert.equal((await guess(9, '1.1.1.1')).status, 429, 'same visitor, new fake headers');
+  assert.equal((await guess(10, '2.2.2.2')).status, 401, 'another visitor is not affected');
 });
