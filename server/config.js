@@ -37,9 +37,6 @@ export function loadConfig(env = process.env) {
     idleDays: int(env.IDLE_DAYS, 0, 'IDLE_DAYS'),
     // The laptop running the app counts as admin, unless this is a server.
     localAdmin: !production,
-    // Ranking through the OpenAI API spends the owner's credits, and on a public server any visitor
-    // can host an auction. So it is laptop only; hosts online use the free ChatGPT copy and paste.
-    apiJudge: !production,
     maxSessions: int(env.MAX_SESSIONS, 60, 'MAX_SESSIONS'),
   });
   if (production) {

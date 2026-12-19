@@ -263,8 +263,8 @@ function Results({ state, players, act, token, onPick }) {
   const rules = useRules();
   const { host, teamId } = state.me;
   const [xiTeam, setXiTeam] = useState(teamId || state.teams[0]?.id);
-  // Once the ranking starts the XIs are final, and the ranking shows each team's XI instead.
-  const picking = !state.verdict || state.verdict.status === 'error';
+  // Once the ranking starts every Playing 12 is final, and the ranking shows them instead.
+  const picking = !state.verdict;
   return html`<div class="page wide">
     <${Ranking} state=${state} rules=${rules} />
     ${host && html`<${JudgePanel} state=${state} act=${act} rules=${rules} />`}

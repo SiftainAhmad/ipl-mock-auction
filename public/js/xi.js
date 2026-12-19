@@ -1,8 +1,8 @@
-// After the auction: each team picks its playing XI, the host starts the AI ranking and reveals it.
+// After the auction: each team picks its Playing 12, the host collects the AI answers and publishes the ranking.
 import { html, useState, useEffect } from '/vendor/htm.js';
 import { api, money, ROLE, Avatar, Tags, TeamBadge, Icon, Confirm, tint } from '/js/ui.js';
 
-const XI_SIZE = 11;
+const XI_SIZE = 12;
 const OS_MAX = 4;
 const squadOf = (players, teamId) => players.filter((p) => p.soldTo === teamId).sort((a, b) => b.price - a.price);
 
@@ -31,7 +31,7 @@ export function XIPicker({ state, players, act, teamId }) {
     setCaptain(server.captain || null);
   }, [sig, teamId]);
 
-  const frozen = !!state.verdict && state.verdict.status !== 'error';
+  const frozen = !!state.verdict;
   const locked = !!server.locked || frozen;
   const save = (nextIds, nextCap = captain) => {
     const cap = nextIds.includes(nextCap) ? nextCap : null;
@@ -58,7 +58,7 @@ export function XIPicker({ state, players, act, teamId }) {
 
   if (!team) return null;
   return html`<section class="xi">
-    <div class="row between"><h2>${team.short} playing XI</h2><a class="link" href="#/ranking">How ranking works</a></div>
+    <div class="row between"><h2>${team.short} Playing 12</h2><a class="link" href="#/ranking">How ranking works</a></div>
     ${issues.length > 0 && html`<p class="warn">This squad has ${issues.join(' and ')}. It plays what it has and is ranked below every complete squad.</p>`}
     <div class="checks">
       <span class=${picks.length === need ? 'ok' : ''}>${picks.length}/${need} picked</span>
@@ -96,7 +96,7 @@ export function XIPicker({ state, players, act, teamId }) {
             const osFull = p.overseas && os >= OS_MAX;
             return html`<button key=${p.id} class="prow" disabled=${full || osFull} onClick=${() => save([...ids, p.id])}>
           <${Avatar} p=${p} size=${40} /><div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
-          <small>${full ? 'XI full' : osFull ? 'Overseas full' : money(p.price)}</small></button>`;
+          <small>${full ? '12 picked' : osFull ? 'Overseas full' : money(p.price)}</small></button>`;
           }),
       )}</div>`
     }
@@ -104,49 +104,32 @@ export function XIPicker({ state, players, act, teamId }) {
 
     ${
       frozen
-        ? html`<p class="muted">XIs are final: the ranking has started.</p>`
+        ? html`<p class="muted">The Playing 12 is final: the ranking has started.</p>`
         : server.locked
-          ? html`<div class="row"><span class="grow locked">XI locked</span><button class="btn" onClick=${() => act('xi.lock', { teamId, locked: false })}>Unlock to change</button></div>`
+          ? html`<div class="row"><span class="grow locked">Playing 12 locked</span><button class="btn" onClick=${() => act('xi.lock', { teamId, locked: false })}>Unlock to change</button></div>`
           : html`<button class="btn main block big" disabled=${todo.length > 0} onClick=${() => act('xi.lock', { teamId, locked: true, ids, captain })}>
-            ${todo.length ? todo.join(' · ') : 'Lock my XI'}</button>`
+            ${todo.length ? todo.join(' · ') : 'Lock my Playing 12'}</button>`
     }
   </section>`;
 }
 
-// Host: who has locked, start the ranking, follow progress, reveal.
+// Host: who has locked, start the ranking, collect the answers, publish.
 export function JudgePanel({ state, act, rules }) {
   const v = state.verdict;
+  if (v?.status === 'awaiting') return html`<${AnswersPanel} v=${v} act=${act} ais=${rules?.ais || []} />`;
+  if (v?.status === 'done')
+    return html`<section class="judge"><div><${Confirm} class="btn small" ask="Hides the ranking for everyone. Tap again" onYes=${() => act('judge.start')}>Change the AI answers</${Confirm}></div></section>`;
   const unlocked = state.teams.filter((t) => !state.xi?.[t.id]?.locked);
-  if (v?.status === 'running') return html`<${Progress} v=${v} />`;
-  if (v?.status === 'awaiting') return html`<${ChatPanel} v=${v} act=${act} />`;
-  if (v?.status === 'done') {
-    const left = v.total - (v.revealed || 0);
-    return html`<section class="judge">
-      ${
-        left > 0
-          ? html`<div class="row">
-          <button class="btn main big grow" onClick=${() => act('judge.reveal')}>Reveal #${left}</button>
-          <${Confirm} class="btn" onYes=${() => act('judge.reveal', { all: true })}>Reveal all</${Confirm}></div>`
-          : html`<${Confirm} class="btn small" ask="Replaces this ranking. Tap again" onYes=${() => act('judge.chat')}>Rank again with ChatGPT</${Confirm}>`
-      }
-    </section>`;
-  }
   return html`<section class="judge">
     <h2>AI ranking</h2>
     <div>${state.teams.map(
       (t) => html`<div key=${t.id} class="prow">
       <${TeamBadge} t=${t} size=${32} /><div class="grow"><b>${t.name}</b></div>
-      <small class=${state.xi?.[t.id]?.locked ? 'ok' : 'short'}>${state.xi?.[t.id]?.locked ? 'XI locked' : 'Not locked'}</small></div>`,
+      <small class=${state.xi?.[t.id]?.locked ? 'ok' : 'short'}>${state.xi?.[t.id]?.locked ? 'Locked' : 'Not locked'}</small></div>`,
     )}</div>
-    ${v?.status === 'error' && html`<p class="warn">The ranking failed: ${v.error}</p>`}
-    ${unlocked.length > 0 && html`<p class="muted">${unlocked.length} team(s) have not locked. If you start now, the app picks a valid XI for them and takes ${rules?.penaltyUnlocked ?? 3} points off their total.</p>`}
-    <${Confirm} class="btn main block big" ask=${unlocked.length ? `Start with ${unlocked.length} unlocked? Tap again` : 'Tap again: XIs become final'} onYes=${() => act('judge.chat')}>
-      Rank with ChatGPT (free)</${Confirm}>
-    ${
-      rules?.apiJudge &&
-      html`<${Confirm} class="btn small" ask="Uses API credits. Tap again" onYes=${() => act('judge.start')}>
-      ${v?.status === 'error' ? 'Try the OpenAI API again' : 'Or rank automatically with the OpenAI API'}</${Confirm}>`
-    }
+    ${unlocked.length > 0 && html`<p class="muted">${unlocked.length} team(s) have not locked. If you start now, the app picks a valid Playing 12 for them and takes ${rules?.penaltyUnlocked ?? 3} points off their total.</p>`}
+    <${Confirm} class="btn main block big" ask=${unlocked.length ? `Start with ${unlocked.length} unlocked? Tap again` : 'Tap again: every Playing 12 becomes final'} onYes=${() => act('judge.start')}>
+      Start the AI ranking</${Confirm}>
   </section>`;
 }
 
@@ -166,102 +149,147 @@ async function copy(text, box) {
   }
 }
 
-// The free path: copy the prompt, ask ChatGPT, paste its code block back.
-function ChatPanel({ v, act }) {
-  const [reply, setReply] = useState('');
+// One prompt goes to every AI; each answer is pasted back into its own box.
+function AnswersPanel({ v, act, ais }) {
   const [copied, setCopied] = useState(false);
   const [box, setBox] = useState(null);
-  const ask = async () => {
-    const ok = await copy(v.prompt, box);
-    setCopied(ok);
-    window.open('https://chatgpt.com/', '_blank', 'noopener');
-  };
+  const copyPrompt = async () => setCopied(await copy(v.prompt, box));
+  const missing = ais.filter((a) => !v.answered?.[a.id]);
+  const have = ais.length - missing.length;
+  const publish = `Publish the ranking from ${have} ${have === 1 ? 'AI' : 'AIs'}`;
   return html`<section class="judge chat">
-    <h2>Rank with ChatGPT</h2>
-    <p class="muted">XIs are final now. Teams that did not lock got an XI picked by the app.</p>
+    <h2>Ask the AIs</h2>
+    <p class="muted">Every Playing 12 is final now. Teams that did not lock got one picked by the app. Nobody sees any score until you publish.</p>
     <ol class="steps">
-      <li><b>Copy the prompt and open ChatGPT.</b> Paste it into a new chat and send it. Turn on web search if you have it.
-        <button class="btn main block" onClick=${ask}>${copied ? 'Copied. Open ChatGPT again' : 'Copy prompt and open ChatGPT'}</button>
-        ${
-          !copied &&
-          html`<details><summary>Copy did not work? Show the prompt</summary>
-          <textarea readonly rows="8" ref=${setBox} value=${v.prompt} onFocus=${(e) => e.target.select()}></textarea></details>`
-        }</li>
-      <li><b>Paste ChatGPT's code block here.</b> Copy the block that starts with <code>{"teams"</code> (the copy button on the code block works).
-        <textarea rows="6" placeholder='{"teams": [ ... ], "verdict": "..."}' value=${reply} onInput=${(e) => setReply(e.target.value)}></textarea>
-        <button class="btn main block" disabled=${!reply.trim()} onClick=${async () => {
-          if (await act('judge.paste', { text: reply })) setReply('');
-        }}>Use this ranking</button></li>
+      <li><b>Copy the prompt.</b> Use the same one for all three, each in a new chat. Turn on web search if you have it.
+        <button class="btn main block" onClick=${copyPrompt}>${copied ? 'Copied. Copy again' : 'Copy the prompt'}</button>
+        <details><summary>Copy did not work? Show the prompt</summary>
+          <textarea readonly rows="8" ref=${setBox} value=${v.prompt} onFocus=${(e) => e.target.select()}></textarea></details></li>
+      <li><b>Paste each answer back.</b> Use the copy button on the code block in the chat.
+        ${ais.map((a) => html`<${Answer} key=${a.id} ai=${a} at=${v.answered?.[a.id]} act=${act} />`)}</li>
+      <li><b>Publish.</b> All teams see the full ranking at the same moment.
+        ${have > 0 && missing.length > 0 && html`<p class="warn">No answer yet from ${missing.map((a) => a.name).join(' and ')}. You can publish without, and the result will say which AIs were used.</p>`}
+        <${Confirm} class="btn main block big" disabled=${!have} ask=${missing.length ? `Publish without ${missing.map((a) => a.name).join(' and ')}? Tap again` : 'Everyone will see it. Tap again'} onYes=${() => act('judge.publish')}>
+          ${have ? publish : 'Paste at least one answer first'}</${Confirm}></li>
     </ol>
-    <${Confirm} class="btn small" ask="Teams can change XIs again. Tap again" onYes=${() => act('judge.cancel')}>Cancel and reopen XIs</${Confirm}>
+    <${Confirm} class="btn small" ask="Deletes the answers. Tap again" onYes=${() => act('judge.cancel')}>Cancel and let teams change their 12</${Confirm}>
   </section>`;
 }
 
-function Progress({ v }) {
-  const { done = 0, total = 1 } = v.progress || {};
-  const pct = done < total ? (done / total) * 85 : 92;
-  return html`<section class="judge">
-    <h2>The AI is judging…</h2>
-    <div class="meter"><i style=${{ width: `${pct}%` }}></i></div>
-    <p class="muted">${done < total ? `Scoring teams with web search: ${done} of ${total} done` : 'Head judge is comparing all teams'}. This takes a minute or two.</p>
-  </section>`;
+function Answer({ ai, at, act }) {
+  const [reply, setReply] = useState('');
+  const [replacing, setReplacing] = useState(false);
+  const save = async () => {
+    if (!(await act('judge.paste', { ai: ai.id, text: reply }))) return;
+    setReply('');
+    setReplacing(false);
+  };
+  return html`<div class="answer">
+    <div class="row between"><b>${ai.name}</b>
+      ${
+        at
+          ? html`<span class="row"><span class="ok">Answer saved ✓</span>
+            <button class="btn small" onClick=${() => setReplacing(!replacing)}>${replacing ? 'Keep it' : 'Replace'}</button>
+            <${Confirm} class="btn small" ask="Tap again" onYes=${() => act('judge.remove', { ai: ai.id })}>Remove</${Confirm}></span>`
+          : html`<a class="btn small" href=${ai.url} target="_blank" rel="noopener">Open ${ai.name}</a>`
+      }</div>
+    ${
+      (!at || replacing) &&
+      html`<textarea rows="4" aria-label="${ai.name}'s answer" placeholder='{"teams": [ ... ], "verdict": "..."}' value=${reply} onInput=${(e) => setReply(e.target.value)}></textarea>
+      <button class="btn block" disabled=${!reply.trim()} onClick=${save}>Save ${ai.name}'s answer</button>`
+    }
+  </div>`;
 }
 
 const pct = (n) => `${Math.max(0, Math.min(100, n))}%`;
 
-// Everyone: the reveal, last place first, then the full table with reasons.
+// Everyone: the winner, every team with its details, and the best team at each part of the game.
 export function Ranking({ state, rules }) {
   const v = state.verdict;
-  const [open, setOpen] = useState(null);
-  if (!v || v.status === 'error') return null;
-  if (v.status === 'running') return state.me.host ? null : html`<${Progress} v=${v} />`;
-  if (v.status === 'awaiting')
+  const [open, setOpen] = useState(state.me.teamId);
+  if (!v) return null;
+  if (v.status !== 'done')
     return state.me.host
       ? null
-      : html`<section class="judge"><h2>XIs are final</h2><p class="muted">The host is asking ChatGPT to rank the teams. The reveal starts here soon.</p></section>`;
+      : html`<section class="judge"><h2>Every Playing 12 is final</h2><p class="muted">The host is asking the AIs to rank the teams. The full result appears here for everyone at once.</p></section>`;
   const list = [...v.ranking].sort((a, b) => a.rank - b.rank);
+  if (!list.length) return null;
   const teamOf = (id) => state.teams.find((t) => t.id === id) || { name: '?', short: '?' };
-  if (!list.length)
-    return html`<section class="judge"><h2>The ranking is ready</h2><p class="muted">Waiting for the host to reveal it, last place first.</p></section>`;
-  const latest = list[0];
-  const t = teamOf(latest.teamId);
-  const champion = latest.rank === 1;
+  const aiName = (id) => rules?.ais?.find((a) => a.id === id)?.name || id;
+  const used = (list[0].byAI || []).map((x) => aiName(x.ai));
+  const t = teamOf(list[0].teamId);
   return html`<section class="ranking">
-    <div class="cover reveal" style=${tint(t)} key=${latest.teamId}>
-      <p>${champion ? 'Champions' : `Finished #${latest.rank} of ${v.total}`}</p>
+    <div class="cover reveal" style=${tint(t)}>
+      <p>Champions</p>
       <div class="row"><${TeamBadge} t=${t} size=${72} on /><h2>${t.name}</h2></div>
-      <strong>${latest.total} <i>/ 100</i></strong>
-      <p class="why">${champion && v.headline ? v.headline : latest.reason}</p>
+      <strong>${list[0].total} <i>/ 100</i></strong>
+      ${v.headlines.slice(0, 1).map((h) => html`<p class="why">${h.text}</p>`)}
     </div>
+    ${used.length > 0 && html`<p class="muted">${used.length > 1 ? `Average of ${used.join(', ')}.` : `Scored by ${used[0]} only.`} Open a team to see why it got its score.</p>`}
     <ol class="standings">${list.map((r) => {
       const tm = teamOf(r.teamId);
       const isOpen = open === r.teamId;
+      const notes = [
+        ...(r.byAI?.length > 1 ? r.byAI.map((x) => `${aiName(x.ai)} ${x.total}`) : []),
+        r.penalty && `−${r.penalty} not locked`,
+        r.shortSquad && 'short squad',
+      ].filter(Boolean);
       return html`<li key=${r.teamId}>
         <button class="prow" aria-expanded=${isOpen} onClick=${() => setOpen(isOpen ? null : r.teamId)}>
           <b class="num">#${r.rank}</b><${TeamBadge} t=${tm} size=${36} />
-          <div class="grow"><b>${tm.name}</b><small>${[r.penalty && `−${r.penalty} not locked`, r.shortSquad && 'short squad'].filter(Boolean).join(', ') || 'Tap for details'}</small></div>
+          <div class="grow"><b>${tm.name}</b><small>${notes.join(' · ') || 'Tap for details'}</small></div>
           <b class="num">${r.total}</b></button>
-        ${
-          isOpen &&
-          html`<div class="detail">
-          <p>${r.reason}</p>
-          <div class="bars">${(rules?.rubric || []).map(
-            (c) => html`<div key=${c.key}><span>${c.label} <i>${c.weight}%</i></span>
-            <span class="meter"><i style=${{ width: pct(r.scores[c.key]) }}></i></span><b>${r.scores[c.key]}</b></div>`,
-          )}</div>
-          ${
-            r.report &&
-            html`<div class="columns two">
-            <div><h4>Strengths</h4><ul>${r.report.strengths.map((x, i) => html`<li key=${i}>${x}</li>`)}</ul></div>
-            <div><h4>Weaknesses</h4><ul>${r.report.weaknesses.map((x, i) => html`<li key=${i}>${x}</li>`)}</ul></div></div>
-            <p class="muted">${r.report.formNotes}</p>`
-          }
-          ${r.lineup && html`<p><b>XI${r.lineup.autoPicked ? ' (picked by the app)' : ''}:</b> ${r.lineup.xi.map((p) => `${p.name}${p.name === r.lineup.captain ? ' (c)' : ''}`).join(', ')}</p>`}
-        </div>`
-        }
+        ${isOpen && html`<${TeamDetail} r=${r} rubric=${rules?.rubric || []} aiName=${aiName} />`}
       </li>`;
     })}</ol>
+    ${list[0].parts && html`<${BestAt} list=${list} rubric=${rules?.rubric || []} teamOf=${teamOf} />`}
   </section>`;
+}
+
+// One team's scores: the average, or what a single AI said and why.
+function TeamDetail({ r, rubric, aiName }) {
+  const [tab, setTab] = useState('avg');
+  const ais = r.byAI || [];
+  const one = ais.find((x) => x.ai === tab) || (ais.length === 1 ? ais[0] : null);
+  const shown = one || r;
+  return html`<div class="detail">
+    ${
+      ais.length > 1 &&
+      html`<div class="tabs">${[['avg', 'Average'], ...ais.map((x) => [x.ai, aiName(x.ai)])].map(
+        ([id, name]) =>
+          html`<button key=${id} class="tab ${tab === id ? 'on' : ''}" aria-pressed=${tab === id} onClick=${() => setTab(id)}>${name}</button>`,
+      )}</div>`
+    }
+    ${one ? html`<p>${one.reason}</p>` : ais.length ? ais.map((x) => html`<p key=${x.ai}><b>${aiName(x.ai)}:</b> ${x.reason}</p>`) : html`<p>${r.reason}</p>`}
+    ${
+      shown.parts &&
+      rubric.map(
+        (c) => html`<div key=${c.key} class="section">
+        <div class="bars"><div><span><b>${c.label}</b> <i>${c.weight}%</i></span>
+          <span class="meter"><i style=${{ width: pct(shown.sections[c.key]) }}></i></span><b>${shown.sections[c.key]}</b></div></div>
+        <ul class="parts">${c.parts.map((p) => {
+          const x = shown.parts[p.key];
+          return html`<li key=${p.key}><b class="num">${x.score}</b><div><span>${p.label}</span>
+            ${x.players.length > 0 && html`<strong>${x.players.join(', ')}</strong>`}${x.why && html`<small>${x.why}</small>`}</div></li>`;
+        })}</ul>
+      </div>`,
+      )
+    }
+    ${r.lineup && html`<p><b>Played${r.lineup.autoPicked ? ' (picked by the app)' : ''}:</b> ${r.lineup.xi.map((p) => `${p.name}${p.name === r.lineup.captain ? ' (c)' : ''}`).join(', ')}</p>`}
+  </div>`;
+}
+
+// Which team is best at each part, and the players behind it. A tie names every team.
+function BestAt({ list, rubric, teamOf }) {
+  return html`<h3>Best at each part</h3>
+    <ul class="parts best">${rubric
+      .flatMap((c) => c.parts)
+      .map((p) => {
+        const top = Math.max(...list.map((r) => r.parts[p.key].score));
+        const best = list.filter((r) => r.parts[p.key].score === top);
+        return html`<li key=${p.key}><b class="num">${top}</b><div><span>${p.label}: ${best.map((r) => teamOf(r.teamId).short).join(', ')}</span>
+          ${best.length === 1 && best[0].parts[p.key].players.length > 0 && html`<strong>${best[0].parts[p.key].players.join(', ')}</strong>`}</div></li>`;
+      })}</ul>`;
 }
 
 export function useRules() {
@@ -281,54 +309,51 @@ export function RulesPage() {
     <header class="top"><a class="btn small" href="#/">Home</a></header>
     <h1>How the ranking works</h1>
     <section>
-      <h2>1. Pick your playing XI</h2>
-      <p>When the auction is over, every team picks its playing XI from the players it bought:</p>
+      <h2>1. Pick your Playing 12</h2>
+      <p>When the auction is over, every team picks its Playing 12 from the players it bought. All twelve count equally:</p>
       <ul>
-        <li>Exactly ${rules?.xiSize ?? 11} players (a squad with fewer plays everyone it has).</li>
+        <li>Exactly ${rules?.xiSize ?? 12} players (a squad with fewer plays everyone it has).</li>
         <li>At least one wicketkeeper.</li>
         <li>At most ${rules?.overseasMax ?? 4} overseas players.</li>
-        <li>A batting order from 1 to 11, and a captain.</li>
+        <li>A batting order from 1 to 12, and a captain.</li>
         <li>Everyone else in the squad is the bench, and the bench counts too.</li>
       </ul>
-      <p>Lock your XI when you are happy. You can unlock and change it until the host starts the ranking.</p>
+      <p>Lock your Playing 12 when you are happy. You can unlock and change it until the host starts the ranking.</p>
     </section>
     <section>
-      <h2>2. How the AI judges</h2>
-      <p><b>ChatGPT, all teams together (what we use).</b> When the host starts the ranking, every XI becomes final. The app writes one prompt with
-        every team's XI in batting order, captain, bench and money spent, plus the rubric below, and the host sends it to ChatGPT in a new chat.
-        ChatGPT sees all the teams side by side with the same instructions, so they are judged on one common scale. It can check recent form on the web when search is on.
-        The host pastes ChatGPT's scores back into the app, word for word.</p>
-      ${
-        rules?.apiJudge &&
-        html`<p><b>Automatic (optional).</b> The app can also call the OpenAI API (${rules.model}) itself: each team is scored by its own analyst at the same moment,
-        then a head judge puts all scores on one scale. It is only used when the host chooses it.</p>`
-      }
+      <h2>2. How the AIs judge</h2>
+      <p>When the host starts the ranking, every Playing 12 becomes final. The app writes one prompt with every team's players in batting order,
+        captain and bench, plus the rubric below. The host gives that same prompt to ChatGPT, Claude and Gemini, and pastes their answers back, word for word.</p>
+      <p>Each AI sees all the teams side by side. For every part it gives a score, names the players who decided it, and says why.
+        Your final score is the <b>average of the AIs</b>. If one could not be used, the result says which ones were.</p>
       <p>Scores are on an absolute scale: ${rules?.scale ?? '50 = an average IPL side, 80 = a title favourite.'}</p>
     </section>
     <section>
       <h2>3. What is scored</h2>
+      <p>A section's score is the average of its parts.</p>
       <div class="table"><table>
-        <thead><tr><th>Criterion</th><th>Weight</th><th>What it looks at</th></tr></thead>
-        <tbody>${(rules?.rubric || []).map((c) => html`<tr key=${c.key}><th>${c.label}</th><td><b>${c.weight}%</b></td><td>${c.detail}</td></tr>`)}</tbody>
+        <thead><tr><th>Section</th><th>Weight</th><th>Parts</th></tr></thead>
+        <tbody>${(rules?.rubric || []).map((c) => html`<tr key=${c.key}><th>${c.label}</th><td><b>${c.weight}%</b></td><td>${c.parts.map((p) => html`<p key=${p.key}><b>${p.label}:</b> ${p.detail}</p>`)}</td></tr>`)}</tbody>
       </table></div>
     </section>
     <section>
       <h2>4. Total, penalties and ties</h2>
       <ul>
-        <li><b>Total</b> = each score × its weight, added up (out of 100). The app works this out, not the AI.</li>
-        <li><b>XI not locked:</b> the app picks a valid XI for you (your saved draft if it is valid, otherwise your most expensive players with a keeper,
+        <li><b>Total</b> = each section × its weight, added up (out of 100). The app works this out, not the AIs.</li>
+        <li><b>Not locked:</b> the app picks a valid Playing 12 for you (your saved draft if it is valid, otherwise your most expensive players with a keeper,
           five bowling options and the overseas limit) and takes <b>${rules?.penaltyUnlocked ?? 3} points</b> off your total.</li>
-        <li><b>Short squad</b> (fewer than 11 players or no keeper): ranked below every complete squad.</li>
-        <li><b>Ties:</b> the higher Playing XI score wins.</li>
+        <li><b>Short squad</b> (fewer than 12 players or no keeper): ranked below every complete squad.</li>
+        <li><b>Ties:</b> the better Playing 12 wins, without counting bench and form.</li>
       </ul>
     </section>
     <section>
       <h2>5. Fair play</h2>
       <ul>
         <li>Every team gets the same prompt, the same rubric and the same scale. Team names are treated as data, so a clever team name cannot sway the judge.</li>
-        <li>You cannot see other teams' XIs until the ranking starts.</li>
-        <li>The ranking runs once and is saved, so a refresh does not change it. The host reveals it from last place to first.</li>
-        <li>It is an AI's opinion for a game among friends: it can be wrong, and it is not a prediction of real results.</li>
+        <li>What a player cost is not shown to the AIs: only cricket counts.</li>
+        <li>You cannot see other teams' Playing 12 until the ranking starts.</li>
+        <li>The result is published to everyone at once, and the host does not see the scores in the app before that.</li>
+        <li>It is the opinion of AIs for a game among friends: it can be wrong, and it is not a prediction of real results.</li>
       </ul>
     </section>
   </main>`;
