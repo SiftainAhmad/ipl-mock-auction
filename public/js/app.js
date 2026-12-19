@@ -55,7 +55,8 @@ function Home({ meta }) {
   return html`<main class="home">
     <div class="masthead">
       <div class="stripes" aria-hidden="true">${meta.franchises.map((f) => html`<i key=${f.code} style=${tint(f)}><${TeamBadge} t=${f} size=${64} on /></i>`)}</div>
-      <h1>Weekend <span>Auction</span></h1>
+      <h1>Auction <span>Room</span></h1>
+      <p class="tagline">The cricket auction game for friends</p>
     </div>
 
     <div class="desk">
@@ -187,7 +188,7 @@ function SessionCard({ s, onDelete }) {
 }
 
 function Create({ meta, onClose }) {
-  const [name, setName] = useState(`Weekend Auction ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`);
+  const [name, setName] = useState(`Auction Room, ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`);
   const [picked, setPicked] = useState([]);
   const flip = (c) => setPicked((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]));
   const submit = async (e) => {

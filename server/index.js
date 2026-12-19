@@ -677,7 +677,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   server.ready
     .then((port) => {
-      console.log(`\n  IPL Weekend Auction is running.\n  Open on this laptop:  http://localhost:${port}\n`);
+      console.log(`\n  Auction Room is running.\n  Open on this laptop:  http://localhost:${port}\n`);
       // Cloudflare quick tunnel (--share), ngrok (--ngrok, needs a free account) or localhost.run (--backup, slow).
       const TUNNELS = {
         '--share': [
