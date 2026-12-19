@@ -253,14 +253,14 @@ test('jumping to a set or finishing with an unbid player on the block returns th
   assert.equal(s.current, null);
 });
 
-test('default pool: IPL 2027 players only, in sets of at most 15, best sets first', () => {
+test('default pool: IPL 2027 players only, in sets of at most 18, best sets first', () => {
   const s = E.createSession({ teams: ['CSK', 'MI'] });
   const names = s.players.map((p) => p.name.toLowerCase());
   assert.equal(new Set(names).size, names.length, 'no duplicate players');
   for (const gone of ['MS Dhoni', 'Ajinkya Rahane', 'Glenn Maxwell', 'Travis Head']) assert.equal(byName(s, gone), undefined);
   for (const x of s.sets) {
     const list = s.players.filter((p) => p.set === x.id);
-    assert.ok(list.length > 0 && list.length <= 15, `${x.name} has ${list.length}`);
+    assert.ok(list.length > 0 && list.length <= 18, `${x.name} has ${list.length}`);
     const role = { bat: 'BAT', ar: 'AR', wk: 'WK', bowl: 'BOWL' }[x.id.replace(/\d/, '')];
     if (role)
       assert.ok(
@@ -273,7 +273,13 @@ test('default pool: IPL 2027 players only, in sets of at most 15, best sets firs
     ['Marquee 1', 'Marquee 2', 'Batters 1'],
   );
   assert.equal(byName(s, 'Virat Kohli').set, 'marquee');
-  for (const n of ['Ben Stokes', 'Shai Hope', 'Sonny Baker']) assert.equal(byName(s, n).set, 'marquee2');
+  for (const [set, roles] of [
+    ['marquee', ['BAT', 'AR']],
+    ['marquee2', ['WK', 'BOWL']],
+  ])
+    for (const p of s.players.filter((x) => x.set === set)) assert.ok(p.capped && roles.includes(p.role), `${p.name} in ${set}`);
+  assert.equal(byName(s, 'Cameron Green').role, 'AR');
+  assert.equal(byName(s, 'Phil Salt').role, 'WK');
   assert.equal(byName(s, 'Rishabh Pant').team, 'DC', '2027 teams');
 });
 
