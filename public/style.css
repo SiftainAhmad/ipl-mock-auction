@@ -25,7 +25,7 @@
   --red: #b4231a;
   --green: #1c6e41;
   --blue: #0b57d0; /* links in running text */
-  --blue-deep: #083b8f;
+  --purple: #6b2fb3;
   /* Before anyone bids the stage is warm stone; a leader's colours replace these. */
   --c: #151513;
   --g1: #d6d1c4;
@@ -47,6 +47,9 @@ body {
   font-size: 16px;
   line-height: 1.4;
   -webkit-tap-highlight-color: transparent;
+}
+#app {
+  overflow-x: clip; /* the full-bleed masthead is 100vw, which counts the scrollbar */
 }
 h1,
 h2,
@@ -582,30 +585,55 @@ small.out {
   margin-top: 28px;
 }
 .fineprint {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-top: 56px;
   padding-top: 16px;
   border-top: 1px solid var(--rule);
   color: var(--soft);
   font-size: 13px;
   line-height: 1.5;
-  max-width: 720px;
 }
-.fineprint a,
-.fineprint .link {
+.fineprint a {
   color: var(--blue);
-  font-size: 13px;
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.fineprint .portfolio {
+  color: var(--purple);
+}
+.fineprint .link {
+  color: var(--soft);
+  font-size: 13px;
+  text-decoration: none;
 }
 .fineprint a:hover,
 .fineprint .link:hover {
-  color: var(--blue-deep);
-  text-decoration-thickness: 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-.fineprint p + p,
-.fineprint .link {
-  margin-top: 8px;
+.footlinks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+@media (min-width: 900px) {
+  .fineprint {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 56px;
+  }
+  .footlinks {
+    flex: none;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 24px;
+  }
+  .footlinks .link {
+    min-height: 0;
+  }
 }
 .join-code label {
   color: var(--ink);

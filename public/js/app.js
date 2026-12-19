@@ -130,14 +130,16 @@ function Footer({ meta }) {
   return html`<footer class="fineprint">
     <p>A fan-made game for friends. Not affiliated with or endorsed by the IPL, the BCCI or any franchise.
       Team names, logos and player photos belong to their owners. If you hold rights to any of them and want them removed,${' '}
-      <a href="https://siftainahmad.com" target="_blank" rel="noopener noreferrer">contact me at siftainahmad.com</a> and I will take them down.</p>
-    ${FEEDBACK_URL && html`<p><a href=${FEEDBACK_URL} target="_blank" rel="noopener noreferrer">Send feedback</a></p>`}
+      <a class="portfolio" href="https://siftainahmad.com" target="_blank" rel="noopener noreferrer">contact me at siftainahmad.com</a> and I will take them down.</p>
+    <div class="footlinks">
+    ${FEEDBACK_URL && html`<a href=${FEEDBACK_URL} target="_blank" rel="noopener noreferrer">Send feedback</a>`}
     ${
       meta.adminLogin &&
       (adminToken()
         ? html`<button class="link" onClick=${signOut}>Sign out of admin</button>`
         : !meta.admin && html`<button class="link" onClick=${() => setOpen(true)}>Admin</button>`)
     }
+    </div>
     ${
       open &&
       html`<${Modal} title="Admin sign-in" onClose=${() => setOpen(false)}>
