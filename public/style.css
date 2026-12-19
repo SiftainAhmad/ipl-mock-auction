@@ -579,6 +579,11 @@ small.out {
 .masthead h1 span {
   display: block;
 }
+.tagline {
+  padding: 6px 20px 0;
+  color: var(--soft);
+  font-size: 18px;
+}
 .home .desk {
   display: grid;
   gap: 44px;
@@ -1705,6 +1710,9 @@ dd.code {
   .home:not(.join) .masthead {
     margin: 0 -16px;
   }
+  .tagline {
+    padding: 6px 16px 0;
+  }
   .home .desk {
     gap: 36px;
     margin-top: 26px;
@@ -1836,7 +1844,7 @@ dd.code {
     max-width: 1120px;
     margin: 0 auto;
     padding: 28px 18px 0;
-    font-size: min(13.2vw, 164px);
+    font-size: min(16vw, 204px);
     white-space: nowrap;
   }
   .stripes {
@@ -1844,6 +1852,12 @@ dd.code {
   }
   .masthead h1 span {
     display: inline;
+  }
+  .tagline {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-top: 12px;
+    font-size: 20px;
   }
   .franchises {
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));

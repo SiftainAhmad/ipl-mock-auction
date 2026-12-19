@@ -55,7 +55,7 @@ export function createSession({ name, teams = [] } = {}) {
     version: 1,
     id: randomUUID(),
     code: newCode(),
-    name: String(name || 'Weekend Auction').slice(0, 60),
+    name: String(name || 'Auction Room').slice(0, 60),
     createdAt: Date.now(),
     hostPin: newPin(),
     settings: structuredClone(DEFAULT_SETTINGS),
