@@ -10,6 +10,7 @@ import { loadConfig } from '../server/config.js';
 import { issueAdminToken, verifyAdminToken, sameSecret } from '../server/auth.js';
 import { openStore } from '../server/store.js';
 import * as E from '../server/engine.js';
+import { RUBRIC } from '../server/judge.js';
 
 const KEY = 'k'.repeat(40);
 // A server as it runs in production: behind one proxy, no laptop admin, admin key set.
@@ -154,30 +155,54 @@ async function hostSocket(app, s) {
   return { socket, seen, act: (type, args) => socket.timeout(2000).emitWithAck('act', type, args) };
 }
 
-test('ranking: cancelling it really reopens the XIs', async (t) => {
+test('ranking: cancelling it really reopens the Playing 12s', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'auction-'));
   const s = finishedAuction(dir);
   const app = await serverLike({ dataDir: dir });
   t.after(app.stop);
   const host = await hostSocket(app, s);
   t.after(() => host.socket.close());
-  assert.ok((await host.act('judge.chat')).ok);
+  assert.ok((await host.act('judge.start')).ok);
   assert.equal(host.seen.state.verdict.status, 'awaiting');
   assert.ok((await host.act('judge.cancel')).ok);
   assert.equal(host.seen.state.verdict, null);
 });
 
-test('ranking: a public server refuses the paid OpenAI ranking, whoever asks', async (t) => {
-  assert.equal(loadConfig({ NODE_ENV: 'production', ADMIN_KEY: KEY, PUBLIC_URL: 'https://a.example.com' }).apiJudge, false);
-  assert.equal(loadConfig({}).apiJudge, true);
+test('ranking: nobody sees a score before it is published, then everyone sees all of it', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'auction-'));
   const s = finishedAuction(dir);
-  const app = await serverLike({ dataDir: dir, apiJudge: false });
+  const app = await serverLike({ dataDir: dir });
   t.after(app.stop);
   const host = await hostSocket(app, s);
-  t.after(() => host.socket.close());
-  assert.match((await host.act('judge.start')).error, /off on this server/);
-  assert.equal((await app.call('/api/ranking-rules')).body.apiJudge, false);
+  const { body } = await app.call('/api/join', { body: { code: s.code, teamId: s.teams[1].id, pin: s.teams[1].pin, name: 'Friend' } });
+  const friend = io(app.base, { auth: { token: body.token }, transports: ['websocket'], reconnection: false });
+  t.after(() => (host.socket.close(), friend.close()));
+  let seen;
+  friend.on('state', (state) => (seen = state));
+  await new Promise((ok) => friend.once('state', ok));
+
+  assert.ok((await host.act('judge.start')).ok);
+  assert.match((await host.act('judge.publish')).error, /at least one answer/);
+  const parts = Object.fromEntries(RUBRIC.flatMap((r) => r.parts.map((p) => [p.key, [70, [], 'secret why']])));
+  const text = JSON.stringify({ teams: ['CSK', 'MI'].map((team) => ({ team, reason: 'secret', ...parts })), verdict: 'secret' });
+  assert.match((await host.act('judge.paste', { ai: 'nope', text })).error, /which AI/);
+  assert.ok((await host.act('judge.paste', { ai: 'claude', text })).ok);
+  assert.ok(host.seen.state.verdict.answered.claude);
+  assert.doesNotMatch(JSON.stringify(host.seen.state.verdict), /secret/, 'the host has a team too');
+  const before = await new Promise((ok) => friend.timeout(2000).emit('act', 'judge.publish', {}, (_e, r) => ok(r)));
+  assert.match(before.error, /Host only/);
+  assert.deepEqual(Object.keys(seen.verdict).sort(), ['startedAt', 'status']);
+
+  assert.ok((await host.act('judge.publish')).ok);
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.equal(seen.verdict.ranking.length, 2);
+  assert.equal(seen.verdict.ranking[0].byAI[0].ai, 'claude');
+  assert.equal((await fetch(`${app.base}/api/export?token=${body.token}`)).status, 200);
+
+  // Opening the answers again hides the ranking and keeps them.
+  assert.ok((await host.act('judge.start')).ok);
+  assert.ok(host.seen.state.verdict.answered.claude);
+  assert.equal(host.seen.state.verdict.ranking, undefined);
 });
 
 test('tunnels: behind ngrok, made-up headers do not dodge the PIN limit', async (t) => {

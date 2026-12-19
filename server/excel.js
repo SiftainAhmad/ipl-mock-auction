@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { randomUUID } from 'node:crypto';
 import { squadOf, spent, remaining, RuleError, ROLES, newCode } from './engine.js';
+import { AIS, RUBRIC } from './judge.js';
 
 const cr = (l) => +(l / 100).toFixed(2);
 const CHUNK = 30000; // Excel cells hold at most 32767 characters
@@ -100,9 +101,11 @@ export async function exportSession(s) {
     ]),
   );
 
-  // Only once fully revealed, so the file cannot spoil the reveal.
-  const v = s.verdict?.status === 'done' && s.verdict.revealed >= s.verdict.ranking.length ? s.verdict : null;
+  // Only once published, so the file cannot spoil the result.
+  const v = s.verdict?.status === 'done' ? s.verdict : null;
   if (v) {
+    const aiName = (id) => AIS.find((a) => a.id === id)?.name || id;
+    const used = AIS.filter((a) => v.ranking.some((r) => r.byAI?.some((x) => x.ai === a.id)));
     sheet(
       wb,
       'Ranking',
@@ -110,28 +113,47 @@ export async function exportSession(s) {
         ['Rank', 7],
         ['Team', 30],
         ['Total', 9],
-        ['XI', 7],
-        ['Bench', 8],
-        ['Form', 7],
-        ['Value', 7],
+        ...RUBRIC.map((r) => [r.label, 14]),
         ['Penalty', 9],
+        ...used.map((a) => [`${a.name} total`, 14]),
         ['Reason', 100],
       ],
       v.ranking.map((r) => [
         r.rank,
         teamName(r.teamId),
         r.total,
-        r.scores.xi,
-        r.scores.bench,
-        r.scores.form,
-        r.scores.value,
+        ...RUBRIC.map((c) => r.sections?.[c.key] ?? ''),
         r.penalty || '',
-        r.reason,
+        ...used.map((a) => r.byAI?.find((x) => x.ai === a.id)?.total ?? ''),
+        r.byAI ? r.byAI.map((x) => `${aiName(x.ai)}: ${x.reason}`).join('\n') : r.reason,
       ]),
     );
     sheet(
       wb,
-      'Playing XI',
+      'Ranking details',
+      [
+        ['Team', 30],
+        ['Section', 26],
+        ['Part', 22],
+        ['AI', 10],
+        ['Score', 8],
+        ['Players', 44],
+        ['Why', 90],
+      ],
+      v.ranking.flatMap((r) =>
+        RUBRIC.flatMap((c) =>
+          c.parts.flatMap((p) =>
+            (r.byAI || []).map((x) => {
+              const part = x.parts[p.key];
+              return [teamName(r.teamId), c.label, p.label, aiName(x.ai), part.score, part.players.join(', '), part.why];
+            }),
+          ),
+        ),
+      ),
+    );
+    sheet(
+      wb,
+      'Playing 12',
       [
         ['Team', 30],
         ['Order', 7],
@@ -139,7 +161,7 @@ export async function exportSession(s) {
         ['Role', 7],
         ['Overseas', 10],
         ['Captain', 9],
-        ['XI picked by', 14],
+        ['Picked by', 14],
       ],
       v.teams.flatMap((t) =>
         t.xi.map((p, i) => [

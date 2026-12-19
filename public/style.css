@@ -2089,7 +2089,7 @@ dd.code {
   }
 }
 
-/* ---------- Playing XI, AI ranking and the rules page ---------- */
+/* ---------- Playing 12, AI ranking and the rules page ---------- */
 .xi,
 .judge,
 .ranking {
@@ -2258,9 +2258,44 @@ dd.code {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.columns.two h4 {
-  font-size: 14px;
-  margin-bottom: 4px;
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.detail .parts,
+.parts {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.parts li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+.parts .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.parts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.parts small {
+  flex-basis: 100%;
+  color: var(--soft);
+}
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
 }
 .detail ul,
 .rules ul {

@@ -8,7 +8,7 @@ export function Screen({ meta, room }) {
   const { state, players } = room;
   useSounds(state);
   const rules = useRules();
-  const ranked = state.phase === 'finished' && state.verdict && state.verdict.status !== 'error';
+  const ranked = state.phase === 'finished' && state.verdict;
   const top = players
     .filter((p) => p.status === 'sold')
     .sort((a, b) => b.price - a.price)
