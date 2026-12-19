@@ -24,6 +24,8 @@
   --soft: #66645c;
   --red: #b4231a;
   --green: #1c6e41;
+  --blue: #0b57d0; /* links in running text */
+  --blue-deep: #083b8f;
   /* Before anyone bids the stage is warm stone; a leader's colours replace these. */
   --c: #151513;
   --g1: #d6d1c4;
@@ -588,14 +590,21 @@ small.out {
   line-height: 1.5;
   max-width: 720px;
 }
-.fineprint a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
+.fineprint a,
 .fineprint .link {
-  color: var(--soft);
+  color: var(--blue);
   font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fineprint a:hover,
+.fineprint .link:hover {
+  color: var(--blue-deep);
+  text-decoration-thickness: 2px;
+}
+.fineprint p + p,
+.fineprint .link {
   margin-top: 8px;
 }
 .join-code label {
