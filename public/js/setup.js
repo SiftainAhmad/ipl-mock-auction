@@ -109,6 +109,8 @@ function PoolPicker({ state, players, act, onClose }) {
   const [set, setSet] = useState('');
   const [role, setRole] = useState('');
   const [only, setOnly] = useState(false);
+  const [bySet, setBySet] = useState(true);
+  const sets = state.sets.map((x) => ({ ...x, ids: free.filter((p) => p.set === x.id).map((p) => p.id) })).filter((x) => x.ids.length);
   const list = free.filter(
     (p) =>
       (!q || p.name.toLowerCase().includes(q.toLowerCase())) &&
@@ -130,7 +132,27 @@ function PoolPicker({ state, players, act, onClose }) {
     }
   };
   return html`<${Modal} title="Players in this auction" onClose=${onClose} wide>
-    <div class="stack">
+    <div class="tabs"><button class="tab ${bySet ? 'on' : ''}" aria-pressed=${bySet} onClick=${() => setBySet(true)}>Whole sets</button>
+      <button class="tab ${bySet ? '' : 'on'}" aria-pressed=${!bySet} onClick=${() => setBySet(false)}>Single players</button></div>
+    ${
+      bySet &&
+      html`<div class="stack">
+      <div class="row between"><p class="muted">Untick the sets you do not want.</p>
+        <button class="btn small" onClick=${() =>
+          change(
+            free.map((p) => p.id),
+            true,
+          )}>Tick all</button></div>
+      <div class="picklist">${sets.map((x) => {
+        const on = x.ids.filter((id) => picked.has(id)).length;
+        return html`<label key=${x.id} class="prow">
+          <input type="checkbox" checked=${on > 0} indeterminate=${on > 0 && on < x.ids.length} onChange=${() => change(x.ids, on === 0)} />
+          <div class="grow"><b>${x.name}</b></div><small>${on === x.ids.length ? `${on} players` : `${on} of ${x.ids.length}`}</small></label>`;
+      })}</div>
+      <button class="btn main block big savebar" disabled=${!chosen.length} onClick=${save}>Use these ${chosen.length} players</button>
+    </div>`
+    }
+    <div class="stack" style=${{ display: bySet ? 'none' : '' }}>
       <div class="row"><label class="inline">How many?<input type="number" min="1" max=${free.length} value=${n} onInput=${(e) => setN(e.target.value)} /></label>
         <button class="btn grow" onClick=${() => {
           setPicked(new Set(quickPick(free, Number(n))));
@@ -403,6 +425,8 @@ const toForm = (name, s) => ({
   slabs: s.cappedSlabs.map((v) => v / 100).join(', '),
   uncappedSlab: s.uncappedSlab / 100,
   maxReturns: s.maxReturns,
+  tradesEnabled: !!s.tradesEnabled,
+  tradesMax: s.tradesMax ?? 3,
 });
 
 export function Settings({ room }) {
@@ -442,6 +466,8 @@ export function Settings({ room }) {
         .map(lakh),
       uncappedSlab: lakh(f.uncappedSlab),
       maxReturns: n(f.maxReturns),
+      tradesEnabled: f.tradesEnabled,
+      tradesMax: n(f.tradesMax),
     });
     if (ok && (await act('session.rename', { name: f.name }))) toast('Rules saved', 'good');
   };
@@ -477,6 +503,10 @@ export function Settings({ room }) {
       ${check('rtmEnabled', 'Right To Match during the auction')}
       <div class="grid2">${num('maxRetain', 'Max retained + RTM')}${num('maxRetainCapped', 'Max capped')}${num('maxRetainUncapped', 'Max uncapped')}${num('uncappedSlab', 'Uncapped price (Cr)', 0.25)}</div>
       <label>Capped prices in order (Cr)<input value=${f.slabs} onInput=${(e) => setF({ ...f, slabs: e.target.value })} /></label>
+    </div></div>
+    <div class="sect"><h3>Trades</h3><div class="stack">
+      ${check('tradesEnabled', 'Teams can trade players during the auction')}
+      <div class="grid2">${num('tradesMax', 'Max trades per team')}</div>
     </div></div>
     <button class="btn main block big savebar">Save rules</button>
   </form>`;

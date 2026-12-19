@@ -1,8 +1,9 @@
 import { html, useState, useEffect, useRef } from '/vendor/htm.js';
-import { money, ROLE, Avatar, Cutout, Tags, TeamBadge, Brand, Icon, Modal, Confirm, tint, useWide } from '/js/ui.js';
+import { money, ROLE, Avatar, Cutout, Tags, TeamBadge, Brand, Icon, Modal, Confirm, tint, useWide, FEEDBACK_URL } from '/js/ui.js';
 import { PlayerStage, Takeover, TeamStrip, MyLine, BidTrail, BidBar, HostBar, useSounds, myRtmTurn } from '/js/live.js';
 import { Lobby, PlayersAdmin, Settings, Retention, Invite } from '/js/setup.js';
 import { isMuted, toggleMute } from '/js/sound.js';
+import { Trades, tradeAlerts } from '/js/trades.js';
 import { XIPicker, JudgePanel, Ranking, useRules } from '/js/xi.js';
 
 export function Room({ meta, room, token, leave }) {
@@ -33,7 +34,16 @@ export function Room({ meta, room, token, leave }) {
 
   const { host } = state.me;
   const main = { lobby: 'Lobby', retention: 'Retain', live: 'Auction', accel_select: 'Unsold', finished: 'Results' }[state.phase];
-  const tabs = [['main', main], ['teams', 'Squads'], ['players', 'Players'], ...(host ? [['settings', 'Rules']] : [])];
+  const running = ['live', 'accel_select'].includes(state.phase);
+  const trading = (running && (state.settings.tradesEnabled || host)) || state.trades.some((t) => t.status === 'done');
+  const alerts = tradeAlerts(state);
+  const tabs = [
+    ['main', main],
+    ['teams', 'Squads'],
+    ['players', 'Players'],
+    ...(trading ? [['trades', alerts ? `Trades\u00a0(${alerts})` : 'Trades']] : []),
+    ...(host ? [['settings', 'Rules']] : []),
+  ];
   const live = tab === 'main' && state.phase === 'live';
   const openTeam = (id) => {
     setTeam(id);
@@ -56,6 +66,8 @@ export function Room({ meta, room, token, leave }) {
       <button class="icon" aria-label="Menu" onClick=${() => setMenu(true)}><${Icon} name="menu" /></button>
     </header>
     ${!online && html`<div class="banner" role="alert">Connection lost. Trying to reconnect…</div>`}
+
+    ${alerts > 0 && tab !== 'trades' && html`<button class="notice" onClick=${() => setTab('trades')}>${alerts === 1 ? 'A trade is' : `${alerts} trades are`} waiting for you. Open</button>`}
 
     <div class="content">
       ${tab === 'main' && state.phase === 'lobby' && html`<${Lobby} meta=${meta} room=${room} token=${token} />`}
@@ -84,6 +96,7 @@ export function Room({ meta, room, token, leave }) {
       ${tab === 'main' && state.phase === 'finished' && html`<${Results} state=${state} players=${players} act=${act} token=${token} onPick=${openTeam} />`}
       ${tab === 'teams' && html`<${Squads} state=${state} players=${players} act=${act} open=${team} setOpen=${setTeam} />`}
       ${tab === 'players' && html`<${PlayersAdmin} room=${room} token=${token} />`}
+      ${tab === 'trades' && trading && html`<${Trades} state=${state} players=${players} act=${act} />`}
       ${tab === 'settings' && host && html`<${Settings} room=${room} />`}
     </div>
 
@@ -103,6 +116,7 @@ export function Room({ meta, room, token, leave }) {
         }
         <a href="/api/export?token=${token}">Download Excel</a>
         <a href="#/screen/${state.code}" target="_blank" rel="noopener">Open the TV view</a>
+        ${FEEDBACK_URL && html`<a href=${FEEDBACK_URL} target="_blank" rel="noopener noreferrer">Send feedback</a>`}
         <button onClick=${() => {
           setMenu(false);
           leave();
@@ -196,9 +210,9 @@ function Squads({ state, players, act, open, setOpen }) {
         ${list.map(
           (p) => html`<div key=${p.id} class="prow">
           <${Avatar} p=${p} size=${52} />
-          <div class="grow"><b>${p.name}</b><small>${[p.overseas && 'Overseas', p.via === 'retained' ? 'Retained' : p.via === 'rtm' ? 'RTM' : ''].filter(Boolean).join(', ')}</small></div>
+          <div class="grow"><b>${p.name}</b><small>${[p.overseas && 'Overseas', p.via === 'retained' ? 'Retained' : p.via === 'rtm' ? 'RTM' : '', p.tradedFrom && `Traded from ${p.tradedFrom}`].filter(Boolean).join(', ')}</small></div>
           <b class="num">${money(p.price)}</b>
-          ${canCancel && p.via !== 'retained' && html`<${Confirm} class="icon" label="Cancel this sale" ask="Sure?" onYes=${() => act('cancel', { playerId: p.id })}><${Icon} name="undo" size=${18} /></${Confirm}>`}
+          ${canCancel && p.via !== 'retained' && !p.trade && html`<${Confirm} class="icon" label="Cancel this sale" ask="Sure?" onYes=${() => act('cancel', { playerId: p.id })}><${Icon} name="undo" size=${18} /></${Confirm}>`}
         </div>`,
         )}
       </section>`

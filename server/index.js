@@ -12,6 +12,7 @@ import { openStore } from './store.js';
 import { exportSession, importSession, readPlayers, PLAYER_HEADERS } from './excel.js';
 import { FRANCHISES, logoUrl } from './seed.js';
 import * as XI from './xi.js';
+import * as T from './trades.js';
 import { AIS, chatPrompt, parseAnswer, rank, RUBRIC, PENALTY_UNLOCKED, SCALE } from './judge.js';
 import { root, loadConfig, loadDotEnv } from './config.js';
 import { sameSecret, issueAdminToken, verifyAdminToken, rateLimiter } from './auth.js';
@@ -267,6 +268,7 @@ export function startServer(options = {}) {
               ...s,
               hostPin: '',
               teams: s.teams.map((x) => ({ ...x, pin: '' })),
+              trades: T.visibleTrades(s, { teamId: t?.teamId ?? t?.team }),
               ...(hidden ? { verdict: undefined } : {}),
               ...(s.verdict ? {} : { xi: undefined }),
             };
@@ -337,7 +339,7 @@ export function startServer(options = {}) {
 
   // ---------- realtime ----------
   function view(s, auth) {
-    const { players, chat, log, hostPin, teams, queue, xi, verdict, ...rest } = s; // chat: only in old saves
+    const { players, chat, log, hostPin, teams, queue, xi, verdict, trades: _trades, ...rest } = s; // chat: only in old saves
     return {
       ...rest,
       // Teams see only their own Playing 12 until the ranking starts; the host sees all (to help a friend).
@@ -349,6 +351,7 @@ export function startServer(options = {}) {
         }),
       ),
       verdict: verdictView(verdict, auth),
+      trades: T.visibleTrades(s, auth),
       me: { teamId: auth.teamId, host: auth.host, name: auth.name },
       hostPin: auth.host ? hostPin : undefined,
       teams: teams.map(({ pin, ...t }) => ({
@@ -357,6 +360,7 @@ export function startServer(options = {}) {
         spent: E.spent(s, t.id),
         left: E.remaining(s, t.id),
         online: online(s.id, t.id),
+        tradesUsed: T.tradesUsed(s, t.id),
       })),
       queueLeft: queue.length,
       currentSet: s.players.find((p) => p.id === s.current?.playerId)?.set || s.sets[s.setIndex]?.id,
@@ -422,8 +426,9 @@ export function startServer(options = {}) {
   };
 
   function commit(s) {
+    T.settleTrades(s);
     store.save(s);
-    if (s.log.at(-1) && ['sold', 'unsold', 'phase', 'host', 'retention'].includes(s.log.at(-1).type)) store.backup(s);
+    if (s.log.at(-1) && ['sold', 'unsold', 'phase', 'host', 'retention', 'trade'].includes(s.log.at(-1).type)) store.backup(s);
     broadcast(s);
   }
 
@@ -533,6 +538,12 @@ export function startServer(options = {}) {
       delete s.verdict;
       E.note(s, 'host', 'Ranking cancelled. Teams can change their Playing 12 again');
     }),
+    'trade.list': mine((s, a, teamId) => T.listPlayer(s, teamId, a)),
+    'trade.offer': mine((s, a, teamId) => T.offerTrade(s, teamId, a)),
+    'trade.answer': mine((s, a, teamId) => T.answerTrade(s, teamId, a)),
+    'trade.withdraw': mine((s, a, teamId) => T.withdrawTrade(s, teamId, a)),
+    'trade.approve': host((s, a) => T.approveTrade(s, a)),
+    'trade.undo': host((s, a) => T.undoTrade(s, a)),
     bid: mine((s, a, teamId) => E.placeBid(s, teamId, a.amount)),
     'rtm.use': mine((s, _a, teamId) => E.rtmUse(s, teamId)),
     'rtm.raise': mine((s, a, teamId) => E.finalBid(s, teamId, a.amount)),

@@ -2089,6 +2089,55 @@ dd.code {
   }
 }
 
+/* ---------- Trades ---------- */
+.notice {
+  width: 100%;
+  padding: 10px 16px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  text-align: center;
+}
+.trades {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.deal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.side small {
+  display: block;
+  color: var(--soft);
+}
+.side .picklist {
+  max-height: 300px;
+  overflow-y: auto;
+  padding-right: 12px;
+}
+@media (max-width: 700px) {
+  .sides.forms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side .picklist {
+    max-height: 210px;
+  }
+}
+
 /* ---------- Playing 12, AI ranking and the rules page ---------- */
 .xi,
 .judge,
