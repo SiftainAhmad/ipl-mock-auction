@@ -17,6 +17,7 @@ real-time systems, security, containers, CI/CD, cloud hosting, DNS/HTTPS and mon
   Right-to-Match with a final raise, and an accelerated round for unsold players.
 - **Playing 12 and AI ranking:** after the auction each team locks a Playing 12 and a captain; ChatGPT, Claude and Gemini score every side by
   phase, naming the players behind each score, and the host publishes the average. Weights, penalties and ties are worked out in code, not by a model.
+- **Trades:** mid-auction deals of players, cash or both. Two teams agree, the host approves, and squads and purses update between players.
 - **Roles:** host controls (pause, sell, skip, undo, move players between sets), team owners and co-owners with PINs, and a read-only TV view.
 - **Crash-safe:** every action is saved in one SQLite transaction. After a restart the auction resumes, paused, at the same bid.
 - **Excel in and out:** export squads, purses and the full log; the same file restores an auction. Player lists can be imported too.
@@ -50,6 +51,7 @@ flowchart LR
 | `server/engine.js` | Auction rules as plain functions (easy to unit test) |
 | `server/index.js` | HTTP API, WebSocket handlers, permissions, rate limits |
 | `server/xi.js`, `server/judge.js` | Playing 12 rules, and the AI ranking of finished squads |
+| `server/trades.js` | Trades between teams: offers, approval, purse changes |
 | `server/store.js` | SQLite persistence and backups |
 | `server/config.js`, `server/auth.js` | Environment config, admin tokens, constant-time checks, rate limiter |
 | `server/excel.js` | Excel export and import |

@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS = {
   squadMin: 18,
   squadMax: 25,
   overseasMax: 8,
-  roleMin: { BAT: 4, BOWL: 4, AR: 2, WK: 1 },
+  roleMin: { BAT: 4, BOWL: 4, AR: 2, WK: 2 },
   bidSeconds: 15,
   firstBidSeconds: 20,
   rtmSeconds: 20,
@@ -36,6 +36,8 @@ export const DEFAULT_SETTINGS = {
   cappedSlabs: [1800, 1400, 1100, 1800, 1400],
   uncappedSlab: 400,
   maxReturns: 1,
+  tradesEnabled: true,
+  tradesMax: 3, // per team
 };
 
 export function money(l) {
@@ -82,7 +84,8 @@ export function note(s, type, text, extra = {}) {
 const team = (s, id) => s.teams.find((t) => t.id === id) || fail('Team not found');
 const player = (s, id) => s.players.find((p) => p.id === id) || fail('Player not found');
 export const squadOf = (s, teamId) => s.players.filter((p) => p.soldTo === teamId);
-export const spent = (s, teamId) => squadOf(s, teamId).reduce((n, p) => n + p.price, 0);
+// What the squad cost. A trade moves players but only the agreed cash, so `tradeAdjust` balances the prices that moved.
+export const spent = (s, teamId) => squadOf(s, teamId).reduce((n, p) => n + p.price, 0) - (team(s, teamId).tradeAdjust || 0);
 export const remaining = (s, teamId) => team(s, teamId).purse - spent(s, teamId);
 
 // ---------- setup ----------
@@ -156,11 +159,12 @@ export function updateSettings(s, patch) {
     maxRetainUncapped: [0, 10],
     uncappedSlab: [0, 100000],
     maxReturns: [0, 10],
+    tradesMax: [0, 20],
   };
   for (const [k, [min, max]] of Object.entries(ranges)) {
     if (patch[k] !== undefined) next[k] = int(patch[k], min, max, k);
   }
-  for (const k of ['autoNext', 'retentionEnabled', 'rtmEnabled']) {
+  for (const k of ['autoNext', 'retentionEnabled', 'rtmEnabled', 'tradesEnabled']) {
     if (patch[k] !== undefined) next[k] = !!patch[k];
   }
   if (patch.roleMin) for (const r of ROLES) next.roleMin[r] = int(patch.roleMin[r] ?? next.roleMin[r], 0, 20, `${r} minimum`);
@@ -471,7 +475,7 @@ export function blockReason(s, teamId, p, amount) {
   return null;
 }
 
-function cheapestBase(s, exceptId) {
+export function cheapestBase(s, exceptId) {
   let min = Infinity;
   for (const p of s.players) if (p.id !== exceptId && (p.status === 'pool' || p.status === 'unsold') && p.base < min) min = p.base;
   return min === Infinity ? 0 : min;
@@ -655,6 +659,7 @@ export function skip(s, now = Date.now()) {
 
 function reverse(s, p) {
   if (!['sold', 'unsold', 'skipped'].includes(p.status)) fail('Nothing to undo for this player');
+  if (p.trade) fail(`${p.name} was traded. Undo the trade first.`);
   if (p.via === 'rtm') team(s, p.soldTo).rtmLeft++;
   Object.assign(p, { status: 'pool', soldTo: null, price: 0, via: undefined });
   if (s.last?.playerId === p.id) s.last = null;

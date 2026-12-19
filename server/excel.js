@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { randomUUID } from 'node:crypto';
 import { squadOf, spent, remaining, RuleError, ROLES, newCode } from './engine.js';
 import { AIS, RUBRIC } from './judge.js';
+import { describe } from './trades.js';
 
 const cr = (l) => +(l / 100).toFixed(2);
 const CHUNK = 30000; // Excel cells hold at most 32767 characters
@@ -100,6 +101,19 @@ export async function exportSession(s) {
       p.img,
     ]),
   );
+
+  const trades = (s.trades || []).filter((t) => t.status === 'done' || t.status === 'undone');
+  if (trades.length)
+    sheet(
+      wb,
+      'Trades',
+      [
+        ['Time', 22],
+        ['Trade', 100],
+        ['Status', 10],
+      ],
+      trades.map((t) => [time(t.doneAt), describe(s, t), t.status === 'done' ? 'Done' : 'Undone']),
+    );
 
   // Only once published, so the file cannot spoil the result.
   const v = s.verdict?.status === 'done' ? s.verdict : null;

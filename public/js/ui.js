@@ -110,6 +110,9 @@ export const setLogos = (franchises) => {
 };
 
 // The IPL mark is white, so only place it on ink or a gradient.
+// The Google Form for feedback. Empty hides the links.
+export const FEEDBACK_URL = '';
+
 export function Brand({ height = 28 }) {
   const [broken, setBroken] = useState(false);
   return broken
