@@ -190,6 +190,39 @@ export const myRtmTurn = (state) => {
   return ((c.stage === 'rtm_offer' || c.stage === 'rtm_match') && c.rtm === me) || (c.stage === 'rtm_raise' && c.bidder === me);
 };
 
+// A one-line view of the live bid for every tab other than the auction itself, so teams can
+// look at squads or upcoming players without missing a bid. Tapping the player opens the auction.
+export function MiniBid({ state, players, act, onOpen }) {
+  const [busy, setBusy] = useState(false);
+  const c = state.current;
+  const left = useCountdown(state.paused ? null : c?.deadline, state.skew);
+  if (state.phase !== 'live' || !c) return null;
+  const p = players.find((x) => x.id === c.playerId);
+  const me = state.teams.find((t) => t.id === state.me.teamId);
+  const leader = state.teams.find((t) => t.id === c.bidder);
+  const bid = async () => {
+    setBusy(true);
+    await act('bid', { amount: state.nextBid });
+    setBusy(false);
+  };
+  let action = null;
+  if (me) {
+    if (state.paused) action = html`<span class="minitag">Paused</span>`;
+    else if (c.stage !== 'bidding') action = html`<button class="btn small" onClick=${onOpen}>RTM</button>`;
+    else if (c.bidder === me.id) action = html`<span class="minitag">You lead</span>`;
+    else if (state.blocked) action = html`<span class="minitag" title=${state.blocked}>Can't bid</span>`;
+    else
+      action = html`<button class="btn small main" disabled=${busy} style=${tint(me)} onClick=${bid}>${busy ? 'Sending…' : `Bid ${money(state.nextBid)}`}</button>`;
+  }
+  return html`<div class="minibid" role="status">
+    <button class="plain miniwho" onClick=${onOpen} aria-label="Open the auction">
+      ${p && html`<${Avatar} p=${p} size=${32} />`}
+      <span><b>${p?.name}</b><small>${leader ? `${leader.short} ${money(c.bid)}` : `Opens at ${money(p?.base || 0)}`}${state.paused ? '' : ` · ${Math.ceil(left)}s`}</small></span>
+    </button>
+    ${action}
+  </div>`;
+}
+
 export function BidBar({ state, players, act }) {
   const [busy, setBusy] = useState(false);
   const c = state.current;
