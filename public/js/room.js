@@ -100,7 +100,7 @@ export function Room({ meta, room, token, leave }) {
       }
       ${tab === 'main' && state.phase === 'accel_select' && html`<${Unsold} state=${state} players=${players} act=${act} />`}
       ${tab === 'main' && state.phase === 'finished' && html`<${Results} state=${state} players=${players} act=${act} token=${token} onPick=${openTeam} />`}
-      ${tab === 'teams' && html`<${Squads} state=${state} players=${players} act=${act} open=${team} setOpen=${setTeam} />`}
+      ${tab === 'teams' && html`<${Squads} state=${state} players=${players} open=${team} setOpen=${setTeam} />`}
       ${tab === 'players' && html`<${PlayersAdmin} room=${room} token=${token} />`}
       ${tab === 'trades' && trading && html`<${Trades} state=${state} players=${players} act=${act} />`}
       ${tab === 'xi' && running && html`<div class="page wide"><${XIPicker} state=${state} players=${players} act=${act} teamId=${state.me.teamId} /></div>`}
@@ -187,12 +187,11 @@ function Summary({ state, players, open, onPick }) {
   </div>`;
 }
 
-function Squads({ state, players, act, open, setOpen }) {
+function Squads({ state, players, open, setOpen }) {
   const t = state.teams.find((x) => x.id === open) || state.teams[0];
   const detail = useRef(null);
   if (!t) return html`<p class="empty">No teams yet.</p>`;
   const q = players.filter((p) => p.soldTo === t.id).sort((a, b) => b.price - a.price);
-  const canCancel = state.me.host && ['live', 'accel_select', 'finished'].includes(state.phase);
   const pick = (id) => {
     setOpen(id);
     setTimeout(() => detail.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
@@ -219,7 +218,6 @@ function Squads({ state, players, act, open, setOpen }) {
           <${Avatar} p=${p} size=${52} />
           <div class="grow"><b>${p.name}</b><small>${[p.overseas && 'Overseas', p.via === 'retained' ? 'Retained' : p.via === 'rtm' ? 'RTM' : '', p.tradedFrom && `Traded from ${p.tradedFrom}`].filter(Boolean).join(', ')}</small></div>
           <b class="num">${money(p.price)}</b>
-          ${canCancel && p.via !== 'retained' && !p.trade && html`<${Confirm} class="icon" label="Cancel this sale" ask="Sure?" onYes=${() => act('cancel', { playerId: p.id })}><${Icon} name="undo" size=${18} /></${Confirm}>`}
         </div>`,
         )}
       </section>`

@@ -150,10 +150,12 @@ test('trade: listings and offers disappear when they stop making sense', () => {
   assert.deepEqual(s.listings, {});
   assert.equal(other.status, 'cancelled');
 
-  // The host cannot cancel the sale of a traded player by accident: the refund would go to the wrong team.
-  assert.throws(() => E.cancelResult(s, id('Axar Patel')), /Undo the trade first/);
+  // A traded player cannot be re-auctioned by accident: the refund would go to the wrong team.
+  s.previous = id('Axar Patel');
+  assert.throws(() => E.reauctionPrevious(s, 0), /Undo the trade first/);
   T.undoTrade(s, { id: sale.id });
-  E.cancelResult(s, id('Axar Patel'));
+  E.reauctionPrevious(s, 0);
+  assert.equal(s.current.playerId, id('Axar Patel'));
 
   const open = T.offerTrade(s, csk.id, { to: mi.id, give: [id('Virat Kohli')], cash: -10 });
   E.updateSettings(s, { tradesEnabled: false });

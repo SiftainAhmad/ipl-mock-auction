@@ -43,7 +43,7 @@ test('bidding: base first, then steps; stale taps and self-outbids are rejected'
   assert.equal(E.tick(s, 60000), true);
   assert.equal(byName(s, 'Virat Kohli').soldTo, a.id);
   assert.equal(E.remaining(s, a.id), 12000 - 200);
-  E.cancelResult(s, byName(s, 'Virat Kohli').id);
+  E.reauctionPrevious(s, 0);
   assert.equal(E.remaining(s, a.id), 12000);
 });
 
