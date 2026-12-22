@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '/vendor/htm.js';
 import { money, ROLE, Avatar, Cutout, Tags, TeamBadge, Brand, Icon, Modal, Confirm, tint, useWide, FEEDBACK_URL } from '/js/ui.js';
-import { PlayerStage, Takeover, TeamStrip, MyLine, BidTrail, BidBar, HostBar, useSounds, myRtmTurn } from '/js/live.js';
+import { PlayerStage, Takeover, TeamStrip, MyLine, BidTrail, BidBar, HostBar, Reauction, useSounds, myRtmTurn } from '/js/live.js';
 import { Lobby, PlayersAdmin, Settings, Retention, Invite } from '/js/setup.js';
 import { isMuted, toggleMute } from '/js/sound.js';
 import { Trades, tradeAlerts } from '/js/trades.js';
@@ -80,7 +80,7 @@ export function Room({ meta, room, token, leave }) {
           ${wide && bidBar}
           <${MyLine} state=${state} players=${players} />
           ${!wide && html`<${TeamStrip} state=${state} players=${players} onPick=${openTeam} />`}
-          <${HostBar} state=${state} act=${act} />
+          <${HostBar} state=${state} players=${players} act=${act} />
         </div>
         ${
           wide &&
@@ -228,6 +228,7 @@ function Unsold({ state, players, act }) {
   const eligible = list.filter((p) => p.returns < state.settings.maxReturns);
   const [picked, setPicked] = useState(new Set());
   const [discount, setDiscount] = useState(0);
+  const [redo, setRedo] = useState(false);
   const flip = (id) =>
     setPicked((s) => {
       const n = new Set(s);
@@ -249,7 +250,9 @@ function Unsold({ state, players, act }) {
       <div class="row">
         <button class="btn main grow" disabled=${!picked.size} onClick=${() => act('accel', { ids: [...picked], discount: Number(discount) })}>Start accelerated round${picked.size ? `, ${picked.size} players` : ''}</button>
         <${Confirm} class="btn danger" onYes=${() => act('finish')}>Finish</${Confirm}>
-      </div></div>`
+      </div>
+      ${state.previous && html`<button class="btn small" onClick=${() => setRedo(true)}>Re-auction the last player</button>`}
+      ${redo && html`<${Reauction} state=${state} players=${players} act=${act} onClose=${() => setRedo(false)} />`}</div>`
     }
     ${list.map((p) => {
       const ok = p.returns < state.settings.maxReturns;

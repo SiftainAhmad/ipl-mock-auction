@@ -52,7 +52,7 @@ test('RTM: keeping the price, matching it, and undoing the sale returns the card
   assert.equal(owner(s, 'Shivam Dube'), csk.id);
   assert.equal(byName(s, 'Shivam Dube').price, 200);
   assert.equal(csk.rtmLeft, 5);
-  E.undoLast(s, 0);
+  E.reauctionPrevious(s, 0);
   assert.equal(csk.rtmLeft, 6);
   assert.equal(owner(s, 'Shivam Dube'), null);
   assert.equal(s.current.playerId, byName(s, 'Shivam Dube').id);
@@ -148,33 +148,59 @@ test('RTM cards reach a team that never touched the retention screen', () => {
   );
 });
 
-test('skip and undo, with and without the next player already on the block', () => {
+test('re-auction: restart the current player, or bring back the previous one', () => {
   const { s, mi, rcb } = rtmSetup();
-  block(s, 'Virat Kohli');
-  const kohli = byName(s, 'Virat Kohli');
-  E.placeBid(s, mi.id, 200, 0);
-  E.skip(s, 0);
-  assert.equal(kohli.status, 'skipped');
-  assert.equal(E.remaining(s, mi.id), 12000, 'dropped bids cost nothing');
-  E.undoLast(s, 0);
+  block(s, 'Sunil Narine');
+  const kohli = byName(s, 'Sunil Narine');
+  E.placeBid(s, mi.id, E.nextBid(s), 0);
+  E.placeBid(s, rcb.id, E.nextBid(s), 0);
+  E.reauctionCurrent(s, 0);
   assert.equal(s.current.playerId, kohli.id);
-  assert.equal(s.current.bidder, null);
+  assert.deepEqual([s.current.bid, s.current.bidder, s.current.history.length], [0, null, 0], 'starts again from base');
+  assert.ok(s.paused, 'waits for the host to resume');
+  E.resume(s, 0);
 
-  E.skip(s, 0);
+  // Sold, then the next player draws bids: bring the sold one back.
+  E.placeBid(s, mi.id, E.nextBid(s), 0);
+  E.hammer(s, 0);
+  assert.equal(kohli.soldTo, mi.id);
   E.nextPlayer(s, 0);
   const next = s.current.playerId;
-  E.undoLast(s, 0);
-  assert.equal(s.current.playerId, kohli.id, 'skipped player comes straight back');
-  assert.equal(s.queue[0], next, 'the other one waits');
+  E.placeBid(s, rcb.id, E.nextBid(s), 0);
+  E.reauctionPrevious(s, 0);
+  assert.equal(s.current.playerId, kohli.id);
+  assert.equal(kohli.status, 'pool');
+  assert.equal(E.remaining(s, mi.id), 12000, 'the money goes back');
+  assert.equal(s.queue[0], next, 'the interrupted player comes up next');
+  assert.ok(s.paused);
+  assert.throws(() => E.reauctionPrevious(s, 0), /No previous player/, 'only one step back');
 
+  // Skipped and unsold players come back the same way.
+  E.resume(s, 0);
   E.skip(s, 0);
   E.nextPlayer(s, 0);
-  E.placeBid(s, rcb.id, E.nextBid(s), 0);
-  const running = s.current.playerId;
-  E.bringBack(s, kohli.id, 0);
-  assert.equal(s.current.playerId, running, 'a live bid is not interrupted');
-  assert.equal(s.queue[0], kohli.id);
-  assert.equal(kohli.status, 'pool');
+  assert.equal(s.current.playerId, next);
+  E.reauctionPrevious(s, 0);
+  assert.equal(s.current.playerId, kohli.id);
+  assert.equal(s.queue[0], next);
+});
+
+test('re-auction after the last set, and old saves keep their last result', () => {
+  const s = E.createSession({ teams: ['CSK', 'MI'] });
+  E.selectPool(s, [byName(s, 'Virat Kohli').id]);
+  E.startAuction(s);
+  E.nextPlayer(s, 0);
+  E.hammer(s, 0);
+  E.nextPlayer(s, 0);
+  assert.equal(s.phase, 'accel_select');
+  E.reauctionPrevious(s, 0);
+  assert.equal(s.phase, 'live');
+  assert.equal(s.current.playerId, byName(s, 'Virat Kohli').id);
+
+  const old = { phase: 'live', sets: [], undo: { playerId: 'p9', type: 'sale' } };
+  E.upgrade(old);
+  assert.equal(old.previous, 'p9');
+  assert.equal(old.undo, undefined);
 });
 
 test('sets always run in the fixed order, and every player comes up exactly once', () => {

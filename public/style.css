@@ -2468,3 +2468,14 @@ dd.code {
   color: var(--soft);
   margin-bottom: 8px;
 }
+
+/* Re-auction choices */
+.choice {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.choice small {
+  color: var(--soft);
+}

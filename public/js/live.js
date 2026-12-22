@@ -243,12 +243,12 @@ function FinalBid({ state, me, run, busy }) {
     </div></div>`;
 }
 
-export function HostBar({ state, act }) {
+export function HostBar({ state, players, act }) {
   const [more, setMore] = useState(false);
+  const [redo, setRedo] = useState(false);
   if (!state.me.host || state.phase !== 'live') return null;
   const c = state.current;
   const bids = c?.stage === 'bidding' && c.history.length > 0;
-  const undoLabel = bids ? 'Undo bid' : { sale: 'Undo sale', unsold: 'Undo unsold', skip: 'Undo skip' }[state.undo?.type];
   const busy = bids || (c && c.stage !== 'bidding');
   // Colour follows meaning: go moves the auction on, hold delays, stop ends without a sale, back reverses.
   const tool = (kind, label, onClick, disabled) =>
@@ -265,7 +265,8 @@ export function HostBar({ state, act }) {
         ? html`<${Confirm} class="tool hold" ask="Drop bids?" onYes=${() => act('skip')}>Skip</${Confirm}>`
         : tool('hold', 'Skip', () => act('skip'), !c)
     }
-    ${tool('back', undoLabel || 'Undo', () => act('undo'), !undoLabel)}
+    ${tool('back', 'Re-auction', () => setRedo(true), !c && !state.previous)}
+    ${redo && html`<${Reauction} state=${state} players=${players} act=${act} onClose=${() => setRedo(false)} />`}
     ${tool('more', 'More', () => setMore(true))}
     ${
       more &&
@@ -277,6 +278,47 @@ export function HostBar({ state, act }) {
     </${Modal}>`
     }
   </div>`;
+}
+
+// The host's way out when a bid, RTM or raise went wrong for someone: start the current player
+// again, or bring back the one before. Both pause the auction until the host resumes.
+export function Reauction({ state, players, act, onClose }) {
+  const c = state.current;
+  const byId = (id) => players.find((p) => p.id === id);
+  const now = c && byId(c.playerId);
+  const prev = state.previous && byId(state.previous);
+  const last = c?.stage === 'bidding' && c.history.at(-1);
+  const lastTeam = last && state.teams.find((t) => t.id === last.teamId);
+  const owner = prev && state.teams.find((t) => t.id === prev.soldTo);
+  const was = !prev
+    ? ''
+    : prev.status === 'sold'
+      ? `sold to ${owner?.short} for ${money(prev.price)}. The sale is cancelled and ${owner?.short} get the money back${prev.via === 'rtm' ? ' and their RTM card' : ''}.`
+      : prev.status === 'unsold'
+        ? 'unsold.'
+        : 'skipped.';
+  const run = async (type) => (await act(type)) && onClose();
+  return html`<${Modal} title="Re-auction" onClose=${onClose}>
+    <div class="stack">
+      <p class="muted">Use this when someone could not bid, use RTM or raise. The auction pauses; press Resume when everyone is ready.</p>
+      ${
+        now &&
+        html`<div class="choice"><b>Start ${now.name} again</b><small>Bids so far are dropped and bidding reopens at ${money(now.base)}.</small>
+        <${Confirm} class="btn main block" ask="Restart ${now.name}?" onYes=${() => run('reauction.current')}>Restart ${now.name}</${Confirm}></div>`
+      }
+      ${
+        prev &&
+        html`<div class="choice"><b>Bring back ${prev.name}</b><small>Was ${was} Bidding reopens at ${money(prev.base)}${now ? `, and ${now.name} waits to come up next` : ''}.</small>
+        <${Confirm} class="btn main block" ask="Bring back ${prev.name}?" onYes=${() => run('reauction.previous')}>Bring back ${prev.name}</${Confirm}></div>`
+      }
+      ${
+        last &&
+        html`<div class="choice"><b>Only remove the last bid</b><small>${lastTeam?.short} at ${money(last.amount)}. Bidding carries on.</small>
+        <button class="btn block" onClick=${() => run('bid.undo')}>Remove ${lastTeam?.short}'s bid</button></div>`
+      }
+      ${!now && !prev && html`<p class="empty">Nothing to re-auction yet.</p>`}
+    </div>
+  </${Modal}>`;
 }
 
 // Who is coming up in this set, and every other set.

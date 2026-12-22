@@ -476,7 +476,9 @@ export function startServer(options = {}) {
     }),
     hammer: host((s) => E.hammer(s)),
     skip: host((s) => E.skip(s)),
-    undo: host((s) => E.undoLast(s)),
+    'reauction.current': host((s) => E.reauctionCurrent(s)),
+    'reauction.previous': host((s) => E.reauctionPrevious(s)),
+    'bid.undo': host((s) => E.undoBid(s)),
     bringBack: host((s, a) => E.bringBack(s, a.playerId)),
     cancel: host((s, a) => {
       XI.resetAfterSquadChange(s);

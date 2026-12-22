@@ -276,6 +276,11 @@ export function selectPool(s, ids) {
 
 // Auctions saved before the order was fixed get it too, unless they have already started.
 export function upgrade(s) {
+  // The old one-step Undo remembered the last result as s.undo; Re-auction calls it s.previous.
+  if (s.undo) {
+    s.previous ??= s.undo.playerId;
+    delete s.undo;
+  }
   if (['lobby', 'retention'].includes(s.phase)) s.sets = orderSets(s.sets);
 }
 
@@ -471,7 +476,6 @@ export function placeBid(s, teamId, amount, now = Date.now()) {
   if (amount !== price) fail('The price moved. Tap again.');
   const reason = blockReason(s, teamId, player(s, c.playerId), price);
   if (reason) fail(reason);
-  s.undo = null;
   c.history.push({ teamId, amount: price, at: now });
   c.bid = price;
   c.bidder = teamId;
@@ -595,7 +599,7 @@ function sell(s, teamId, price, via, now) {
   const p = player(s, s.current.playerId);
   Object.assign(p, { status: 'sold', soldTo: teamId, price, via });
   s.last = { playerId: p.id, result: 'sold', teamId, price, via, at: now };
-  s.undo = { playerId: p.id, type: 'sale' };
+  s.previous = p.id;
   note(s, 'sold', `SOLD: ${p.name} to ${team(s, teamId).name} for ${money(price)}${via === 'rtm' ? ' (RTM)' : ''}`, {
     teamId,
     playerId: p.id,
@@ -608,7 +612,7 @@ function unsold(s, now) {
   const p = player(s, s.current.playerId);
   p.status = 'unsold';
   s.last = { playerId: p.id, result: 'unsold', at: now };
-  s.undo = { playerId: p.id, type: 'unsold' };
+  s.previous = p.id;
   note(s, 'unsold', `UNSOLD: ${p.name}`, { playerId: p.id });
   clearBlock(s, now);
 }
@@ -626,7 +630,7 @@ export function skip(s, now = Date.now()) {
   const p = player(s, s.current.playerId);
   p.status = 'skipped';
   s.last = { playerId: p.id, result: 'skipped', at: now };
-  s.undo = { playerId: p.id, type: 'skip' };
+  s.previous = p.id;
   note(s, 'host', `Skipped: ${p.name}`, { playerId: p.id });
   clearBlock(s, now);
 }
@@ -637,7 +641,7 @@ function reverse(s, p) {
   if (p.via === 'rtm') team(s, p.soldTo).rtmLeft++;
   Object.assign(p, { status: 'pool', soldTo: null, price: 0, via: undefined });
   if (s.last?.playerId === p.id) s.last = null;
-  if (s.undo?.playerId === p.id) s.undo = null;
+  if (s.previous === p.id) s.previous = null;
   s.queue = s.queue.filter((id) => id !== p.id);
   touch(s);
 }
@@ -676,14 +680,34 @@ export function cancelResult(s, playerId) {
   }
 }
 
-// One "Undo" button: the last bid if there is one, otherwise the last sale, unsold or skip.
-export function undoLast(s, now = Date.now()) {
+// Re-auction, for when a bid or RTM went wrong for someone. Both choices leave the auction
+// paused, so the host resumes once everyone is ready.
+function pauseFresh(s, now) {
+  if (s.paused) s.current.remaining = s.settings.firstBidSeconds * 1000;
+  else pause(s, now);
+}
+
+// Starts the player on the block again from the base price. Bids and any RTM step are dropped.
+export function reauctionCurrent(s, now = Date.now()) {
   requirePhase(s, 'live');
-  if (s.current?.history.length && s.current.stage === 'bidding') return undoBid(s, now);
-  if (!s.undo) fail('Nothing to undo');
-  const { playerId, type } = s.undo;
-  if (type !== 'skip') pause(s, now); // give the host a moment before bidding reopens
-  bringBack(s, playerId, now);
+  const c = s.current || fail('No player on the block');
+  const p = player(s, c.playerId);
+  note(s, 'host', `Re-auction: ${p.name} starts again from ${money(p.base)}`, { playerId: p.id });
+  putOnBlock(s, p.id, now);
+  pauseFresh(s, now);
+}
+
+// Cancels the previous player's sale, unsold or skip (money and RTM card back) and puts them on
+// the block from the base price. Whoever was on the block waits at the front of the queue.
+export function reauctionPrevious(s, now = Date.now()) {
+  requirePhase(s, 'live', 'accel_select');
+  const p = player(s, s.previous || fail('No previous player to bring back'));
+  reverse(s, p);
+  if (s.current) s.queue.unshift(s.current.playerId);
+  s.phase = 'live';
+  note(s, 'host', `Re-auction: ${p.name} is back from ${money(p.base)}`, { playerId: p.id });
+  putOnBlock(s, p.id, now);
+  pauseFresh(s, now);
 }
 
 // Brings chosen unsold players back in an accelerated round.
