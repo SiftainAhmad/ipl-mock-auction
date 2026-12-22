@@ -391,3 +391,58 @@ test('accelerated prices: rounded to 5 lakh under 1 crore, 10 lakh above, never 
   assert.equal(E.accelPrice(1250, 2), 940, '937.5 rounds to 940');
   assert.equal(E.accelPrice(1250, 3), 630, '625 rounds to 630');
 });
+
+test('votes: one "no" cancels; when all agree it waits for the bid, then opens accelerated picks', () => {
+  const s = E.createSession({ teams: ['CSK', 'MI', 'RCB'] });
+  E.startAuction(s);
+  E.nextPlayer(s, 0);
+  const [csk, mi, rcb] = s.teams;
+  assert.throws(() => E.proposeVote(s, 'accel', [], 0), /No team has joined/);
+  E.proposeVote(s, 'accel', [csk.id, mi.id], 0); // RCB never joined, so it does not vote
+  assert.throws(() => E.proposeVote(s, 'finish', [csk.id], 0), /already running/);
+  assert.throws(() => E.castVote(s, rcb.id, true), /not part of this vote/);
+  E.castVote(s, csk.id, true);
+  E.castVote(s, mi.id, false);
+  assert.equal(s.vote, null, 'one no cancels it');
+  assert.equal(s.phase, 'live');
+
+  E.proposeVote(s, 'accel', [csk.id, mi.id], 0);
+  E.placeBid(s, mi.id, E.nextBid(s), 0);
+  E.castVote(s, csk.id, true);
+  E.castVote(s, mi.id, true);
+  assert.equal(s.phase, 'live', 'a bid in progress is never cut short');
+  E.hammer(s, 0);
+  assert.equal(E.tick(s, 1), true);
+  assert.equal(s.phase, 'accel_select');
+  const later = s.players.find((p) => p.set === 'bowl3');
+  assert.ok(E.canReturn(later), 'players from sets that never came up can be picked');
+  E.pickAccelerated(s, csk.id, [later.id]);
+  E.startAccelerated(s, 0);
+  E.nextPlayer(s, 0);
+  assert.equal(s.current.playerId, later.id);
+  E.hammer(s, 0);
+  E.nextPlayer(s, 0);
+  assert.equal(s.phase, 'accel_select', 'the old sets do not restart after the round');
+  assert.ok(
+    s.players.some((p) => p.status === 'pool' && p.set === 'bowl3'),
+    'the rest stay in the pick list',
+  );
+});
+
+test('votes: the host may go ahead after 2 minutes; finishing works from any stage', () => {
+  const s = E.createSession({ teams: ['CSK', 'MI'] });
+  E.startAuction(s);
+  E.nextPlayer(s, 0);
+  const [csk, mi] = s.teams;
+  E.proposeVote(s, 'finish', [csk.id, mi.id], 0);
+  E.castVote(s, csk.id, true);
+  assert.throws(() => E.forceVote(s, 60000), /Wait 60 s more/);
+  E.forceVote(s, E.VOTE_WAIT);
+  assert.equal(s.phase, 'finished', 'an unbid player on the block simply goes back');
+  assert.equal(s.current, null);
+  E.reopen(s);
+  E.proposeVote(s, 'finish', [csk.id], 0);
+  E.cancelVote(s);
+  assert.equal(s.vote, null);
+  assert.throws(() => E.proposeVote(s, 'accel', [csk.id], 0), /Not allowed/, 'already in the accelerated stage');
+});

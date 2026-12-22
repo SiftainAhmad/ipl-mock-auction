@@ -536,7 +536,11 @@ export function startServer(options = {}) {
       E.startAccelerated(s);
       E.nextPlayer(s);
     }),
-    finish: host((s) => E.finish(s)),
+    // Finishing, or starting the accelerated rounds early, goes to a vote of every team that has joined.
+    'vote.propose': host((s, a) => E.proposeVote(s, a.kind, store.joinedTeams(s.id))),
+    'vote.cast': mine((s, a, teamId) => E.castVote(s, teamId, !!a.agree)),
+    'vote.force': host((s) => E.forceVote(s)),
+    'vote.cancel': host((s) => E.cancelVote(s)),
     reopen: host((s) => {
       XI.resetAfterSquadChange(s);
       E.reopen(s);

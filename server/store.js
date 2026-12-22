@@ -44,6 +44,12 @@ export function openStore(dir) {
     token: (t) => db.prepare('SELECT * FROM tokens WHERE token = ?').get(String(t || '')),
     addToken: (t, session, teamId, name, host) =>
       db.prepare('INSERT INTO tokens VALUES (?, ?, ?, ?, ?)').run(t, session, teamId, name, host ? 1 : 0),
+    // Teams somebody has joined, for votes (a team nobody ever opened cannot vote).
+    joinedTeams: (session) =>
+      db
+        .prepare('SELECT DISTINCT team FROM tokens WHERE session = ? AND team IS NOT NULL')
+        .all(session)
+        .map((r) => r.team),
     dropTeamTokens: (session, teamId) => db.prepare('DELETE FROM tokens WHERE session = ? AND team = ?').run(session, teamId),
     // Usage analytics (see analytics.js). Never allowed to break the game, so failures are only logged.
     event(e) {

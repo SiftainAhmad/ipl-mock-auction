@@ -2601,3 +2601,15 @@ dd.code {
   color: var(--green);
   font-weight: 700;
 }
+
+/* A team vote, shown on every tab */
+.votebar {
+  padding: 10px 14px;
+  background: var(--sheet);
+  border-bottom: 2px solid var(--ink);
+  display: grid;
+  gap: 6px;
+}
+.votebar p {
+  margin: 0;
+}
