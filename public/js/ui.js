@@ -199,8 +199,7 @@ export function MoveSet({ p, state, act, label }) {
     ${label && html`<option value="">${label}</option>`}
     ${state.sets.filter((s) => !label || s.id !== p.set).map((s) => html`<option key=${s.id} value=${s.id}>${s.name}</option>`)}</select>`;
 }
-export const canMove = (p, state) =>
-  state.me.host && !p.soldTo && p.id !== state.current?.playerId && ['pool', 'skipped', 'unsold'].includes(p.status);
+export const canMove = (p, state) => state.me.host && ['lobby', 'retention'].includes(state.phase) && p.status === 'pool';
 
 export function Modal({ title, onClose, children, wide }) {
   useEffect(() => {

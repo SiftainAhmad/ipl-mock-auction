@@ -298,8 +298,9 @@ export function startServer(options = {}) {
     const t = bearer(req);
     if (!t?.host) return res.status(403).json({ error: 'Host only' });
     try {
-      const rows = await readPlayers(req.body);
       const s = sessions.get(t.session);
+      if (!['lobby', 'retention'].includes(s.phase)) throw new E.RuleError('Players and sets are locked once the auction starts');
+      const rows = await readPlayers(req.body);
       const draft = structuredClone(s); // all rows or none
       const yes = (v, fallback) => (v === '' ? fallback : /^(y|yes|true|1)$/i.test(v));
       let added = 0;

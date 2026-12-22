@@ -190,7 +190,13 @@ const touch = (s) => {
   s.playersRev++;
 };
 
+// Players and sets are frozen once the auction starts, so no set can be emptied by a stray tap.
+function requireSetup(s) {
+  if (!['lobby', 'retention'].includes(s.phase)) fail('Players and sets are locked once the auction starts');
+}
+
 export function savePlayer(s, data) {
+  requireSetup(s);
   const fields = {};
   if (data.name !== undefined) fields.name = String(data.name).trim().slice(0, 60) || fail('Name is required');
   if (data.role !== undefined) fields.role = ROLES.includes(data.role) ? data.role : fail('Role must be BAT, BOWL, AR or WK');
@@ -208,9 +214,7 @@ export function savePlayer(s, data) {
   let p;
   if (data.id) {
     p = player(s, data.id);
-    const moved = fields.set !== undefined && fields.set !== p.set;
     Object.assign(p, fields);
-    if (moved) requeue(s, p);
   } else {
     if (!fields.name) fail('Name is required');
     const n = Math.max(0, ...s.players.map((x) => Number(x.id.slice(1)) || 0)) + 1;
@@ -230,20 +234,13 @@ export function savePlayer(s, data) {
       returns: 0,
     };
     s.players.push(p);
-    if (s.sets[s.setIndex]?.id === p.set) s.queue.push(p.id);
   }
   touch(s);
   return p;
 }
 
-// After a move between sets: leave the running set's queue, or join it at a random place.
-function requeue(s, p) {
-  if (s.phase !== 'live' || s.current?.playerId === p.id) return;
-  s.queue = s.queue.filter((id) => id !== p.id);
-  if (p.status === 'pool' && s.sets[s.setIndex]?.id === p.set) s.queue.splice(randomInt(s.queue.length + 1), 0, p.id);
-}
-
 export function deletePlayer(s, id) {
+  requireSetup(s);
   const p = player(s, id);
   if (s.current?.playerId === id) fail('This player is on the block');
   if (p.soldTo) fail('Cancel the sale before deleting this player');
@@ -253,6 +250,7 @@ export function deletePlayer(s, id) {
 }
 
 export function bulkPlayers(s, { ids, set, base, status }) {
+  requireSetup(s);
   for (const id of ids) {
     const p = player(s, id);
     if (set !== undefined || base !== undefined) savePlayer(s, { id, set, base });

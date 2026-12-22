@@ -191,7 +191,8 @@ function PoolPicker({ state, players, act, onClose }) {
 
 export function PlayersAdmin({ room, token }) {
   const { state, players, act } = room;
-  const host = state.me.host;
+  // The host edits players only before the auction starts; after that the list is read-only.
+  const host = state.me.host && ['lobby', 'retention'].includes(state.phase);
   const [q, setQ] = useState('');
   const [f, setF] = useState({ set: '', role: '', status: '' });
   const [pool, setPool] = useState(false);
@@ -243,7 +244,7 @@ export function PlayersAdmin({ room, token }) {
       ${
         host &&
         html`<div class="row">
-        ${['lobby', 'retention'].includes(state.phase) && html`<button class="btn main" onClick=${() => setPool(true)}>Choose players</button>`}
+        <button class="btn main" onClick=${() => setPool(true)}>Choose players</button>
         <button class="btn" onClick=${() => setManage(true)}>Manage</button>
       </div>`
       }</div>
