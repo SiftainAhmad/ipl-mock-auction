@@ -226,54 +226,93 @@ function Squads({ state, players, act, open, setOpen }) {
   </div>`;
 }
 
+// Same rule as the server (engine.js accelPrice): full base, then 75%, then 50%, rounded to
+// 5 lakh below 1 crore and 10 lakh above, never under 20 lakh.
+const share = (round) => (round <= 1 ? 1 : round === 2 ? 0.75 : 0.5);
+function accelPrice(base, round) {
+  const raw = base * share(round);
+  return Math.min(base, Math.max(20, Math.round(raw / (raw < 100 ? 5 : 10)) * (raw < 100 ? 5 : 10)));
+}
+
+// After every set: each team ticks who it wants back. Picks are private; the round brings back
+// everyone that any team picked. Listed in set order so stars are at the top.
 function Unsold({ state, players, act }) {
-  const list = players.filter((p) => p.status === 'unsold');
-  const skipped = players.filter((p) => p.status === 'skipped');
-  const eligible = list.filter((p) => p.returns < state.settings.maxReturns);
-  const [picked, setPicked] = useState(new Set());
-  const [discount, setDiscount] = useState(0);
+  const a = state.accel || { round: 0, picked: [], mine: null };
+  const next = a.round + 1;
+  const me = state.teams.find((t) => t.id === state.me.teamId);
+  const saved = (a.mine || []).join();
+  const [picked, setPicked] = useState(() => new Set(a.mine || []));
+  const [q, setQ] = useState('');
+  const [role, setRole] = useState('');
   const [redo, setRedo] = useState(false);
+  useEffect(() => setPicked(new Set(a.mine || [])), [a.round, saved]);
   const flip = (id) =>
     setPicked((s) => {
       const n = new Set(s);
       n.has(id) ? n.delete(id) : n.add(id);
       return n;
     });
-  return html`<div class="page">
-    <h1>Unsold players</h1>
-    ${!state.me.host && html`<p class="muted">The host is choosing who comes back. Tell them who you want!</p>`}
-    ${!list.length && html`<p class="empty">Nobody is unsold.</p>`}
+  const home = (p) => p.home?.set || p.set;
+  const order = new Map(state.sets.map((x, i) => [x.id, i]));
+  const back = players
+    .filter((p) => p.status === 'unsold' || p.status === 'skipped')
+    .sort(
+      (x, y) =>
+        (order.get(home(x)) ?? 1e9) - (order.get(home(y)) ?? 1e9) ||
+        (y.home?.base || y.base) - (x.home?.base || x.base) ||
+        x.name.localeCompare(y.name),
+    );
+  const shown = back.filter((p) => (!q || p.name.toLowerCase().includes(q.toLowerCase())) && (!role || p.role === role));
+  const groups = Map.groupBy(shown, home);
+  const changed = [...picked].sort().join() !== [...(a.mine || [])].sort().join();
+  const pct = Math.round(share(next) * 100);
+
+  return html`<div class="page accel">
+    <h1>Accelerated round ${next}</h1>
+    <p class="muted">Prices this round: <b>${pct === 100 ? 'full base price' : `${pct}% of base`}</b>, rounded to 5 lakh under ₹1 Cr and 10 lakh above, never under ₹20 L. Rounds can run as many times as you like.</p>
+    <div class="picked" aria-label="Teams that have picked">${state.teams.map(
+      (t) =>
+        html`<span key=${t.id} class="chip ${a.picked.includes(t.id) ? 'done' : ''}">${a.picked.includes(t.id) ? '✓ ' : ''}${t.short}</span>`,
+    )}<small>${a.picked.length} of ${state.teams.length} teams have picked</small></div>
     ${
       state.me.host &&
       html`<div class="actions">
-      <div class="row wrap between">
-        <button class="btn small" onClick=${() => setPicked(new Set(eligible.map((p) => p.id)))}>Select all ${eligible.length}</button>
-        ${picked.size > 0 && html`<button class="btn small" onClick=${() => setPicked(new Set())}>Clear</button>`}
-        <label class="inline">Cut base price by <input type="number" min="0" max="90" value=${discount} onInput=${(e) => setDiscount(e.target.value)} />%</label>
-      </div>
       <div class="row">
-        <button class="btn main grow" disabled=${!picked.size} onClick=${() => act('accel', { ids: [...picked], discount: Number(discount) })}>Start accelerated round${picked.size ? `, ${picked.size} players` : ''}</button>
+        <button class="btn main grow" disabled=${!a.total} onClick=${() => act('accel')}>${a.total ? `Start round ${next}, ${a.total} players` : 'Waiting for picks'}</button>
         <${Confirm} class="btn danger" onYes=${() => act('finish')}>Finish</${Confirm}>
       </div>
       ${state.previous && html`<button class="btn small" onClick=${() => setRedo(true)}>Re-auction the last player</button>`}
       ${redo && html`<${Reauction} state=${state} players=${players} act=${act} onClose=${() => setRedo(false)} />`}</div>`
     }
-    ${list.map((p) => {
-      const ok = p.returns < state.settings.maxReturns;
-      return html`<label key=${p.id} class="prow ${ok ? '' : 'off'}">
-        ${state.me.host && html`<input type="checkbox" disabled=${!ok} checked=${picked.has(p.id)} onChange=${() => flip(p.id)} />`}
-        <${Avatar} p=${p} />
-        <div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
-        <div class="right"><b>${money(p.base)}</b>${!ok && html`<small>No more returns</small>`}</div>
-      </label>`;
-    })}
-    ${skipped.length > 0 && html`<h3>Skipped</h3>`}
-    ${skipped.map(
-      (p) => html`<div key=${p.id} class="prow">
-      <${Avatar} p=${p} /><div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div><b>${money(p.base)}</b>
-      ${state.me.host && html`<button class="btn small main" onClick=${() => act('bringBack', { playerId: p.id })}>Bring back</button>`}
-    </div>`,
+    ${me && html`<p>Tick the players <b>${me.short}</b> want back. Nobody else sees your ticks; the round brings back everyone any team picked.</p>`}
+    ${!back.length && html`<p class="empty">Nobody is unsold or skipped.</p>`}
+    ${
+      back.length > 0 &&
+      html`<div class="row wrap"><input type="search" class="grow" placeholder="Search a player" value=${q} onInput=${(e) => setQ(e.target.value)} />
+      <select aria-label="Role" value=${role} onChange=${(e) => setRole(e.target.value)}><option value="">All roles</option>${Object.entries(ROLE).map(([k, v]) => html`<option key=${k} value=${k}>${v}</option>`)}</select></div>`
+    }
+    ${[...groups].map(
+      ([
+        set,
+        list,
+      ]) => html`<section key=${set}><h3>${state.sets.find((x) => x.id === set)?.name || 'Other'} <i class="muted">${list.length}</i></h3>
+      ${list.map((p) => {
+        const was = p.home?.base || p.base;
+        const now = accelPrice(was, next);
+        return html`<label key=${p.id} class="prow">
+          ${me && html`<input type="checkbox" checked=${picked.has(p.id)} onChange=${() => flip(p.id)} />`}
+          <${Avatar} p=${p} />
+          <div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
+          <div class="right"><b>${money(now)}</b>${now !== was ? html`<small><s>${money(was)}</s></small>` : html`<small>${p.status}</small>`}</div>
+        </label>`;
+      })}</section>`,
     )}
+    ${
+      me &&
+      back.length > 0 &&
+      html`<div class="savebar"><button class="btn main block big" disabled=${!changed && a.mine} onClick=${() => act('accel.pick', { ids: [...picked] })}>
+        ${!changed && a.mine ? `Saved: ${picked.size} player${picked.size === 1 ? '' : 's'}` : `Save my picks (${picked.size})`}</button></div>`
+    }
   </div>`;
 }
 

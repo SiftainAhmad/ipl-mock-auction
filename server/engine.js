@@ -35,7 +35,6 @@ export const DEFAULT_SETTINGS = {
   maxRetainUncapped: 2,
   cappedSlabs: [1800, 1400, 1100, 1800, 1400],
   uncappedSlab: 400,
-  maxReturns: 1,
   tradesEnabled: true,
   tradesMax: 3, // per team
 };
@@ -158,7 +157,6 @@ export function updateSettings(s, patch) {
     maxRetainCapped: [0, 10],
     maxRetainUncapped: [0, 10],
     uncappedSlab: [0, 100000],
-    maxReturns: [0, 10],
     tradesMax: [0, 20],
   };
   for (const [k, [min, max]] of Object.entries(ranges)) {
@@ -402,8 +400,8 @@ export function nextPlayer(s, now = Date.now()) {
   s.last = null;
   const id = s.queue.shift();
   if (!id) {
-    s.phase = 'accel_select';
-    note(s, 'phase', 'All sets are done. Choose unsold players for the accelerated round, or finish.');
+    openPicks(s);
+    note(s, 'phase', 'All sets are done. Every team can now pick unsold players for an accelerated round.');
     return;
   }
   putOnBlock(s, id, now);
@@ -646,26 +644,6 @@ function reverse(s, p) {
   touch(s);
 }
 
-// Puts a sold, unsold or skipped player back. They go on the block at once if nobody has
-// bid on the current player, otherwise they are next in line.
-export function bringBack(s, playerId, now = Date.now()) {
-  requirePhase(s, 'live', 'accel_select');
-  const p = player(s, playerId);
-  reverse(s, p);
-  note(s, 'host', `Host brought ${p.name} back`);
-  if (s.phase === 'accel_select') {
-    s.phase = 'live';
-    s.paused = false;
-  }
-  const c = s.current;
-  if (c && (c.history.length || c.stage !== 'bidding')) {
-    s.queue.unshift(p.id);
-    return;
-  }
-  if (c) s.queue.unshift(c.playerId);
-  putOnBlock(s, p.id, now);
-}
-
 // Cancels a result from the squad list: the player waits at the front of the queue.
 export function cancelResult(s, playerId) {
   requirePhase(s, 'live', 'accel_select', 'finished');
@@ -710,27 +688,62 @@ export function reauctionPrevious(s, now = Date.now()) {
   pauseFresh(s, now);
 }
 
-// Brings chosen unsold players back in an accelerated round.
-export function startAccelerated(s, { ids, discount = 0 }) {
-  requirePhase(s, 'accel_select', 'live');
-  if (s.current) fail('Finish the current player first');
-  const picks = ids.map((id) => player(s, id)).filter((p) => p.status === 'unsold' && p.returns < s.settings.maxReturns);
-  if (!picks.length) fail('None of those players can return');
-  const pct = int(discount, 0, 90, 'Discount');
-  let set = s.sets.find((x) => x.id === 'accel');
-  if (!set) s.sets.push((set = { id: 'accel', name: 'Accelerated' }));
+// ---------- accelerated rounds ----------
+// Once every set has been visited, each team ticks the unsold and skipped players it wants back.
+// The host starts a round with everyone's ticks combined; rounds repeat as often as needed.
+// Prices fall by round: full base, then 75%, then 50% from the third round on.
+
+export const accelShare = (round) => (round <= 1 ? 1 : round === 2 ? 0.75 : 0.5);
+
+// Rounded to 5 lakh below 1 crore and 10 lakh above, never under 20 lakh (or the player's own base).
+export function accelPrice(base, round) {
+  const raw = base * accelShare(round);
+  const step = raw < 100 ? 5 : 10;
+  return Math.min(base, Math.max(20, Math.round(raw / step) * step));
+}
+
+export const canReturn = (p) => p.status === 'unsold' || p.status === 'skipped';
+
+function openPicks(s) {
+  s.phase = 'accel_select';
+  s.accel = { round: s.accel?.round || 0, picks: {} };
+}
+
+// A team's ticks replace its earlier ones; an empty list means "nobody, thanks".
+export function pickAccelerated(s, teamId, ids) {
+  requirePhase(s, 'accel_select');
+  team(s, teamId);
+  if (!Array.isArray(ids)) fail('Send a list of players');
+  const wanted = [...new Set(ids)].map((id) => player(s, id));
+  if (wanted.some((p) => !canReturn(p))) fail('Only unsold or skipped players can come back');
+  s.accel ??= { round: 0, picks: {} };
+  s.accel.picks[teamId] = wanted.map((p) => p.id);
+}
+
+export function startAccelerated(s, now = Date.now()) {
+  requirePhase(s, 'accel_select');
+  const chosen = new Set(Object.values(s.accel?.picks || {}).flat());
+  const picks = s.players.filter((p) => chosen.has(p.id) && canReturn(p));
+  if (!picks.length) fail('No team has picked anyone yet');
+  const round = (s.accel?.round || 0) + 1;
   for (const p of picks) {
-    p.status = 'pool';
-    p.returns++;
-    p.set = 'accel';
-    p.base = Math.max(1, Math.round((p.base * (100 - pct)) / 100));
+    p.home ??= { set: p.set, base: p.base }; // where they first came from, for order and price
+    Object.assign(p, { status: 'pool', set: 'accel', base: accelPrice(p.home.base, round), returns: (p.returns || 0) + 1 });
   }
-  s.sets = [...s.sets.filter((x) => x.id !== 'accel'), set];
-  s.setIndex = s.sets.length - 1;
-  s.queue = shuffle(poolOfSet(s, 'accel'));
+  if (!s.sets.some((x) => x.id === 'accel')) s.sets.push({ id: 'accel', name: 'Accelerated' });
+  s.sets = orderSets(s.sets);
+  s.setIndex = s.sets.findIndex((x) => x.id === 'accel');
+  // Same order as the main auction: set by set, random within a set.
+  const rank = new Map(s.sets.map((x, i) => [x.id, i]));
+  const bySet = Map.groupBy(picks, (p) => p.home.set);
+  s.queue = [...bySet.keys()]
+    .sort((x, y) => (rank.get(x) ?? 1e9) - (rank.get(y) ?? 1e9))
+    .flatMap((k) => shuffle(bySet.get(k).map((p) => p.id)));
+  s.accel = { round, picks: {} };
   s.phase = 'live';
   s.paused = false;
-  note(s, 'phase', `Accelerated round: ${picks.length} player(s) return`);
+  s.nextAt = now + 3000;
+  note(s, 'phase', `Accelerated round ${round}: ${picks.length} player(s) return at ${Math.round(accelShare(round) * 100)}% of base`);
   touch(s);
 }
 
@@ -744,7 +757,7 @@ export function finish(s) {
 
 export function reopen(s) {
   requirePhase(s, 'finished');
-  s.phase = 'accel_select';
+  openPicks(s);
   note(s, 'phase', 'Auction reopened');
 }
 

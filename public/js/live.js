@@ -390,7 +390,6 @@ function SetModal({ state, players, act, onClose }) {
         <${Avatar} p=${p} size=${44} />
         <div class="grow"><b>${p.name}</b><small>${about(p)}</small></div>
         <div class="right"><b>${money(p.base)}</b>${status(p)}${canMove(p, state) && html`<${MoveSet} p=${p} state=${state} act=${act} label="Move" />`}</div>
-        ${state.me.host && state.phase === 'live' && p.status === 'skipped' && html`<button class="btn small main" onClick=${() => act('bringBack', { playerId: p.id })}>Bring back</button>`}
       </div>`,
       )}
     </div>

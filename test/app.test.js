@@ -101,7 +101,12 @@ test('a whole auction runs to the end, with one accelerated round', () => {
   };
   run();
   assert.equal(s.phase, 'accel_select');
-  E.startAccelerated(s, { ids: s.players.filter((p) => p.status === 'unsold').map((p) => p.id), discount: 50 });
+  E.pickAccelerated(
+    s,
+    s.teams[0].id,
+    s.players.filter(E.canReturn).map((p) => p.id),
+  );
+  E.startAccelerated(s, now);
   run();
   assert.equal(s.phase, 'accel_select');
   for (const t of s.teams) {

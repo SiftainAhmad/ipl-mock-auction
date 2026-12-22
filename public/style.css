@@ -2524,3 +2524,28 @@ dd.code {
   color: var(--soft);
   white-space: nowrap;
 }
+
+/* Accelerated round: who has picked */
+.picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 14px;
+}
+.picked .chip {
+  padding: 3px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.picked .chip.done {
+  border-color: var(--green);
+  color: var(--green);
+}
+.picked small {
+  color: var(--soft);
+  margin-left: 4px;
+}

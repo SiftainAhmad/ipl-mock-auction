@@ -393,7 +393,6 @@ const toForm = (name, s) => ({
   maxRetainUncapped: s.maxRetainUncapped,
   slabs: s.cappedSlabs.map((v) => v / 100).join(', '),
   uncappedSlab: s.uncappedSlab / 100,
-  maxReturns: s.maxReturns,
   tradesEnabled: !!s.tradesEnabled,
   tradesMax: s.tradesMax ?? 3,
 });
@@ -434,7 +433,6 @@ export function Settings({ room }) {
         .filter((x) => x.trim())
         .map(lakh),
       uncappedSlab: lakh(f.uncappedSlab),
-      maxReturns: n(f.maxReturns),
       tradesEnabled: f.tradesEnabled,
       tradesMax: n(f.tradesMax),
     });
@@ -453,7 +451,6 @@ export function Settings({ room }) {
       ${num('firstBidSeconds', 'Seconds for first bid')}${num('bidSeconds', 'Seconds after each bid')}
       ${num('rtmSeconds', 'Seconds for RTM')}${num('nextDelay', 'Break between players (s)')}</div>
       ${check('autoNext', 'Bring the next player automatically')}
-      ${num('maxReturns', 'Times an unsold player may return')}
     </div></div>
     <div class="sect"><h3>Bid steps</h3><div class="stack">
       ${f.steps.map(

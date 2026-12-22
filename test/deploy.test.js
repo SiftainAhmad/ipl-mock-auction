@@ -302,3 +302,38 @@ test('speed: a bid is confirmed and reaches the other team well under 300 ms', a
   // The server's share of the 300 ms budget; the rest is each phone's network.
   assert.ok(p95 < 50, `95% of bids took under ${p95.toFixed(1)} ms`);
 });
+
+test('accelerated picks are private: teams see who has picked, not what', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const s = E.createSession({ teams: ['CSK', 'MI'] });
+  E.selectPool(
+    s,
+    s.players.slice(0, 2).map((p) => p.id),
+  );
+  E.startAuction(s);
+  while (s.phase === 'live') {
+    E.nextPlayer(s, 0);
+    if (s.current) E.hammer(s, 0);
+  }
+  const store = openStore(dir);
+  store.save(s);
+  store.close();
+  const app = await serverLike({ dataDir: dir });
+  t.after(app.stop);
+  const a = await teamSocket(app, s, 0);
+  const b = await teamSocket(app, s, 1);
+  const host = await hostSocket(app, s);
+  t.after(() => (a.socket.close(), b.socket.close(), host.socket.close()));
+  const secret = s.players[0].id;
+  assert.ok((await a.act('accel.pick', { ids: [secret] })).ok);
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.deepEqual(a.seen.state.accel.mine, [secret]);
+  assert.deepEqual(b.seen.state.accel.picked, [s.teams[0].id]);
+  assert.equal(b.seen.state.accel.mine, null);
+  assert.doesNotMatch(JSON.stringify(b.seen.state.accel), new RegExp(secret));
+  assert.equal(b.seen.state.accel.total, undefined);
+  assert.equal(host.seen.state.accel.total, 1);
+  assert.ok((await host.act('accel')).ok);
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.equal(host.seen.state.phase, 'live');
+});
