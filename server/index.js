@@ -343,8 +343,21 @@ export function startServer(options = {}) {
   });
 
   // ---------- realtime ----------
+  // Each team's accelerated-round ticks are private. Everyone sees who has picked; the host also
+  // sees how many players the round would bring back.
+  function accelView(accel, auth) {
+    if (!accel) return null;
+    const picks = accel.picks || {};
+    return {
+      round: accel.round,
+      picked: Object.keys(picks),
+      mine: picks[auth.teamId] || null,
+      total: auth.host ? new Set(Object.values(picks).flat()).size : undefined,
+    };
+  }
+
   function view(s, auth) {
-    const { players, chat, log, hostPin, teams, queue, xi, verdict, trades: _trades, ...rest } = s; // chat: only in old saves
+    const { players, chat, log, hostPin, teams, queue, xi, verdict, accel, trades: _trades, ...rest } = s; // chat: only in old saves
     return {
       ...rest,
       // Teams see only their own Playing 12 until the ranking starts; the host sees all (to help a friend).
@@ -356,6 +369,7 @@ export function startServer(options = {}) {
         }),
       ),
       verdict: verdictView(verdict, auth),
+      accel: accelView(accel, auth),
       trades: T.visibleTrades(s, auth),
       me: { teamId: auth.teamId, host: auth.host, name: auth.name },
       hostPin: auth.host ? hostPin : undefined,
@@ -479,13 +493,13 @@ export function startServer(options = {}) {
     'reauction.current': host((s) => E.reauctionCurrent(s)),
     'reauction.previous': host((s) => E.reauctionPrevious(s)),
     'bid.undo': host((s) => E.undoBid(s)),
-    bringBack: host((s, a) => E.bringBack(s, a.playerId)),
     cancel: host((s, a) => {
       XI.resetAfterSquadChange(s);
       E.cancelResult(s, a.playerId);
     }),
-    accel: host((s, a) => {
-      E.startAccelerated(s, a);
+    'accel.pick': mine((s, a, teamId) => E.pickAccelerated(s, teamId, a.ids)),
+    accel: host((s) => {
+      E.startAccelerated(s);
       E.nextPlayer(s);
     }),
     finish: host((s) => E.finish(s)),

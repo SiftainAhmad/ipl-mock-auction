@@ -329,3 +329,65 @@ test('players and sets are locked once the auction starts', () => {
   assert.throws(() => E.deletePlayer(s, salt.id), locked);
   assert.equal(salt.set, 'marquee');
 });
+
+test('accelerated rounds: every team picks, the round takes them all, prices fall by round', () => {
+  const s = E.createSession({ teams: ['CSK', 'MI', 'RCB'] });
+  const names = ['Virat Kohli', 'Jasprit Bumrah', 'Noor Ahmad', 'Phil Salt'];
+  E.selectPool(
+    s,
+    names.map((n) => byName(s, n).id),
+  );
+  E.startAuction(s);
+  const unsoldAll = () => {
+    while (s.phase === 'live') {
+      E.nextPlayer(s, 0);
+      if (s.current) E.hammer(s, 0);
+    }
+  };
+  unsoldAll();
+  assert.equal(s.phase, 'accel_select');
+  const [csk, mi, rcb] = s.teams;
+  const id = (n) => byName(s, n).id;
+  assert.throws(() => E.startAccelerated(s, 0), /No team has picked/);
+  E.pickAccelerated(s, csk.id, [id('Virat Kohli'), id('Noor Ahmad')]);
+  E.pickAccelerated(s, mi.id, [id('Noor Ahmad'), id('Phil Salt')]);
+  E.pickAccelerated(s, rcb.id, []);
+  assert.throws(() => E.pickAccelerated(s, rcb.id, ['nobody']), /Unknown player|not found|No player/i);
+  const kohliBase = byName(s, 'Virat Kohli').base;
+  E.startAccelerated(s, 0);
+  assert.equal(s.queue.length, 3, 'the union of all picks, once each');
+  assert.ok(!s.queue.includes(id('Jasprit Bumrah')), 'nobody picked him');
+  assert.equal(byName(s, 'Virat Kohli').base, kohliBase, 'round 1 is at full base');
+  const order = s.queue.map((x) => s.players.find((p) => p.id === x).home.set);
+  const rank = (set) => s.sets.findIndex((x) => x.id === set);
+  assert.deepEqual(
+    order.map(rank),
+    [...order.map(rank)].sort((x, y) => x - y),
+    'set order, stars first',
+  );
+
+  // Round 2 at 75%, round 3 and later at 50%, with no limit on rounds or returns.
+  for (const [round, share] of [
+    [2, 0.75],
+    [3, 0.5],
+    [4, 0.5],
+  ]) {
+    unsoldAll();
+    E.pickAccelerated(s, rcb.id, [id('Virat Kohli')]);
+    E.startAccelerated(s, 0);
+    assert.equal(s.accel.round, round);
+    assert.equal(byName(s, 'Virat Kohli').base, E.accelPrice(kohliBase, round));
+    assert.ok(Math.abs(byName(s, 'Virat Kohli').base - kohliBase * share) <= 10);
+  }
+});
+
+test('accelerated prices: rounded to 5 lakh under 1 crore, 10 lakh above, never under 20 lakh', () => {
+  assert.equal(E.accelPrice(200, 1), 200);
+  assert.equal(E.accelPrice(200, 2), 150);
+  assert.equal(E.accelPrice(125, 2), 95, '93.75 lakh rounds to the nearest 5 lakh');
+  assert.equal(E.accelPrice(150, 3), 75);
+  assert.equal(E.accelPrice(30, 3), 20, 'never under 20 lakh');
+  assert.equal(E.accelPrice(20, 3), 20);
+  assert.equal(E.accelPrice(1250, 2), 940, '937.5 rounds to 940');
+  assert.equal(E.accelPrice(1250, 3), 630, '625 rounds to 630');
+});
