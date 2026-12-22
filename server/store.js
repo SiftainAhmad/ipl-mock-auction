@@ -3,6 +3,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
+import { COLUMNS } from './analytics.js';
 
 export function openStore(dir) {
   mkdirSync(join(dir, 'backups'), { recursive: true });
@@ -12,7 +13,10 @@ export function openStore(dir) {
     PRAGMA synchronous = FULL;
     CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, code TEXT UNIQUE, updated INTEGER, state TEXT);
     CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, session TEXT, team TEXT, name TEXT, host INTEGER);
+    CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, ${COLUMNS.map((c) => `${c} ${['at', 'ms'].includes(c) ? 'INTEGER' : 'TEXT'}`).join(', ')});
+    CREATE INDEX IF NOT EXISTS events_at ON events (at);
   `);
+  const addEvent = db.prepare(`INSERT INTO events (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')})`);
   const upsert = db.prepare(`INSERT INTO sessions (id, code, updated, state) VALUES (?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET updated = excluded.updated, state = excluded.state`);
 
@@ -41,6 +45,16 @@ export function openStore(dir) {
     addToken: (t, session, teamId, name, host) =>
       db.prepare('INSERT INTO tokens VALUES (?, ?, ?, ?, ?)').run(t, session, teamId, name, host ? 1 : 0),
     dropTeamTokens: (session, teamId) => db.prepare('DELETE FROM tokens WHERE session = ? AND team = ?').run(session, teamId),
+    // Usage analytics (see analytics.js). Never allowed to break the game, so failures are only logged.
+    event(e) {
+      try {
+        addEvent.run(...COLUMNS.map((c) => (c === 'at' ? (e.at ?? Date.now()) : (e[c] ?? null))));
+      } catch (err) {
+        console.error('analytics', err.message);
+      }
+    },
+    events: (since = 0) => db.prepare(`SELECT ${COLUMNS.join(', ')} FROM events WHERE at >= ? ORDER BY at`).all(since),
+    purgeEvents: (before) => db.prepare('DELETE FROM events WHERE at < ?').run(before).changes,
     ping: () => db.prepare('SELECT 1').get(),
     close: () => db.close(),
   };

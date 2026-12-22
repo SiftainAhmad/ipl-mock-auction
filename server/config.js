@@ -35,6 +35,8 @@ export function loadConfig(env = process.env) {
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
     // Delete auctions nobody touched for this many days (0 = never). Off on the laptop.
     idleDays: int(env.IDLE_DAYS, 0, 'IDLE_DAYS'),
+    // Usage events older than this are deleted (about 13 months, so a year can be compared with the last).
+    analyticsDays: int(env.ANALYTICS_DAYS, 400, 'ANALYTICS_DAYS'),
     // The laptop running the app counts as admin, unless this is a server.
     localAdmin: !production,
     maxSessions: int(env.MAX_SESSIONS, 60, 'MAX_SESSIONS'),

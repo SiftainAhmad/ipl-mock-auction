@@ -1,5 +1,19 @@
 import { html, render, useState, useEffect, useRef, useCallback } from '/vendor/htm.js';
-import { api, adminToken, toast, Toasts, TeamBadge, Modal, Brand, Icon, setLogos, tint, FEEDBACK_URL } from '/js/ui.js';
+import {
+  api,
+  adminToken,
+  toast,
+  Toasts,
+  TeamBadge,
+  Modal,
+  Brand,
+  Icon,
+  setLogos,
+  tint,
+  FEEDBACK_URL,
+  deviceId,
+  trackVisit,
+} from '/js/ui.js';
 import { Room } from '/js/room.js';
 import { Screen } from '/js/screen.js';
 import { RulesPage } from '/js/xi.js';
@@ -47,6 +61,17 @@ function Home({ meta }) {
       toast(err.message);
     }
   };
+  // Every usage event so far, for analysis in a spreadsheet or notebook. Admin only.
+  const downloadUsage = async () => {
+    const r = await fetch('/api/admin/events.csv', { headers: adminToken() ? { 'x-admin-token': adminToken() } : {} });
+    if (!r.ok) return toast('Could not download the usage data');
+    const link = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(await r.blob()),
+      download: 'auction-room-usage.csv',
+    });
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
   const remove = async (id) => {
     await api(`/api/sessions/${id}`, { method: 'DELETE' }).catch((e) => toast(e.message));
     load();
@@ -87,6 +112,7 @@ function Home({ meta }) {
         <div class="row between listhead">
           <h2>Your auctions</h2>
           <div class="row">
+            <button class="btn" onClick=${downloadUsage}>Usage data (CSV)</button>
             <label class="btn">Import Excel<input type="file" accept=".xlsx" hidden onChange=${importFile} /></label>
             <button class="btn main" onClick=${() => setCreating(true)}>New auction</button>
           </div>
@@ -134,6 +160,7 @@ function Footer({ meta }) {
       <a class="portfolio" href="https://siftainahmad.com" target="_blank" rel="noopener noreferrer">contact me at siftainahmad.com</a> and I will take them down.</p>
     <div class="footlinks">
     ${FEEDBACK_URL && html`<a href=${FEEDBACK_URL} target="_blank" rel="noopener noreferrer">Send feedback</a>`}
+    <a href="#/privacy">Privacy</a>
     ${
       meta.adminLogin &&
       (adminToken()
@@ -273,7 +300,7 @@ export function useRoom(code, token, onRejected) {
   useEffect(() => {
     if (!token) return;
     const s = window.io({
-      auth: { token },
+      auth: { token, device: deviceId() },
       transports: ['websocket', 'polling'], // straight to WebSocket; long-polling only if it is blocked
       tryAllTransports: true,
       reconnectionDelay: 250,
@@ -408,17 +435,44 @@ function App() {
     change();
     return () => removeEventListener('hashchange', change);
   }, []);
+  // One visit per page opened (home, room, screen, ranking, privacy).
+  useEffect(() => trackVisit(route.page || 'home'), [route.page, route.code]);
   if (!meta) return html`<p class="empty">Loading…</p>`;
   const inRoom = (route.page === 'room' || route.page === 'screen') && route.code;
   return html`
     ${
       route.page === 'ranking'
         ? html`<${RulesPage} />`
-        : inRoom
-          ? html`<${Gate} key=${route.page + route.code} meta=${meta} code=${route.code} screen=${route.page === 'screen'} />`
-          : html`<${Home} meta=${meta} />`
+        : route.page === 'privacy'
+          ? html`<${Privacy} />`
+          : inRoom
+            ? html`<${Gate} key=${route.page + route.code} meta=${meta} code=${route.code} screen=${route.page === 'screen'} />`
+            : html`<${Home} meta=${meta} />`
     }
     <${Toasts} />`;
+}
+
+// What is collected, in plain words. Linked from the footer.
+function Privacy() {
+  return html`<main class="home rules">
+    <header class="top"><a class="btn small" href="#/">Home</a></header>
+    <h1>Privacy</h1>
+    <section>
+      <p>Auction Room has no accounts and no advertising, and it uses no third-party trackers or cookies.</p>
+      <h2>What is recorded</h2>
+      <ul>
+        <li><b>The names you type</b> (your name, the auction's name) are kept only with that auction, so your friends can see them.</li>
+        <li><b>Usage, without names:</b> which page was opened, what happened in an auction (for example "a bid", "the auction finished"), and how long a phone stayed connected. Each browser gets a random id, so repeat visits can be counted; it is not linked to who you are.</li>
+        <li><b>Where visits come from:</b> the website that sent you (only its name, like instagram.com) and campaign tags in the link.</li>
+        <li><b>Rough location and device:</b> your time zone and language, your screen size and browser, and your internet address with the last part removed, so it points to a town or network, never to a home. The full address is not stored.</li>
+      </ul>
+      <h2>Why</h2>
+      <p>To learn how the game is used, which parts to improve, and how people find it.</p>
+      <h2>Your choices</h2>
+      <p>If your browser sends "Do Not Track" or "Global Privacy Control", none of the usage above is recorded. Usage records are deleted after about 13 months.
+        To ask about or remove your data, <a class="portfolio" href="https://siftainahmad.com" target="_blank" rel="noopener noreferrer">contact me at siftainahmad.com</a>.</p>
+    </section>
+  </main>`;
 }
 
 render(html`<${App} />`, document.getElementById('app'));

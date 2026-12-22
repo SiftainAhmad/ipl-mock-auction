@@ -6,6 +6,43 @@ export const ROLE = { BAT: 'Batter', BOWL: 'Bowler', AR: 'All-rounder', WK: 'Kee
 // Signed admin token from /api/admin/login (never the admin key itself).
 export const adminToken = () => localStorage.getItem('admin') || '';
 
+// A random, anonymous id for this browser, for usage analytics only (no name or account behind it).
+let device;
+export function deviceId() {
+  if (device) return device;
+  // getRandomValues works everywhere, including plain-http addresses where randomUUID does not.
+  const fresh = () => [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  try {
+    device = localStorage.getItem('device') || fresh();
+    localStorage.setItem('device', device);
+  } catch {
+    device = fresh(); // storage blocked (private mode): counts as a new visitor each time
+  }
+  return device;
+}
+
+// Records that a page was opened: where the visitor came from (referrer, campaign tags such as
+// ?utm_source=instagram), their time zone, language and screen. Never blocks or breaks the app.
+export function trackVisit(page) {
+  try {
+    const q = new URLSearchParams(location.search);
+    const body = {
+      device: deviceId(),
+      page,
+      ref: document.referrer,
+      utm: { source: q.get('utm_source'), medium: q.get('utm_medium'), campaign: q.get('utm_campaign') },
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      lang: navigator.language,
+      screen: `${screen.width}x${screen.height}`,
+    };
+    fetch('/api/t', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(
+      () => {},
+    );
+  } catch {
+    /* analytics must never get in the way */
+  }
+}
+
 export async function api(url, { method = 'GET', body, file, token } = {}) {
   const res = await fetch(url, {
     method,
@@ -14,6 +51,7 @@ export async function api(url, { method = 'GET', body, file, token } = {}) {
       ...(file ? { 'Content-Type': 'application/octet-stream' } : {}),
       ...(token ? { 'x-token': token } : {}),
       ...(adminToken() ? { 'x-admin-token': adminToken() } : {}),
+      'x-device': deviceId(),
     },
     body: file || (body ? JSON.stringify(body) : undefined),
   });

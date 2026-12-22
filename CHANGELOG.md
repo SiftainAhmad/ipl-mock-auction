@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.9.0] - 2026-12-22
+
+### Added
+- **Anonymous usage analytics, collected first-party.**
+  - Visits record the page, referring site, campaign tags, time zone, language, screen and browser.
+  - Auctions created and joins are recorded, along with every action and how long each phone stays connected.
+  - Each browser gets a random device id, with no names or accounts behind it.
+  - Only a shortened IP address is stored, never the full one, and nothing is sent to third parties.
+  - Do Not Track and Global Privacy Control are respected, and records are deleted after about 13 months.
+  - The admin can download everything as CSV, and a new Privacy page explains what is recorded.
+  - ([#27](https://github.com/SiftainAhmad/ipl-mock-auction/issues/27), [PR #28](https://github.com/SiftainAhmad/ipl-mock-auction/pull/28))
+
 ## [1.8.0] - 2026-12-22
 
 ### Added
@@ -99,6 +111,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.9.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.5.0...v1.6.0

@@ -78,6 +78,7 @@ flowchart LR
 | `server/store.js` | SQLite persistence and backups |
 | `server/config.js`, `server/auth.js` | Environment config, admin tokens, constant-time checks, rate limiter |
 | `server/excel.js` | Excel export and import |
+| `server/analytics.js` | Anonymous usage analytics: what is recorded, IP shortening, CSV export |
 | `public/` | The web app (Preact + htm, no build step) |
 | `test/` | Node's built-in test runner: rules, API, sockets, restart recovery, security |
 
@@ -172,7 +173,8 @@ npm run check      # ESLint + Prettier + all tests
 - [x] CI with GitHub Actions: lint, format, tests and secret scanning on every pull request
 - [ ] Continuous deployment on merge
 - [ ] Monitoring: uptime alerts, server metrics, structured logs
-- [ ] Privacy-first usage analytics
+- [x] Privacy-first usage analytics: anonymous, first-party collection with a CSV export
+- [ ] Analytics dashboard on the admin page
 
 ## Disclaimer
 
