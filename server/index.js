@@ -16,6 +16,7 @@ import * as T from './trades.js';
 import { AIS, chatPrompt, parseAnswer, rank, RUBRIC, PENALTY_UNLOCKED, SCALE } from './judge.js';
 import { root, loadConfig, loadDotEnv } from './config.js';
 import { sameSecret, issueAdminToken, verifyAdminToken, rateLimiter } from './auth.js';
+import { visitRow, deviceOf, optedOut, toCsv } from './analytics.js';
 
 // Options override the environment, which lets tests start isolated servers.
 export function startServer(options = {}) {
@@ -194,6 +195,7 @@ export function startServer(options = {}) {
     const s = E.createSession(req.body);
     sessions.set(s.id, s);
     store.save(s);
+    if (tracked(req)) store.event({ type: 'auction', name: 'created', session: s.id, device: deviceHeader(req) });
     res.json({ code: s.code, hostPin: s.hostPin });
   });
   const removeSession = (s) => {
@@ -219,6 +221,27 @@ export function startServer(options = {}) {
     } catch (e) {
       next(e);
     }
+  });
+
+  // ---------- usage analytics (see analytics.js) ----------
+  const tracked = (req) => !optedOut(req.headers);
+  const deviceHeader = (req) => deviceOf(req.get('x-device'));
+  const visits = rateLimiter({ limit: 60, windowMs: 60000 });
+  app.post('/api/t', (req, res) => {
+    const ip = clientIp(req);
+    if (tracked(req) && !visits.blocked(ip)) {
+      visits.hit(ip);
+      store.event(visitRow(req.body, { ip, ua: req.get('user-agent') }));
+    }
+    res.status(204).end();
+  });
+  app.get('/api/admin/events.csv', adminOnly, (req, res) => {
+    const since = Number(req.query.since) || 0;
+    res
+      .set('Cache-Control', 'no-store')
+      .type('text/csv')
+      .attachment('auction-room-usage.csv')
+      .send(toCsv(store.events(since)));
   });
 
   // ---------- joining ----------
@@ -255,6 +278,8 @@ export function startServer(options = {}) {
       .trim()
       .slice(0, 24);
     store.addToken(token, s.id, team?.id || null, who, host);
+    if (tracked(req))
+      store.event({ type: 'join', name: role === 'screen' ? 'screen' : host ? 'host' : 'team', session: s.id, device: deviceHeader(req) });
     res.json({ token });
   });
 
@@ -590,6 +615,10 @@ export function startServer(options = {}) {
     const t = store.token(socket.handshake.auth?.token);
     if (!t || !sessions.has(t.session)) return next(new Error('unauthorized'));
     socket.data = { sid: t.session, teamId: t.team, name: t.name, host: !!t.host, rev: 0 };
+    // For usage analytics: who (anonymously) and since when, unless the browser asked not to be tracked.
+    socket.data.device = optedOut(socket.handshake.headers) ? undefined : deviceOf(socket.handshake.auth?.device) || 'unknown';
+    socket.data.role = t.host ? 'host' : t.team ? 'team' : 'screen';
+    socket.data.since = Date.now();
     next();
   });
 
@@ -597,7 +626,9 @@ export function startServer(options = {}) {
     const { sid } = socket.data;
     socket.join(sid);
     broadcast(sessions.get(sid));
+    const track = (e) => socket.data.device && store.event({ session: sid, device: socket.data.device, role: socket.data.role, ...e });
     socket.on('disconnect', () => {
+      track({ type: 'presence', ms: Date.now() - socket.data.since });
       const s = sessions.get(sid);
       if (s) broadcast(s);
     });
@@ -633,6 +664,7 @@ export function startServer(options = {}) {
         return done({ error: e instanceof E.RuleError ? e.message : 'Something went wrong' });
       }
       commit(apply(s, draft));
+      track({ type: 'action', name: type });
       done({ ok: true });
     });
   });
@@ -661,8 +693,13 @@ export function startServer(options = {}) {
       }
     }
   };
-  sweepIdle();
-  const janitor = setInterval(sweepIdle, 3600000);
+  const sweepEvents = () => store.purgeEvents(Date.now() - cfg.analyticsDays * 86400000);
+  const sweep = () => {
+    sweepIdle();
+    sweepEvents();
+  };
+  sweep();
+  const janitor = setInterval(sweep, 3600000);
 
   const ready = new Promise((ok, bad) => {
     http.once('error', bad);
@@ -686,7 +723,7 @@ export function startServer(options = {}) {
       new Promise((ok) => {
         clearInterval(clock);
         clearInterval(janitor);
-        [adminTries, creations, pinFails].forEach((l) => l.stop());
+        [adminTries, creations, pinFails, visits].forEach((l) => l.stop());
         io.close(() => {
           store.close();
           ok();
