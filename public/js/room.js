@@ -42,7 +42,8 @@ export function Room({ meta, room, token, leave }) {
     ['teams', 'Squads'],
     ['players', 'Players'],
     ...(trading ? [['trades', alerts ? `Trades\u00a0(${alerts})` : 'Trades']] : []),
-    ...(host ? [['settings', 'Rules']] : []),
+    // During the auction the host's Rules live in the Host panel, so the tabs match everyone else's.
+    ...(host && (!running || tab === 'settings') ? [['settings', 'Rules']] : []),
   ];
   const live = tab === 'main' && state.phase === 'live';
   const openTeam = (id) => {
@@ -80,7 +81,7 @@ export function Room({ meta, room, token, leave }) {
           ${wide && bidBar}
           <${MyLine} state=${state} players=${players} />
           ${!wide && html`<${TeamStrip} state=${state} players=${players} onPick=${openTeam} />`}
-          <${HostBar} state=${state} players=${players} act=${act} />
+          <${HostBar} state=${state} players=${players} act=${act} onRules=${() => setTab('settings')} onPins=${() => setPins(true)} />
         </div>
         ${
           wide &&

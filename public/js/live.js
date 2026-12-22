@@ -243,37 +243,43 @@ function FinalBid({ state, me, run, busy }) {
     </div></div>`;
 }
 
-export function HostBar({ state, players, act }) {
-  const [more, setMore] = useState(false);
+// The host sees the same auction screen as every team. A slim strip keeps the three things
+// needed most (pause, next, re-auction); everything else is one tap away in the Host panel.
+export function HostBar({ state, players, act, onRules, onPins }) {
+  const [panel, setPanel] = useState(false);
   const [redo, setRedo] = useState(false);
   if (!state.me.host || state.phase !== 'live') return null;
   const c = state.current;
   const bids = c?.stage === 'bidding' && c.history.length > 0;
   const busy = bids || (c && c.stage !== 'bidding');
-  // Colour follows meaning: go moves the auction on, hold delays, stop ends without a sale, back reverses.
+  // Colour follows meaning: go moves the auction on, hold delays, back reverses.
   const tool = (kind, label, onClick, disabled) =>
     html`<button class="tool ${kind}" disabled=${disabled} onClick=${onClick}>${label}</button>`;
-  return html`<div class="hostbar">
+  const close = (fn) => () => {
+    setPanel(false);
+    fn();
+  };
+  return html`<div class="hostbar" aria-label="Host controls">
     ${state.paused ? tool('go', 'Resume', () => act('resume')) : tool('hold', 'Pause', () => act('pause'))}
-    ${
-      c
-        ? html`<${Confirm} class="tool ${c.stage === 'bidding' && c.bidder ? 'go' : 'stop'}" ask="Sure?" onYes=${() => act('hammer')}>${c.stage !== 'bidding' ? 'End RTM' : c.bidder ? 'Sell now' : 'Unsold'}</${Confirm}>`
-        : tool('go', 'Next', () => act('next'))
-    }
-    ${
-      bids
-        ? html`<${Confirm} class="tool hold" ask="Drop bids?" onYes=${() => act('skip')}>Skip</${Confirm}>`
-        : tool('hold', 'Skip', () => act('skip'), !c)
-    }
+    ${tool('go', 'Next', () => act('next'), !!c)}
     ${tool('back', 'Re-auction', () => setRedo(true), !c && !state.previous)}
+    ${tool('more', 'Host', () => setPanel(true))}
     ${redo && html`<${Reauction} state=${state} players=${players} act=${act} onClose=${() => setRedo(false)} />`}
-    ${tool('more', 'More', () => setMore(true))}
     ${
-      more &&
-      html`<${Modal} title="Host controls" onClose=${() => setMore(false)}>
+      panel &&
+      html`<${Modal} title="Host controls" onClose=${() => setPanel(false)}>
       <div class="stack">
-        <p class="muted">Sets run in a fixed order: Marquee 1, Marquee 2, then Batters, Bowlers, All-rounders and Wicketkeepers for each tier.${busy ? ' Sell or skip the current player before finishing.' : ''}</p>
-        <${Confirm} class="btn danger block" disabled=${busy} onYes=${() => act('finish')}>Finish the auction</${Confirm}>
+        ${
+          c &&
+          html`<div class="choice"><b>This player</b><div class="row">
+          <${Confirm} class="btn grow" ask="Sure?" onYes=${() => act('hammer')}>${c.stage !== 'bidding' ? 'End RTM now' : c.bidder ? 'Sell now' : 'Mark unsold'}</${Confirm}>
+          <${Confirm} class="btn grow" ask=${bids ? 'Drop bids?' : 'Sure?'} onYes=${() => act('skip')}>Skip</${Confirm}></div></div>`
+        }
+        <div class="choice"><b>Room</b><div class="row wrap">
+          <button class="btn grow" onClick=${close(onPins)}>Team PINs and invite</button>
+          <button class="btn grow" onClick=${close(onRules)}>Rules and settings</button></div></div>
+        <div class="choice"><b>End</b><small>Sets run in a fixed order: Marquee 1, Marquee 2, then Batters, Bowlers, All-rounders and Wicketkeepers for each tier.${busy ? ' Sell or skip the current player before finishing.' : ''}</small>
+          <${Confirm} class="btn danger block" disabled=${busy} onYes=${() => act('finish')}>Finish the auction</${Confirm}></div>
       </div>
     </${Modal}>`
     }
