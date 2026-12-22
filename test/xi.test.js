@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../server/engine.js';
 import * as XI from '../server/xi.js';
+import { toSlots, placeAt, swap } from '../public/js/slots.js';
 import { rank, RUBRIC, PENALTY_UNLOCKED, chatPrompt, parseAnswer, chatKeys } from '../server/judge.js';
 
 const PARTS = RUBRIC.flatMap((r) => r.parts.map((p) => p.key));
@@ -74,14 +75,14 @@ test('XI: drafted during the auction, locked after it, frozen once the ranking s
   assert.throws(() => XI.saveXI(s, t, { ids: [] }), /opens once the auction starts/);
   s.phase = 'live';
   XI.saveXI(s, t, { ids: squad.slice(0, 3), captain: squad[0] });
-  assert.deepEqual(s.xi[t].ids, squad.slice(0, 3), 'a draft from the first purchases');
+  assert.deepEqual(s.xi[t].ids, toSlots(squad.slice(0, 3)), 'a draft from the first purchases, in 12 slots');
   assert.throws(() => XI.lockXI(s, t, true), /once the auction is finished/);
   s.phase = 'finished';
   s.verdict = { status: 'awaiting' };
   assert.throws(() => XI.saveXI(s, t, { ids: [] }), /already started/);
   delete s.verdict;
   XI.saveXI(s, t, { ids: ['nobody'], captain: 'nobody' });
-  assert.deepEqual(s.xi[t].ids, [], 'players outside the squad are dropped from a draft');
+  assert.deepEqual(s.xi[t].ids, toSlots([]), 'players outside the squad are dropped from a draft');
 });
 
 test('auto XI is always valid, even with a squad heavy on overseas players', () => {
@@ -229,4 +230,47 @@ test('XI: hidden from everyone else, host included, until every team has locked'
   assert.equal(XI.revealed(s), true);
   XI.lockXI(s, b, false);
   assert.equal(XI.revealed(s), false, 'unlocking hides them again');
+});
+
+test('My 12 slots: placing pushes down only to the next empty slot', () => {
+  const at = (pairs) => toSlots(Object.assign([], ...pairs.map(([pos, id]) => ({ [pos - 1]: id }))));
+  // 1 Gill, 2 Iyer, 3 Rana, 4-6 empty, 7 Russell
+  let s = at([
+    [1, 'gill'],
+    [2, 'iyer'],
+    [3, 'rana'],
+    [7, 'russell'],
+  ]);
+  s = placeAt(s, 'hardik', 1); // slot 2 is taken: Iyer and Rana move down into the gap at 4
+  assert.deepEqual(s.slice(0, 7), ['gill', 'hardik', 'iyer', 'rana', null, null, 'russell']);
+  s = placeAt(s, 'hardik', 5); // moving Hardik to an empty 6 frees slot 2
+  assert.deepEqual(s.slice(0, 7), ['gill', null, 'iyer', 'rana', null, 'hardik', 'russell'], 'moving frees the old slot');
+  s = placeAt(s, 'rinku', 1); // empty again: Rinku just goes in
+  assert.deepEqual(s.slice(0, 7), ['gill', 'rinku', 'iyer', 'rana', null, 'hardik', 'russell']);
+  s = placeAt(s, 'russell', 2); // 7 to 3: Iyer and Rana move down into the gap at 5; slot 7 frees up
+  assert.deepEqual(s.slice(0, 7), ['gill', 'rinku', 'russell', 'iyer', 'rana', 'hardik', null]);
+  const full = toSlots(Array.from({ length: 12 }, (_, i) => `p${i + 1}`));
+  const pushed = placeAt(full, 'new', 0);
+  assert.deepEqual([pushed[0], pushed[11]], ['new', 'p11'], 'no gap below: the player at 12 drops to the bench');
+  assert.ok(!pushed.includes('p12'));
+  assert.deepEqual(swap(toSlots(['a']), 0, 1).slice(0, 2), [null, 'a'], 'arrows move into empty slots too');
+});
+
+test('My 12 slots are saved as 12, and only filled slots count', () => {
+  const s = finished([FULL]);
+  const t = s.teams[0].id;
+  const auto = XI.autoXI(s, t);
+  const gappy = placeAt(toSlots(auto.ids.slice(0, 11)), auto.ids[11], 11);
+  XI.saveXI(s, t, { ids: [null, ...gappy.slice(0, 11)], captain: auto.captain });
+  assert.equal(s.xi[t].ids.length, 12);
+  assert.equal(s.xi[t].ids[0], null);
+  assert.match(XI.xiProblems(s, t, s.xi[t]).join(), /Pick exactly 12 players \(11 picked\)/);
+  XI.saveXI(s, t, { ids: gappy, captain: auto.captain });
+  assert.deepEqual(XI.xiProblems(s, t, s.xi[t]), []);
+  XI.lockXI(s, t, true);
+  assert.deepEqual(
+    XI.lineups(s)[0].xi.map((p) => p.id),
+    gappy,
+    'the AI gets the batting order',
+  );
 });

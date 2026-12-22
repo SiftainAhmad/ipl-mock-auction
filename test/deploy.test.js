@@ -351,7 +351,7 @@ test('a Playing 12 drafted during the auction stays private, on screen and in Ex
   const mine = s.players.filter((p) => p.soldTo === s.teams[0].id).map((p) => p.id);
   assert.ok((await a.act('xi.save', { ids: mine.slice(0, 2), captain: mine[0] })).ok);
   await new Promise((ok) => setTimeout(ok, 50));
-  assert.deepEqual(a.seen.state.xi[s.teams[0].id].ids, mine.slice(0, 2));
+  assert.deepEqual(a.seen.state.xi[s.teams[0].id].ids.filter(Boolean), mine.slice(0, 2));
   for (const other of [b, host]) {
     assert.deepEqual(other.seen.state.xi[s.teams[0].id], { locked: false }, 'only "not locked" is visible');
     assert.equal(other.seen.state.xiRevealed, false);

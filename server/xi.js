@@ -1,8 +1,9 @@
 // Playing 12 rules. Pure functions on the session, like engine.js. The code and the saved auctions
 // still call it "xi", from when it was eleven players.
-// s.xi[teamId]   = { ids: [batting order], captain, locked }
+// s.xi[teamId]   = { ids: [12 batting slots, null when empty], captain, locked }
 // s.verdict      = { status: 'awaiting' | 'done', teams, answers, ... } once the host starts the ranking
 import { RuleError, squadOf } from './engine.js';
+import { toSlots } from '../public/js/slots.js';
 
 const fail = (msg) => {
   throw new RuleError(msg);
@@ -27,7 +28,8 @@ export function squadIssues(s, teamId) {
 const sizeFor = (s, teamId) => Math.min(XI_SIZE, squadOf(s, teamId).length);
 
 // Returns the reasons a Playing 12 is not valid (empty when it is).
-export function xiProblems(s, teamId, { ids = [], captain } = {}) {
+export function xiProblems(s, teamId, { ids: slots = [], captain } = {}) {
+  const ids = slots.filter(Boolean); // empty slots don't count
   const squad = new Map(squadOf(s, teamId).map((p) => [p.id, p]));
   const picks = ids.map((id) => squad.get(id));
   const out = [];
@@ -69,9 +71,15 @@ export function saveXI(s, teamId, { ids, captain }) {
   const x = xiOf(s, teamId);
   if (x.locked) fail('Unlock your Playing 12 to change it');
   const squad = new Set(squadOf(s, teamId).map((p) => p.id));
-  const clean = [...new Set((Array.isArray(ids) ? ids : []).map(String))].filter((id) => squad.has(id)).slice(0, XI_SIZE);
+  // Twelve slots: anything not in the squad, or picked twice, becomes an empty slot.
+  const seen = new Set();
+  const clean = toSlots(Array.isArray(ids) ? ids.slice(0, XI_SIZE) : []).map((id) => {
+    const ok = id !== null && squad.has(String(id)) && !seen.has(String(id));
+    if (ok) seen.add(String(id));
+    return ok ? String(id) : null;
+  });
   x.ids = clean;
-  x.captain = clean.includes(captain) ? captain : null;
+  x.captain = seen.has(captain) ? captain : null;
 }
 
 export function lockXI(s, teamId, locked) {
@@ -93,7 +101,7 @@ const ORDER = { WK: 0, BAT: 0, AR: 1, BOWL: 2 };
 // expensive players, keeping a keeper, the overseas limit and at least five bowling options.
 export function autoXI(s, teamId) {
   const draft = s.xi?.[teamId];
-  if (draft && !xiProblems(s, teamId, draft).length) return { ids: [...draft.ids], captain: draft.captain };
+  if (draft && !xiProblems(s, teamId, draft).length) return { ids: draft.ids.filter(Boolean), captain: draft.captain };
   const squad = squadOf(s, teamId).sort((a, b) => b.price - a.price);
   const need = sizeFor(s, teamId);
   const picks = [];
@@ -120,7 +128,8 @@ export function lineups(s) {
   return s.teams.map((t) => {
     const x = s.xi?.[t.id];
     const locked = !!x?.locked && !xiProblems(s, t.id, x).length;
-    const { ids, captain } = locked ? x : autoXI(s, t.id);
+    const { ids: order, captain } = locked ? x : autoXI(s, t.id);
+    const ids = order.filter(Boolean);
     const squad = squadOf(s, t.id);
     const card = (p) => ({
       id: p.id,

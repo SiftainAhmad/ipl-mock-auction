@@ -1,13 +1,15 @@
 // After the auction: each team picks its Playing 12, the host collects the AI answers and publishes the ranking.
 import { html, useState, useEffect } from '/vendor/htm.js';
-import { api, money, ROLE, Avatar, Tags, TeamBadge, Icon, Confirm, tint } from '/js/ui.js';
+import { api, money, ROLE, Avatar, Tags, TeamBadge, Icon, Confirm, Modal, tint } from '/js/ui.js';
+import { SLOTS, toSlots, placeAt, swap, remove } from '/js/slots.js';
 
 const XI_SIZE = 12;
 const OS_MAX = 4;
 const squadOf = (players, teamId) => players.filter((p) => p.soldTo === teamId).sort((a, b) => b.price - a.price);
 
 // Mirrors server/xi.js so the button can say what is missing before anything is sent.
-function problems(squad, ids, captain) {
+function problems(squad, slots, captain) {
+  const ids = slots.filter(Boolean);
   const picks = ids.map((id) => squad.find((p) => p.id === id)).filter(Boolean);
   const need = Math.min(XI_SIZE, squad.length);
   const out = [];
@@ -18,43 +20,47 @@ function problems(squad, ids, captain) {
   return out;
 }
 
+// Twelve numbered batting slots, shown from the start. Tap a number to move that player, or a
+// bench player to place them; whoever is in the way moves down to the next empty slot.
 export function XIPicker({ state, players, act, teamId }) {
   const team = state.teams.find((t) => t.id === teamId);
   const squad = squadOf(players, teamId);
   const server = state.xi?.[teamId] || {};
-  const [ids, setIds] = useState(server.ids || []);
+  const [slots, setSlots] = useState(toSlots(server.ids));
   const [captain, setCaptain] = useState(server.captain || null);
-  // A co-owner's change, or the host's, replaces what this phone shows.
+  const [placing, setPlacing] = useState(null); // the player whose position is being chosen
+  // A co-owner's change replaces what this phone shows.
   const sig = JSON.stringify([server.ids, server.captain]);
   useEffect(() => {
-    setIds(server.ids || []);
+    setSlots(toSlots(server.ids));
     setCaptain(server.captain || null);
   }, [sig, teamId]);
 
   const frozen = !!state.verdict;
   const locked = !!server.locked || frozen;
-  const save = (nextIds, nextCap = captain) => {
-    const cap = nextIds.includes(nextCap) ? nextCap : null;
-    setIds(nextIds);
-    setCaptain(cap);
-    act('xi.save', { teamId, ids: nextIds, captain: cap });
-  };
   const byId = (id) => squad.find((p) => p.id === id);
-  const picks = ids.map(byId).filter(Boolean);
+  // A player who left the squad (a re-auction or a trade) shows as an empty slot.
+  const shown = slots.map((id) => (id && byId(id) ? id : null));
+  const save = (next, nextCap = captain) => {
+    const cap = next.includes(nextCap) ? nextCap : null;
+    setSlots(next);
+    setCaptain(cap);
+    act('xi.save', { teamId, ids: next, captain: cap });
+  };
+  const picks = shown.filter(Boolean).map(byId);
   const need = Math.min(XI_SIZE, squad.length);
   const os = picks.filter((p) => p.overseas).length;
   const wk = picks.filter((p) => p.role === 'WK').length;
-  const todo = problems(squad, ids, captain);
-  const move = (i, d) => {
-    const n = [...ids];
-    [n[i], n[i + d]] = [n[i + d], n[i]];
-    save(n);
-  };
-  const bench = squad.filter((p) => !ids.includes(p.id));
+  const todo = problems(squad, shown, captain);
+  const bench = squad.filter((p) => !shown.includes(p.id));
   const issues = [
     squad.length < XI_SIZE && `only ${squad.length} players`,
     !squad.some((p) => p.role === 'WK') && 'no wicketkeeper',
   ].filter(Boolean);
+  const place = (pos) => {
+    save(placeAt(shown, placing.id, pos));
+    setPlacing(null);
+  };
 
   if (!team) return null;
   return html`<section class="xi">
@@ -68,39 +74,54 @@ export function XIPicker({ state, players, act, teamId }) {
     </div>
 
     <h3>Batting order</h3>
-    ${!picks.length && html`<p class="empty">Tap players below to add them, in the order they bat.</p>`}
-    <ol class="order">${picks.map(
-      (p, i) => html`<li key=${p.id} class="prow">
-      <b class="num">${i + 1}</b>
-      <${Avatar} p=${p} size=${40} />
-      <div class="grow"><b>${p.name}${captain === p.id ? ' (c)' : ''}</b><${Tags} p=${p} /></div>
-      ${
-        !locked &&
-        html`
-        <button class="cap ${captain === p.id ? 'on' : ''}" aria-pressed=${captain === p.id} aria-label="Make ${p.name} captain" onClick=${() => save(ids, p.id)}>C</button>
-        <button class="icon" aria-label="Bat ${p.name} higher" disabled=${i === 0} onClick=${() => move(i, -1)}><${Icon} name="up" size=${18} /></button>
-        <button class="icon" aria-label="Bat ${p.name} lower" disabled=${i === picks.length - 1} onClick=${() => move(i, 1)}><${Icon} name="down" size=${18} /></button>
-        <button class="icon" aria-label="Drop ${p.name}" onClick=${() => save(ids.filter((x) => x !== p.id))}><${Icon} name="close" size=${18} /></button>`
-      }
-    </li>`,
-    )}</ol>
+    <ol class="order">${shown.map((id, i) => {
+      const p = id && byId(id);
+      if (locked)
+        return p
+          ? html`<li key=${i} class="prow"><b class="num">${i + 1}</b><${Avatar} p=${p} size=${40} />
+        <div class="grow"><b>${p.name}${captain === p.id ? ' (c)' : ''}</b><${Tags} p=${p} /></div></li>`
+          : null;
+      if (!p)
+        return html`<li key=${i} class="prow empty"><b class="num">${i + 1}</b><span class="grow muted">Empty${bench.length ? '. Tap a bench player to place them' : ''}</span></li>`;
+      return html`<li key=${i} class="prow">
+        <button class="num pos" aria-label="Move ${p.name} from position ${i + 1}" onClick=${() => setPlacing(p)}>${i + 1}</button>
+        <${Avatar} p=${p} size=${40} />
+        <div class="grow"><b>${p.name}${captain === p.id ? ' (c)' : ''}</b><${Tags} p=${p} /></div>
+        <button class="cap ${captain === p.id ? 'on' : ''}" aria-pressed=${captain === p.id} aria-label="Make ${p.name} captain" onClick=${() => save(shown, p.id)}>C</button>
+        <button class="icon" aria-label="Bat ${p.name} higher" disabled=${i === 0} onClick=${() => save(swap(shown, i, -1))}><${Icon} name="up" size=${18} /></button>
+        <button class="icon" aria-label="Bat ${p.name} lower" disabled=${i === SLOTS - 1} onClick=${() => save(swap(shown, i, 1))}><${Icon} name="down" size=${18} /></button>
+        <button class="icon" aria-label="Drop ${p.name}" onClick=${() => save(remove(shown, p.id))}><${Icon} name="close" size=${18} /></button>
+      </li>`;
+    })}</ol>
 
     ${
       !locked &&
       html`<h3>Bench <i>${bench.length}</i></h3>
+      ${!squad.length && html`<p class="empty">Players you buy appear here. Tap one to give them a batting position.</p>`}
       <div class="bench">${Object.keys(ROLE).map((r) =>
         bench
           .filter((p) => p.role === r)
           .map((p) => {
-            const full = picks.length >= need;
             const osFull = p.overseas && os >= OS_MAX;
-            return html`<button key=${p.id} class="prow" disabled=${full || osFull} onClick=${() => save([...ids, p.id])}>
+            return html`<button key=${p.id} class="prow" disabled=${osFull} onClick=${() => setPlacing(p)}>
           <${Avatar} p=${p} size=${40} /><div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
-          <small>${full ? '12 picked' : osFull ? 'Overseas full' : money(p.price)}</small></button>`;
+          <small>${osFull ? 'Overseas full' : money(p.price)}</small></button>`;
           }),
       )}</div>`
     }
     ${locked && bench.length > 0 && html`<p class="muted">Bench: ${bench.map((p) => p.name).join(', ')}</p>`}
+
+    ${
+      placing &&
+      html`<${Modal} title=${`Bat ${placing.name} at`} onClose=${() => setPlacing(null)}>
+      <p class="muted">If the spot is taken, that player and those below move down to the next empty spot.</p>
+      <div class="slotgrid">${shown.map((id, i) => {
+        const p = id && byId(id);
+        return html`<button key=${i} class="slot ${id === placing.id ? 'on' : ''} ${p ? 'taken' : ''}" onClick=${() => place(i)}>
+          <b>${i + 1}</b><small>${p ? p.name.split(' ').at(-1) : 'Empty'}</small></button>`;
+      })}</div>
+    </${Modal}>`
+    }
 
     ${
       frozen
@@ -109,16 +130,15 @@ export function XIPicker({ state, players, act, teamId }) {
           ? html`<p class="muted">Only your team can see this, host included. Keep changing it as you buy; you lock it once the auction is finished, and every team's 12 is shown when all have locked.</p>`
           : server.locked
             ? html`<div class="row"><span class="grow locked">Playing 12 locked</span><button class="btn" onClick=${() => act('xi.lock', { teamId, locked: false })}>Unlock to change</button></div>`
-            : html`<button class="btn main block big" disabled=${todo.length > 0} onClick=${() => act('xi.lock', { teamId, locked: true, ids, captain })}>
+            : html`<button class="btn main block big" disabled=${todo.length > 0} onClick=${() => act('xi.lock', { teamId, locked: true, ids: shown, captain })}>
             ${todo.length ? todo.join(' · ') : 'Lock my Playing 12'}</button>`
     }
   </section>`;
 }
 
-// Host: who has locked, start the ranking, collect the answers, publish.
 // Once every team has locked (or the ranking starts), anyone can look at every side.
 export function AllTwelves({ state, players }) {
-  const teams = state.teams.filter((t) => state.xi?.[t.id]?.ids?.length);
+  const teams = state.teams.filter((t) => state.xi?.[t.id]?.ids?.some(Boolean));
   const [open, setOpen] = useState(teams[0]?.id);
   if (!state.xiRevealed || !teams.length) return null;
   const t = teams.find((x) => x.id === open) || teams[0];

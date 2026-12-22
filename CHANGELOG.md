@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.11.0] - 2026-12-23
+
+### Changed
+- **My 12 has twelve fixed batting slots**, shown from the start.
+  - Tap a player's number to choose a new position from a 1–12 grid, or tap a bench player to place them.
+  - Whoever is in the way moves down to the next empty slot.
+  - A new pick no longer lands at position 1 by default.
+  - ([#31](https://github.com/SiftainAhmad/ipl-mock-auction/issues/31), [PR #34](https://github.com/SiftainAhmad/ipl-mock-auction/pull/34))
+
 ## [1.10.0] - 2026-12-22
 
 ### Removed
@@ -117,6 +126,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.11.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.7.0...v1.8.0

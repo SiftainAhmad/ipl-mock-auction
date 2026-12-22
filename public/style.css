@@ -2549,3 +2549,45 @@ dd.code {
   color: var(--soft);
   margin-left: 4px;
 }
+
+/* My 12: numbered slots and the position picker */
+.order .prow.empty {
+  min-height: 52px;
+}
+.order .num.pos {
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  text-align: center;
+}
+.slotgrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.slot {
+  display: grid;
+  gap: 2px;
+  padding: 10px 4px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  text-align: center;
+  background: var(--sheet);
+}
+.slot b {
+  font-size: 20px;
+}
+.slot small {
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.slot.taken {
+  background: var(--fill);
+}
+.slot.on {
+  border-color: var(--ink);
+  border-width: 2px;
+}
