@@ -36,7 +36,9 @@ export function startServer(options = {}) {
   app.disable('x-powered-by');
   app.set('trust proxy', cfg.trustProxy);
   const http = createServer(app);
-  const io = new Server(http, { maxHttpBufferSize: 4e5 });
+  // Short heartbeats: a phone that went to sleep is noticed in seconds, not the default ~45 s,
+  // so its team shows as away and its next tap goes through a fresh connection.
+  const io = new Server(http, { maxHttpBufferSize: 4e5, pingInterval: 5000, pingTimeout: 4000 });
 
   // "Local" = the laptop running the app. Tunnel traffic also arrives from 127.0.0.1,
   // so it is told apart by the Host header and the forwarding headers.
@@ -570,9 +572,21 @@ export function startServer(options = {}) {
       if (s) broadcast(s);
     });
 
-    socket.on('act', (type, args, ack) => {
-      const done = typeof ack === 'function' ? ack : () => {};
+    // A phone coming back to the page asks for the latest state. The answer also proves the
+    // connection still works; the client reconnects if it doesn't arrive quickly.
+    socket.on('sync', (ack) => {
       const s = sessions.get(sid);
+      if (s) send(socket, s);
+      if (typeof ack === 'function') ack({ ok: true });
+    });
+
+    socket.on('act', (type, args, ack) => {
+      const s = sessions.get(sid);
+      // A refused tap usually means this screen was behind, so send it the latest state too.
+      const done = (res) => {
+        if (res?.error && s) send(socket, s);
+        if (typeof ack === 'function') ack(res);
+      };
       const action = Object.hasOwn(actions, type) && actions[type];
       if (!s || !action) return done({ error: 'Unknown action' });
       const [who, fn] = action;
