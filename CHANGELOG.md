@@ -1,0 +1,111 @@
+# Changelog
+
+Every release of the auction app: what changed for players, and which issue and pull request it came from.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/): a new feature raises the middle number, a bug fix the last one.
+
+Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
+
+## [1.8.0] - 2026-12-22
+
+### Added
+- **Private Playing 12 from the first purchase.** A *My 12* tab during the auction lets each team draft its side as it buys.
+  Only that team can see it, host included. All 12s are revealed together once every team has locked.
+  ([#16](https://github.com/SiftainAhmad/ipl-mock-auction/issues/16), [PR #25](https://github.com/SiftainAhmad/ipl-mock-auction/pull/25))
+
+### Security
+- The Excel export no longer carries another team's Playing 12 draft or accelerated-round picks, in anyone's copy.
+
+## [1.7.0] - 2026-12-22
+
+### Added
+- **Accelerated rounds picked by every team.**
+  - After the main sets, each team ticks the unsold and skipped players it wants, and the round brings back everyone picked.
+  - The list and the order follow the sets, Marquee 1 first.
+  - Rounds are unlimited.
+  - Prices fall automatically: full base, then 75%, then 50%, rounded, never under ₹20 L.
+
+  ([#15](https://github.com/SiftainAhmad/ipl-mock-auction/issues/15), [PR #24](https://github.com/SiftainAhmad/ipl-mock-auction/pull/24))
+
+### Removed
+- The host's free-form discount, the per-player return limit and the single-player *Bring back* button.
+
+## [1.6.0] - 2026-12-22
+
+### Added
+- **Live bid bar on every tab.**
+  - Squads, Players, Trades and Rules show the player on the block, the price, the time left and a *Bid* button.
+  - ([#14](https://github.com/SiftainAhmad/ipl-mock-auction/issues/14), [PR #23](https://github.com/SiftainAhmad/ipl-mock-auction/pull/23))
+
+## [1.5.0] - 2026-12-22
+
+### Changed
+- **The host sees the same screen as every team.**
+  - A slim strip below it has *Pause*, *Next*, *Re-auction* and *Host*.
+  - Everything else is in the *Host* panel, and the Rules tab is hidden while the auction runs.
+  - ([#12](https://github.com/SiftainAhmad/ipl-mock-auction/issues/12), [PR #22](https://github.com/SiftainAhmad/ipl-mock-auction/pull/22))
+
+## [1.4.0] - 2026-12-22
+
+### Added
+- **Re-auction** replaces *Undo*.
+  - It restarts the current player from base, or brings back the previous one with the money and RTM card returned. Both pause first.
+  - ([#13](https://github.com/SiftainAhmad/ipl-mock-auction/issues/13), [PR #21](https://github.com/SiftainAhmad/ipl-mock-auction/pull/21))
+
+## [1.3.0] - 2026-12-22
+
+### Changed
+- **Sets run in a fixed order:** Marquee 1, Marquee 2, then Batters, Bowlers, All-rounders, Wicketkeepers for each tier.
+  - The host can no longer jump between sets or reorder them.
+  - ([#11](https://github.com/SiftainAhmad/ipl-mock-auction/issues/11), [PR #20](https://github.com/SiftainAhmad/ipl-mock-auction/pull/20))
+
+## [1.2.1] - 2026-12-22
+
+### Fixed
+- **Whole sets were skipped**: players had been moved out of Marquee 2 and Batters 1 mid-auction by a host dropdown.
+  - Players and sets are now locked once the auction starts.
+  - ([#10](https://github.com/SiftainAhmad/ipl-mock-auction/issues/10), [PR #19](https://github.com/SiftainAhmad/ipl-mock-auction/pull/19))
+
+## [1.2.0] - 2026-12-22
+
+### Fixed
+- **"Reconnecting…" after locking a phone, and Bid taps that did nothing.**
+  - The app reconnects as soon as the page is shown again, and spots dead connections in seconds.
+  - A refused tap refreshes that screen.
+  - The server confirms and delivers a bid in under 50 ms.
+  - ([#9](https://github.com/SiftainAhmad/ipl-mock-auction/issues/9), [PR #18](https://github.com/SiftainAhmad/ipl-mock-auction/pull/18))
+
+## [1.1.0] - 2026-12-19
+
+### Added
+- **Deployment:**
+  - Production config, admin sign-in, security headers, health check and graceful shutdown. ([PR #1](https://github.com/SiftainAhmad/ipl-mock-auction/pull/1))
+  - Docker image behind Caddy for automatic HTTPS ([PR #2](https://github.com/SiftainAhmad/ipl-mock-auction/pull/2)), and a setup script for a fresh Ubuntu server ([PR #3](https://github.com/SiftainAhmad/ipl-mock-auction/pull/3)).
+  - Live on AWS Lightsail at auction.siftainahmad.com.
+- **Playing 12 and AI ranking:**
+  - Each team locks 12 players and a captain.
+  - ChatGPT, Claude and Gemini score every side by part, and the average is published to everyone at once. ([PR #4](https://github.com/SiftainAhmad/ipl-mock-auction/pull/4))
+- **Trades** of players and cash during the auction, approved by both teams and the host. ([PR #5](https://github.com/SiftainAhmad/ipl-mock-auction/pull/5))
+- **Setup:** a pool picker with whole sets ticked, and two wicketkeepers required in every squad. ([PR #5](https://github.com/SiftainAhmad/ipl-mock-auction/pull/5))
+
+### Changed
+- Player roles and sets corrected for IPL 2027. Marquee 1 holds batters and all-rounders, and Marquee 2 holds keepers and bowlers.
+- Footer redesigned with a feedback form ([PR #6](https://github.com/SiftainAhmad/ipl-mock-auction/pull/6), [PR #7](https://github.com/SiftainAhmad/ipl-mock-auction/pull/7)), and the app renamed **Auction Room** ([PR #8](https://github.com/SiftainAhmad/ipl-mock-auction/pull/8)).
+
+## [1.0.0] - 2026-12-12
+
+### Added
+- The first complete game:
+  - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
+  - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
+
+[1.8.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.6.0...v1.7.0
+[1.6.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.3.0...v1.4.0
+[1.3.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.2.1...v1.3.0
+[1.2.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/SiftainAhmad/ipl-mock-auction/releases/tag/v1.0.0
