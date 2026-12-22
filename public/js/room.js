@@ -4,7 +4,7 @@ import { PlayerStage, Takeover, TeamStrip, MyLine, BidTrail, BidBar, MiniBid, Ho
 import { Lobby, PlayersAdmin, Settings, Retention, Invite } from '/js/setup.js';
 import { isMuted, toggleMute } from '/js/sound.js';
 import { Trades, tradeAlerts } from '/js/trades.js';
-import { XIPicker, JudgePanel, Ranking, useRules } from '/js/xi.js';
+import { XIPicker, AllTwelves, JudgePanel, Ranking, useRules } from '/js/xi.js';
 
 export function Room({ meta, room, token, leave }) {
   const { state, players, online, act } = room;
@@ -42,6 +42,8 @@ export function Room({ meta, room, token, leave }) {
     ['teams', 'Squads'],
     ['players', 'Players'],
     ...(trading ? [['trades', alerts ? `Trades\u00a0(${alerts})` : 'Trades']] : []),
+    // A team drafts its private Playing 12 during the auction; after it, the Results page has it.
+    ...(running && state.me.teamId ? [['xi', 'My 12']] : []),
     // During the auction the host's Rules live in the Host panel, so the tabs match everyone else's.
     ...(host && (!running || tab === 'settings') ? [['settings', 'Rules']] : []),
   ];
@@ -101,6 +103,7 @@ export function Room({ meta, room, token, leave }) {
       ${tab === 'teams' && html`<${Squads} state=${state} players=${players} act=${act} open=${team} setOpen=${setTeam} />`}
       ${tab === 'players' && html`<${PlayersAdmin} room=${room} token=${token} />`}
       ${tab === 'trades' && trading && html`<${Trades} state=${state} players=${players} act=${act} />`}
+      ${tab === 'xi' && running && html`<div class="page wide"><${XIPicker} state=${state} players=${players} act=${act} teamId=${state.me.teamId} /></div>`}
       ${tab === 'settings' && host && html`<${Settings} room=${room} />`}
     </div>
 
@@ -322,20 +325,13 @@ function Results({ state, players, act, token, onPick }) {
   const [best, ...rest] = bought.slice(0, 9);
   const rules = useRules();
   const { host, teamId } = state.me;
-  const [xiTeam, setXiTeam] = useState(teamId || state.teams[0]?.id);
   // Once the ranking starts every Playing 12 is final, and the ranking shows them instead.
   const picking = !state.verdict;
   return html`<div class="page wide">
     <${Ranking} state=${state} rules=${rules} />
     ${host && html`<${JudgePanel} state=${state} act=${act} rules=${rules} />`}
-    ${
-      picking &&
-      (teamId || host) &&
-      html`<div>
-      ${host && html`<div class="tabs">${state.teams.map((x) => html`<button key=${x.id} class="tab ${x.id === xiTeam ? 'on' : ''}" onClick=${() => setXiTeam(x.id)}>${x.short}</button>`)}</div>`}
-      <${XIPicker} state=${state} players=${players} act=${act} teamId=${host ? xiTeam : teamId} />
-    </div>`
-    }
+    ${picking && html`<${AllTwelves} state=${state} players=${players} />`}
+    ${picking && teamId && html`<${XIPicker} state=${state} players=${players} act=${act} teamId=${teamId} />`}
     <div class="row between"><h1>Auction complete</h1>
       <div class="row"><a class="btn main" href="/api/export?token=${token}">Download Excel report</a>
         ${state.me.host && html`<${Confirm} class="btn" onYes=${() => act('reopen')}>Reopen auction</${Confirm}>`}</div></div>

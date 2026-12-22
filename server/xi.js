@@ -43,14 +43,28 @@ export function xiProblems(s, teamId, { ids = [], captain } = {}) {
   return out;
 }
 
+// A team can draft its Playing 12 from its first purchase, during the auction; it is locked
+// only once the auction is finished.
+function requireDraft(s) {
+  if (!['live', 'accel_select', 'finished'].includes(s.phase)) fail('The Playing 12 opens once the auction starts');
+  if (s.verdict) fail('The ranking has already started');
+}
 function requireOpen(s) {
-  if (s.phase !== 'finished') fail('The Playing 12 is picked after the auction is finished');
+  if (s.phase !== 'finished') fail('Lock your Playing 12 once the auction is finished');
   if (s.verdict) fail('The ranking has already started');
 }
 
+// Every Playing 12 is private to its team until every team with players has locked (or the
+// ranking starts). Then all are shown together, so nobody, host included, gets an early look.
+export function allLocked(s) {
+  const playing = s.teams.filter((t) => squadOf(s, t.id).length);
+  return playing.length > 0 && playing.every((t) => s.xi?.[t.id]?.locked);
+}
+export const revealed = (s) => !!s.verdict || allLocked(s);
+
 // A draft: saved as it is, so a half-picked side survives a refresh. Not checked until it is locked.
 export function saveXI(s, teamId, { ids, captain }) {
-  requireOpen(s);
+  requireDraft(s);
   teamOf(s, teamId);
   const x = xiOf(s, teamId);
   if (x.locked) fail('Unlock your Playing 12 to change it');

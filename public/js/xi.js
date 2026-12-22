@@ -59,7 +59,7 @@ export function XIPicker({ state, players, act, teamId }) {
   if (!team) return null;
   return html`<section class="xi">
     <div class="row between"><h2>${team.short} Playing 12</h2><a class="link" href="#/ranking">How ranking works</a></div>
-    ${issues.length > 0 && html`<p class="warn">This squad has ${issues.join(' and ')}. It plays what it has and is ranked below every complete squad.</p>`}
+    ${state.phase === 'finished' && issues.length > 0 && html`<p class="warn">This squad has ${issues.join(' and ')}. It plays what it has and is ranked below every complete squad.</p>`}
     <div class="checks">
       <span class=${picks.length === need ? 'ok' : ''}>${picks.length}/${need} picked</span>
       <span class=${wk || !squad.some((p) => p.role === 'WK') ? 'ok' : ''}>Keeper ${wk ? '✓' : '✗'}</span>
@@ -105,15 +105,39 @@ export function XIPicker({ state, players, act, teamId }) {
     ${
       frozen
         ? html`<p class="muted">The Playing 12 is final: the ranking has started.</p>`
-        : server.locked
-          ? html`<div class="row"><span class="grow locked">Playing 12 locked</span><button class="btn" onClick=${() => act('xi.lock', { teamId, locked: false })}>Unlock to change</button></div>`
-          : html`<button class="btn main block big" disabled=${todo.length > 0} onClick=${() => act('xi.lock', { teamId, locked: true, ids, captain })}>
+        : state.phase !== 'finished'
+          ? html`<p class="muted">Only your team can see this, host included. Keep changing it as you buy; you lock it once the auction is finished, and every team's 12 is shown when all have locked.</p>`
+          : server.locked
+            ? html`<div class="row"><span class="grow locked">Playing 12 locked</span><button class="btn" onClick=${() => act('xi.lock', { teamId, locked: false })}>Unlock to change</button></div>`
+            : html`<button class="btn main block big" disabled=${todo.length > 0} onClick=${() => act('xi.lock', { teamId, locked: true, ids, captain })}>
             ${todo.length ? todo.join(' · ') : 'Lock my Playing 12'}</button>`
     }
   </section>`;
 }
 
 // Host: who has locked, start the ranking, collect the answers, publish.
+// Once every team has locked (or the ranking starts), anyone can look at every side.
+export function AllTwelves({ state, players }) {
+  const teams = state.teams.filter((t) => state.xi?.[t.id]?.ids?.length);
+  const [open, setOpen] = useState(teams[0]?.id);
+  if (!state.xiRevealed || !teams.length) return null;
+  const t = teams.find((x) => x.id === open) || teams[0];
+  const x = state.xi[t.id];
+  const byId = (id) => players.find((p) => p.id === id);
+  return html`<section class="xi">
+    <h2>Every team's Playing 12</h2>
+    <p class="muted">All teams have locked. Have a look before the AI ranking comes out.</p>
+    <div class="tabs">${teams.map((y) => html`<button key=${y.id} class="tab ${y.id === t.id ? 'on' : ''}" onClick=${() => setOpen(y.id)}>${y.short}</button>`)}</div>
+    <ol class="order">${x.ids
+      .map(byId)
+      .filter(Boolean)
+      .map(
+        (p, i) => html`<li key=${p.id} class="prow"><b class="num">${i + 1}</b><${Avatar} p=${p} size=${40} />
+      <div class="grow"><b>${p.name}${x.captain === p.id ? ' (c)' : ''}</b><${Tags} p=${p} /></div><small>${money(p.price)}</small></li>`,
+      )}</ol>
+  </section>`;
+}
+
 export function JudgePanel({ state, act, rules }) {
   const v = state.verdict;
   if (v?.status === 'awaiting') return html`<${AnswersPanel} v=${v} act=${act} ais=${rules?.ais || []} />`;

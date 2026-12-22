@@ -66,11 +66,16 @@ test('Playing 12 rules: 12 players, a keeper, at most 4 overseas, a captain', ()
   assert.throws(() => XI.saveXI(s, t, { ids: [], captain: null }), /Unlock/);
 });
 
-test('XI: only after the auction, and frozen once the ranking starts', () => {
+test('XI: drafted during the auction, locked after it, frozen once the ranking starts', () => {
   const s = finished([FULL]);
   const t = s.teams[0].id;
+  const squad = E.squadOf(s, t).map((p) => p.id);
+  s.phase = 'lobby';
+  assert.throws(() => XI.saveXI(s, t, { ids: [] }), /opens once the auction starts/);
   s.phase = 'live';
-  assert.throws(() => XI.saveXI(s, t, { ids: [] }), /after the auction/);
+  XI.saveXI(s, t, { ids: squad.slice(0, 3), captain: squad[0] });
+  assert.deepEqual(s.xi[t].ids, squad.slice(0, 3), 'a draft from the first purchases');
+  assert.throws(() => XI.lockXI(s, t, true), /once the auction is finished/);
   s.phase = 'finished';
   s.verdict = { status: 'awaiting' };
   assert.throws(() => XI.saveXI(s, t, { ids: [] }), /already started/);
@@ -212,4 +217,16 @@ test('auctions saved before the Playing 12 open for a twelfth player', () => {
   assert.equal(s.verdict, undefined);
   assert.equal(s.xi[t].locked, false);
   assert.equal(s.xi[t].ids.length, 11);
+});
+
+test('XI: hidden from everyone else, host included, until every team has locked', () => {
+  const s = finished([FULL, FULL]);
+  const [a, b] = s.teams.map((x) => x.id);
+  for (const id of [a, b]) XI.saveXI(s, id, XI.autoXI(s, id));
+  XI.lockXI(s, a, true);
+  assert.equal(XI.revealed(s), false, 'one team still picking');
+  XI.lockXI(s, b, true);
+  assert.equal(XI.revealed(s), true);
+  XI.lockXI(s, b, false);
+  assert.equal(XI.revealed(s), false, 'unlocking hides them again');
 });
