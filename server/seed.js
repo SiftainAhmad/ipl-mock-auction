@@ -18,7 +18,24 @@ export const FRANCHISES = [
 export const logoUrl = (folder) =>
   `https://www.iplt20.com/api/team-assets?pathname=${encodeURIComponent(`static/teams/${folder}/icon-dark.svg`)}&brand=ipl`;
 
-export const DEFAULT_SETS = SETS.map(([id, name]) => ({ id, name }));
+// The auction always runs sets in this order: Marquee 1, Marquee 2, then for each tier
+// Batters, Bowlers, All-rounders, Wicketkeepers. Sets from an Excel upload go after these,
+// and the accelerated round is always last.
+const ROLE_ORDER = ['bat', 'bowl', 'ar', 'wk'];
+function setRank(id) {
+  if (id === 'marquee') return 0;
+  if (id === 'marquee2') return 1;
+  if (id === 'accel') return Infinity;
+  const m = /^(bat|bowl|ar|wk)(\d+)$/.exec(id);
+  return m ? 10 + Number(m[2]) * 10 + ROLE_ORDER.indexOf(m[1]) : 1e6;
+}
+export const orderSets = (sets) =>
+  sets
+    .map((x, i) => [x, i])
+    .sort(([a, i], [b, j]) => setRank(a.id) - setRank(b.id) || i - j)
+    .map(([x]) => x);
+
+export const DEFAULT_SETS = orderSets(SETS.map(([id, name]) => ({ id, name })));
 
 export function photoUrl(folder, id) {
   const path = encodeURIComponent(`player/8903/${folder}/${id}.png`);

@@ -199,7 +199,6 @@ export function PlayersAdmin({ room, token }) {
   const [limit, setLimit] = useState(60);
   const [picked, setPicked] = useState(new Set());
   const [edit, setEdit] = useState(null);
-  const [sets, setSets] = useState(false);
   const [manage, setManage] = useState(false);
 
   const list = useMemo(
@@ -316,10 +315,6 @@ export function PlayersAdmin({ room, token }) {
         setManage(false);
         setEdit({ name: '', role: 'BAT', base: 30, set: state.sets[0].id, team: '', img: '', overseas: false, capped: true });
       }}>Add a player</button>
-      <button onClick=${() => {
-        setManage(false);
-        setSets(true);
-      }}>Edit sets and their order</button>
       <label tabindex="0">Upload players from Excel<input type="file" accept=".xlsx" hidden onChange=${(e) => {
         setManage(false);
         upload(e);
@@ -329,7 +324,6 @@ export function PlayersAdmin({ room, token }) {
     }
     ${edit && html`<${PlayerEditor} init=${edit} state=${state} act=${act} onClose=${() => setEdit(null)} />`}
     ${pool && html`<${PoolPicker} state=${state} players=${players} act=${act} onClose=${() => setPool(false)} />`}
-    ${sets && html`<${SetsEditor} state=${state} act=${act} onClose=${() => setSets(false)} />`}
   </div>`;
 }
 
@@ -376,32 +370,6 @@ function PlayerEditor({ init, state, act, onClose }) {
         }}>Delete player</${Confirm}>`
       }
     </form>
-  </${Modal}>`;
-}
-
-function SetsEditor({ state, act, onClose }) {
-  const [sets, setSets] = useState(state.sets.map((s) => ({ ...s })));
-  const move = (i, d) => {
-    const n = [...sets];
-    [n[i], n[i + d]] = [n[i + d], n[i]];
-    setSets(n);
-  };
-  return html`<${Modal} title="Sets, in auction order" onClose=${onClose}>
-    <div class="stack">
-      ${sets.map(
-        (s, i) => html`<div class="row" key=${s.id || 'new' + i}>
-        <input class="grow" aria-label="Set name" value=${s.name} onInput=${(e) => setSets(sets.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-        <button class="icon" aria-label="Move up" disabled=${i === 0} onClick=${() => move(i, -1)}><${Icon} name="up" /></button>
-        <button class="icon" aria-label="Move down" disabled=${i === sets.length - 1} onClick=${() => move(i, 1)}><${Icon} name="down" /></button>
-        <button class="icon" aria-label="Remove" onClick=${() => setSets(sets.filter((_, j) => j !== i))}><${Icon} name="close" /></button>
-      </div>`,
-      )}
-      <button class="btn" onClick=${() => setSets([...sets, { name: `Set ${sets.length + 1}` }])}>New set</button>
-      <small class="muted">Players from a removed set move to the last set.</small>
-      <button class="btn main block" onClick=${async () => {
-        if (await act('sets.save', { sets })) onClose();
-      }}>Save</button>
-    </div>
   </${Modal}>`;
 }
 
