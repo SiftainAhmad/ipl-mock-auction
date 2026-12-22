@@ -1,7 +1,7 @@
 // Pure auction rules. Every function takes the session state and mutates it.
 // Money is always an integer number of lakhs (100 = 1 Cr).
 import { randomInt, randomUUID } from 'node:crypto';
-import { FRANCHISES, DEFAULT_SETS, defaultPlayers } from './seed.js';
+import { FRANCHISES, DEFAULT_SETS, defaultPlayers, orderSets } from './seed.js';
 
 export class RuleError extends Error {}
 const fail = (msg) => {
@@ -274,19 +274,9 @@ export function selectPool(s, ids) {
   touch(s);
 }
 
-export function saveSets(s, sets) {
-  requirePhase(s, 'lobby', 'retention');
-  const clean = sets.map((x) => ({
-    id: String(x.id || randomUUID().slice(0, 6)),
-    name:
-      String(x.name || '')
-        .trim()
-        .slice(0, 40) || fail('Set name is required'),
-  }));
-  if (!clean.length) fail('At least one set is required');
-  s.sets = clean;
-  for (const p of s.players) if (!clean.some((x) => x.id === p.set)) p.set = clean.at(-1).id;
-  touch(s);
+// Auctions saved before the order was fixed get it too, unless they have already started.
+export function upgrade(s) {
+  if (['lobby', 'retention'].includes(s.phase)) s.sets = orderSets(s.sets);
 }
 
 function requirePhase(s, ...phases) {
@@ -397,20 +387,6 @@ function clearUnbid(s) {
   s.current = null;
   touch(s);
   return true;
-}
-
-// Jumping while a player is on the block brings up the new set's first player straight away.
-export function chooseSet(s, setId, now = Date.now()) {
-  requirePhase(s, 'live', 'accel_select');
-  const i = s.sets.findIndex((x) => x.id === setId);
-  if (i < 0) fail('Unknown set');
-  if (!poolOfSet(s, setId).length) fail('No players left in that set');
-  const replace = clearUnbid(s);
-  s.setIndex = i;
-  s.queue = shuffle(poolOfSet(s, setId));
-  s.phase = 'live';
-  note(s, 'set', `Set: ${s.sets[i].name}`);
-  if (replace) putOnBlock(s, s.queue.shift(), now);
 }
 
 export function nextPlayer(s, now = Date.now()) {

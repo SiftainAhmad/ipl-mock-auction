@@ -25,6 +25,7 @@ export function startServer(options = {}) {
   const sessions = new Map();
   for (const s of store.all()) {
     E.recover(s);
+    E.upgrade(s);
     XI.upgrade(s);
     sessions.set(s.id, s);
     store.save(s, { touch: false }); // a restart is not activity, or idle auctions would never expire
@@ -210,6 +211,7 @@ export function startServer(options = {}) {
     try {
       const s = await importSession(req.body, [...sessions.values()]);
       E.recover(s);
+      E.upgrade(s);
       XI.upgrade(s);
       sessions.set(s.id, s);
       store.save(s);
@@ -455,7 +457,6 @@ export function startServer(options = {}) {
     'player.save': host((s, a) => E.savePlayer(s, a)),
     'player.delete': host((s, a) => E.deletePlayer(s, a.id)),
     'player.bulk': host((s, a) => E.bulkPlayers(s, a)),
-    'sets.save': host((s, a) => E.saveSets(s, a.sets)),
     'retention.open': host((s) => E.openRetention(s)),
     'pool.select': host((s, a) => E.selectPool(s, a.ids)),
     'retention.set': mine((s, a, teamId) => {
@@ -468,7 +469,6 @@ export function startServer(options = {}) {
       if (s.phase === 'live') E.nextPlayer(s);
     }),
     next: host((s) => E.nextPlayer(s)),
-    set: host((s, a) => E.chooseSet(s, a.id)),
     pause: host((s) => E.pause(s)),
     resume: host((s) => {
       E.resume(s);

@@ -243,14 +243,13 @@ function FinalBid({ state, me, run, busy }) {
     </div></div>`;
 }
 
-export function HostBar({ state, players, act }) {
+export function HostBar({ state, act }) {
   const [more, setMore] = useState(false);
   if (!state.me.host || state.phase !== 'live') return null;
   const c = state.current;
   const bids = c?.stage === 'bidding' && c.history.length > 0;
   const undoLabel = bids ? 'Undo bid' : { sale: 'Undo sale', unsold: 'Undo unsold', skip: 'Undo skip' }[state.undo?.type];
   const busy = bids || (c && c.stage !== 'bidding');
-  const left = (id) => players.filter((p) => p.set === id && p.status === 'pool' && p.id !== c?.playerId).length;
   // Colour follows meaning: go moves the auction on, hold delays, stop ends without a sale, back reverses.
   const tool = (kind, label, onClick, disabled) =>
     html`<button class="tool ${kind}" disabled=${disabled} onClick=${onClick}>${label}</button>`;
@@ -272,19 +271,7 @@ export function HostBar({ state, players, act }) {
       more &&
       html`<${Modal} title="Host controls" onClose=${() => setMore(false)}>
       <div class="stack">
-        <p class="muted">${
-          busy
-            ? 'Sell or skip the current player first. You can change set or finish once nobody is mid-bid.'
-            : c
-              ? 'Jump to another set. The current player has no bids, so they go back to their set for later.'
-              : 'Jump to another set.'
-        }</p>
-        <div class="row wrap">${state.sets.map(
-          (x) => html`<button key=${x.id} class="btn small" disabled=${busy || !left(x.id)}
-          onClick=${async () => {
-            if (await act('set', { id: x.id })) setMore(false);
-          }}>${x.name}<span class="muted">${left(x.id)}</span></button>`,
-        )}</div>
+        <p class="muted">Sets run in a fixed order: Marquee 1, Marquee 2, then Batters, Bowlers, All-rounders and Wicketkeepers for each tier.${busy ? ' Sell or skip the current player before finishing.' : ''}</p>
         <${Confirm} class="btn danger block" disabled=${busy} onYes=${() => act('finish')}>Finish the auction</${Confirm}>
       </div>
     </${Modal}>`

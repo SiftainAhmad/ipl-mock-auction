@@ -177,24 +177,39 @@ test('skip and undo, with and without the next player already on the block', () 
   assert.equal(kohli.status, 'pool');
 });
 
-test('jumping to a later set does not lose the earlier ones', () => {
+test('sets always run in the fixed order, and every player comes up exactly once', () => {
   const s = E.createSession({ teams: ['CSK', 'MI'] });
-  E.selectPool(
-    s,
-    ['Virat Kohli', 'Noor Ahmad'].map((n) => byName(s, n).id),
-  );
+  const ids = s.sets.map((x) => x.id);
+  assert.deepEqual(ids.slice(0, 10), ['marquee', 'marquee2', 'bat1', 'bowl1', 'ar1', 'wk1', 'bat2', 'bowl2', 'ar2', 'wk2']);
   E.startAuction(s);
-  E.chooseSet(s, byName(s, 'Noor Ahmad').set);
-  E.nextPlayer(s, 0);
-  E.skip(s, 0);
-  E.nextPlayer(s, 0);
-  assert.equal(s.current.playerId, byName(s, 'Virat Kohli').id);
-  E.skip(s, 0);
-  E.nextPlayer(s, 0);
-  assert.equal(s.phase, 'accel_select');
-  E.bringBack(s, byName(s, 'Noor Ahmad').id, 0);
-  assert.equal(s.phase, 'live');
-  assert.equal(s.current.playerId, byName(s, 'Noor Ahmad').id);
+  const seen = [];
+  while (s.phase === 'live') {
+    E.nextPlayer(s, 0);
+    if (s.current) {
+      seen.push(s.current.playerId);
+      E.hammer(s, 0);
+    }
+  }
+  const ran = s.log.filter((l) => l.type === 'set').map((l) => l.text.replace('Set: ', ''));
+  assert.deepEqual(
+    ran,
+    s.sets.map((x) => x.name),
+    'each set once, in order',
+  );
+  assert.equal(new Set(seen).size, seen.length, 'nobody comes up twice');
+  assert.equal(seen.length, 282, 'and nobody is lost');
+});
+
+test('a saved auction that has not started gets the fixed order; a started one is left alone', () => {
+  const s = E.createSession({ teams: ['CSK', 'MI'] });
+  const shuffled = [...s.sets].reverse();
+  s.sets = [...shuffled];
+  E.upgrade(s);
+  assert.equal(s.sets[0].id, 'marquee');
+  s.sets = [...shuffled];
+  s.phase = 'live';
+  E.upgrade(s);
+  assert.deepEqual(s.sets, shuffled);
 });
 
 test('choosing 100 players: only they are auctioned; retention still sees the full squad', () => {
@@ -229,28 +244,19 @@ test('choosing 100 players: only they are auctioned; retention still sees the fu
   assert.equal(seen.size, 100);
 });
 
-test('jumping to a set or finishing with an unbid player on the block returns them to the pool', () => {
+test('finishing with an unbid player on the block returns them to the pool', () => {
   const s = E.createSession({ teams: ['CSK', 'MI'] });
   E.startAuction(s);
   const [csk] = s.teams;
   block(s, 'Virat Kohli');
-  const henry = byName(s, 'Noor Ahmad');
-  E.pause(s, 0);
-  E.chooseSet(s, henry.set, 0);
-  assert.equal(byName(s, 'Virat Kohli').status, 'pool');
-  assert.equal(s.players.find((p) => p.id === s.current.playerId).set, henry.set);
-  assert.equal(s.paused, true, 'a paused auction stays paused');
-  assert.ok(!s.queue.includes(s.current.playerId));
-  E.resume(s, 0);
-  const onBlock = s.current.playerId;
   E.placeBid(s, csk.id, E.nextBid(s), 0);
-  assert.throws(() => E.chooseSet(s, byName(s, 'Virat Kohli').set, 0), /Sell or skip/);
   assert.throws(() => E.finish(s), /Sell or skip/);
-  assert.equal(s.current.playerId, onBlock, 'a live bid is never dropped');
+  assert.equal(s.current.playerId, byName(s, 'Virat Kohli').id, 'a live bid is never dropped');
   E.undoBid(s, 0);
   E.finish(s);
   assert.equal(s.phase, 'finished');
   assert.equal(s.current, null);
+  assert.equal(byName(s, 'Virat Kohli').status, 'pool');
 });
 
 test('default pool: IPL 2027 players only, in sets of at most 18, best sets first', () => {
@@ -295,6 +301,5 @@ test('players and sets are locked once the auction starts', () => {
   assert.throws(() => E.savePlayer(s, { id: salt.id, base: 500 }), locked);
   assert.throws(() => E.savePlayer(s, { name: 'New Guy' }), locked);
   assert.throws(() => E.deletePlayer(s, salt.id), locked);
-  assert.throws(() => E.saveSets(s, [{ id: 'x', name: 'X' }]), /Not allowed/);
   assert.equal(salt.set, 'marquee');
 });
