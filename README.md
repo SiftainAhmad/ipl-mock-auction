@@ -6,19 +6,42 @@ against a live timer, use Right-to-Match cards and build squads under a purse, w
 It began as a game for my friends' weekend auction and is also my end-to-end practice project for shipping software:
 real-time systems, security, containers, CI/CD, cloud hosting, DNS/HTTPS and monitoring.
 
-> **Live:** coming soon at `auction.siftainahmad.com` &nbsp;·&nbsp; **Stack:** Node.js 22, Express 5, Socket.IO, SQLite, Preact (htm)
+> **Live:** [auction.siftainahmad.com](https://auction.siftainahmad.com) &nbsp;·&nbsp; **Stack:** Node.js 22, Express 5, Socket.IO, SQLite, Preact (htm), Docker, Caddy, AWS Lightsail, GitHub Actions
+> &nbsp;·&nbsp; **History:** [CHANGELOG](CHANGELOG.md) and [Releases](https://github.com/SiftainAhmad/ipl-mock-auction/releases)
 
 <!-- Screenshots: docs/screenshots/home.png, docs/screenshots/live.png, docs/screenshots/phone.png -->
+
+## Engineering highlights
+
+- **Real-time under bad networks.** One authoritative server pushes state over WebSockets. Clients check in the moment a phone wakes,
+  dead connections are spotted in about 9 s by a short heartbeat, and a refused tap refreshes that screen.
+  A test holds the server's share of a bid's delay to under 50 ms.
+  ([how the bug was found and fixed](https://github.com/SiftainAhmad/ipl-mock-auction/pull/18))
+- **Rules as pure functions.** All auction rules live in plain functions that run on a copy of the state, and only a fully
+  successful change is saved. 60 automated tests cover rules, sockets, privacy, restart recovery and security; one plays all
+  282 players through and checks that each comes up exactly once, in set order.
+- **Privacy by construction.** Each connection gets its own view of the state. Teams never receive another team's PIN,
+  Playing 12 draft or accelerated-round picks, and neither does the host, not even inside the Excel export.
+- **Evidence-driven fixes.** A bug report ("Marquee 2 was skipped") was traced in the production database to players
+  moved mid-auction, and fixed at the cause ([PR #19](https://github.com/SiftainAhmad/ipl-mock-auction/pull/19)).
+- **Shipping discipline.** Each change has an issue, a pull request with Problem / What changed / How it was tested, green CI
+  (lint, format, tests, secret scan), a version tag and a changelog entry. Deploys take a verified database backup and keep a
+  rollback image.
 
 ## Features
 
 - **Live bidding** from any phone: tap to raise, a server-side countdown that sells to the highest bidder when it runs out.
 - **Real auction rules:** sets (marquee, batters, bowlers…), purse and squad limits, overseas caps, retentions,
-  Right-to-Match with a final raise, and an accelerated round for unsold players.
-- **Playing 12 and AI ranking:** after the auction each team locks a Playing 12 and a captain; ChatGPT, Claude and Gemini score every side by
+  Right-to-Match with a final raise. Sets run in a fixed order (Marquee 1, Marquee 2, then batters, bowlers, all-rounders and keepers by tier).
+- **Accelerated rounds:** after the sets, every team privately ticks the unsold players it wants back. Rounds repeat as often as needed,
+  with prices falling automatically (full base, 75%, then 50%).
+- **Playing 12 and AI ranking:** each team drafts a private Playing 12 from its first purchase and locks it, with a captain, after the auction.
+  All 12s are revealed together once every team has locked; ChatGPT, Claude and Gemini score every side by
   phase, naming the players behind each score, and the host publishes the average. Weights, penalties and ties are worked out in code, not by a model.
 - **Trades:** mid-auction deals of players, cash or both. Two teams agree, the host approves, and squads and purses update between players.
-- **Roles:** host controls (pause, sell, skip, undo, move players between sets), team owners and co-owners with PINs, and a read-only TV view.
+- **Roles:** the host plays on the same screen as everyone, with a slim strip (pause, next, Re-auction) and a Host panel.
+  There are also team owners and co-owners with PINs, and a read-only TV view.
+- **Live bid bar** on every tab, so teams can check squads or upcoming players without missing a bid.
 - **Crash-safe:** every action is saved in one SQLite transaction. After a restart the auction resumes, paused, at the same bid.
 - **Excel in and out:** export squads, purses and the full log; the same file restores an auction. Player lists can be imported too.
 - **Phone first** design that also works on laptops and TVs.
@@ -110,7 +133,8 @@ paused at the same player and bid.
 
 ### Ranking the squads
 
-1. When the host finishes, every team picks 12 players (a keeper, at most 4 overseas) and a captain on the Results tab, then locks.
+1. From its first purchase, each team drafts 12 players (a keeper, at most 4 overseas) and a captain in its private **My 12** tab.
+   After the auction it locks them. When every team has locked, all 12s are shown to everyone.
    Teams that did not lock get a valid side picked for them and lose 3 points.
 2. The host presses **Start the AI ranking**, gives the copied prompt to ChatGPT, Claude and Gemini (free accounts are enough), and pastes each answer back.
    One answer is enough to publish; the result says which AIs were used.
@@ -138,14 +162,15 @@ npm run check      # ESLint + Prettier + all tests
 
 `npm run load` runs 10 auctions with 20 phones each against a temporary server and reports how long a bid takes to reach everyone.
 
-34 tests cover the auction rules, Playing 12s and ranking, Excel round-trips, the HTTP API, live sockets, restart recovery, admin tokens, proxy-aware rate limits and idle cleanup.
+60 tests cover the auction rules, set order, re-auction, accelerated rounds, Playing 12 privacy and ranking, trades, Excel round-trips, the HTTP API, live sockets and reconnects, bid latency, restart recovery, admin tokens, proxy-aware rate limits and idle cleanup.
 
 ## Roadmap
 
 - [x] Production-ready config, admin sign-in, security headers, health check, graceful shutdown
 - [x] Docker image and Caddy (automatic HTTPS)
-- [ ] Deploy to AWS Lightsail with a custom subdomain
-- [ ] CI/CD with GitHub Actions (tests, lint, secret scanning, deploy on merge)
+- [x] Deploy to AWS Lightsail with a custom subdomain
+- [x] CI with GitHub Actions: lint, format, tests and secret scanning on every pull request
+- [ ] Continuous deployment on merge
 - [ ] Monitoring: uptime alerts, server metrics, structured logs
 - [ ] Privacy-first usage analytics
 

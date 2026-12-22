@@ -621,7 +621,7 @@ export function startServer(options = {}) {
       if (!s || !action) return done({ error: 'Unknown action' });
       const [who, fn] = action;
       const a = args && typeof args === 'object' ? args : {};
-      // The host may act for any team during retention or when picking a side (for a friend who is away).
+      // The host may set retentions for any team (for a friend who is away). A Playing 12 stays private to its team.
       const teamId = socket.data.host && /^retention\./.test(type) && a.teamId ? a.teamId : socket.data.teamId;
       if (who === 'host' && !socket.data.host) return done({ error: 'Host only' });
       if (who === 'team' && !s.teams.some((t) => t.id === teamId)) return done({ error: 'You are not in a team' });
