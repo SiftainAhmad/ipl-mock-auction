@@ -219,3 +219,86 @@ test('tunnels: behind ngrok, made-up headers do not dodge the PIN limit', async 
   assert.equal((await guess(9, '1.1.1.1')).status, 429, 'same visitor, new fake headers');
   assert.equal((await guess(10, '2.2.2.2')).status, 401, 'another visitor is not affected');
 });
+
+// A live auction with a player on the block, saved before the server starts.
+function liveAuction(dir) {
+  const s = E.createSession({ teams: ['CSK', 'MI'] });
+  E.startAuction(s);
+  E.nextPlayer(s);
+  const store = openStore(dir);
+  store.save(s);
+  store.close();
+  return s;
+}
+// The server pauses a live auction it reloads, so the host resumes it first.
+async function resumed(app, s) {
+  const host = await hostSocket(app, s);
+  assert.ok((await host.act('resume')).ok);
+  host.socket.close();
+}
+async function teamSocket(app, s, i) {
+  const { body } = await app.call('/api/join', { body: { code: s.code, teamId: s.teams[i].id, pin: s.teams[i].pin, name: `Team ${i}` } });
+  const socket = io(app.base, { auth: { token: body.token }, transports: ['websocket'], reconnection: false });
+  const seen = { states: 0 };
+  socket.on('state', (state) => Object.assign(seen, { state, states: seen.states + 1 }));
+  await new Promise((ok, bad) => socket.once('state', ok).once('connect_error', bad));
+  return { socket, seen, act: (type, args) => socket.timeout(2000).emitWithAck('act', type, args) };
+}
+
+test('connection: a phone coming back gets the current player at once', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const s = liveAuction(dir);
+  const app = await serverLike({ dataDir: dir });
+  t.after(app.stop);
+  const phone = await teamSocket(app, s, 0);
+  t.after(() => phone.socket.close());
+  const before = phone.seen.states;
+  assert.deepEqual(await phone.socket.timeout(1000).emitWithAck('sync'), { ok: true });
+  assert.ok(phone.seen.states > before, 'sync sends a fresh state');
+  assert.equal(phone.seen.state.current.playerId, s.current.playerId);
+});
+
+test('connection: a refused tap brings the screen up to date', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const s = liveAuction(dir);
+  const app = await serverLike({ dataDir: dir });
+  t.after(app.stop);
+  await resumed(app, s);
+  const a = await teamSocket(app, s, 0);
+  const b = await teamSocket(app, s, 1);
+  t.after(() => (a.socket.close(), b.socket.close()));
+  const price = a.seen.state.nextBid;
+  assert.ok((await a.act('bid', { amount: price })).ok);
+  const before = b.seen.states;
+  // b taps the old price, as a phone that missed the update would.
+  assert.match((await b.act('bid', { amount: price })).error, /price moved/);
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.ok(b.seen.states > before);
+  assert.equal(b.seen.state.current.bid, price);
+});
+
+test('speed: a bid is confirmed and reaches the other team well under 300 ms', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const s = liveAuction(dir);
+  const app = await serverLike({ dataDir: dir });
+  t.after(app.stop);
+  await resumed(app, s);
+  const a = await teamSocket(app, s, 0);
+  const b = await teamSocket(app, s, 1);
+  t.after(() => (a.socket.close(), b.socket.close()));
+  const times = [];
+  for (let i = 0; i < 20; i++) {
+    const [me, other] = i % 2 ? [b, a] : [a, b];
+    const amount = me.seen.state.nextBid;
+    const started = performance.now();
+    const arrived = new Promise((ok) => other.socket.once('state', ok));
+    const res = await me.act('bid', { amount });
+    assert.ok(res.ok, `bid ${i}: ${res.error}`);
+    await arrived;
+    times.push(performance.now() - started);
+  }
+  times.sort((x, y) => x - y);
+  const p95 = times[Math.floor(times.length * 0.95) - 1];
+  // The server's share of the 300 ms budget; the rest is each phone's network.
+  assert.ok(p95 < 50, `95% of bids took under ${p95.toFixed(1)} ms`);
+});

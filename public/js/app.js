@@ -262,7 +262,9 @@ function Join({ meta, code, onJoined }) {
   </main>`;
 }
 
-// Owns the live connection for one room.
+// Owns the live connection for one room. Phones freeze background pages and often keep a dead
+// connection open, so whenever the page is shown again it checks in with the server at once
+// and reconnects if there is no quick answer.
 export function useRoom(code, token, onRejected) {
   const [state, setState] = useState(null);
   const [players, setPlayers] = useState([]);
@@ -270,12 +272,28 @@ export function useRoom(code, token, onRejected) {
   const socket = useRef(null);
   useEffect(() => {
     if (!token) return;
-    const s = window.io({ auth: { token } });
+    const s = window.io({
+      auth: { token },
+      transports: ['websocket', 'polling'], // straight to WebSocket; long-polling only if it is blocked
+      tryAllTransports: true,
+      reconnectionDelay: 250,
+      reconnectionDelayMax: 2000,
+      timeout: 5000,
+    });
     socket.current = s;
-    s.on('connect', () => setOnline(true));
-    s.on('disconnect', () => setOnline(false));
+    // The red banner waits a moment, so a quick blip while switching apps doesn't flash it.
+    let bannerTimer;
+    s.on('connect', () => {
+      clearTimeout(bannerTimer);
+      setOnline(true);
+    });
+    const lost = () => {
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => setOnline(false), 1500);
+    };
+    s.on('disconnect', lost);
     s.on('connect_error', (e) => {
-      setOnline(false);
+      lost();
       if (e.message === 'unauthorized') onRejected();
     });
     s.on('state', (v) => setState({ ...v, skew: v.now - Date.now() }));
@@ -284,27 +302,64 @@ export function useRoom(code, token, onRejected) {
       toast('This auction was deleted');
       go('/');
     });
+
+    const fresh = () => {
+      s.disconnect();
+      s.connect();
+    };
+    const checkIn = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (!s.connected) return fresh(); // skip the remaining back-off wait
+      s.timeout(1500).emit('sync', (err) => err && fresh());
+    };
+    document.addEventListener('visibilitychange', checkIn);
+    addEventListener('pageshow', checkIn);
+    addEventListener('online', checkIn);
+    addEventListener('focus', checkIn);
     return () => {
+      document.removeEventListener('visibilitychange', checkIn);
+      removeEventListener('pageshow', checkIn);
+      removeEventListener('online', checkIn);
+      removeEventListener('focus', checkIn);
+      clearTimeout(bannerTimer);
       s.close();
       setState(null);
     };
   }, [code, token]);
 
+  // A tap made while reconnecting waits up to 4 s for the connection rather than being lost.
+  // Bids carry the price shown on the button, so a late or repeated tap can never overpay.
   const act = useCallback(
     (type, args = {}) =>
       new Promise((done) => {
         const s = socket.current;
-        if (!s?.connected) {
-          toast('Reconnecting…');
-          return done(false);
+        if (!s) return done(false);
+        const send = () =>
+          s.timeout(5000).emit('act', type, args, (err, res) => {
+            if (err) {
+              toast('No answer from the server. Check your internet and tap again.');
+              s.disconnect();
+              s.connect();
+              return done(false);
+            }
+            if (res?.error) {
+              toast(res.error);
+              return done(false);
+            }
+            done(true);
+          });
+        if (s.connected) return send();
+        const wait = setTimeout(() => {
+          s.off('connect', resume);
+          toast('Still reconnecting. Tap again in a moment.');
+          done(false);
+        }, 4000);
+        function resume() {
+          clearTimeout(wait);
+          send();
         }
-        s.timeout(6000).emit('act', type, args, (err, res) => {
-          if (err || res?.error) {
-            toast(err ? 'No answer from the host laptop' : res.error);
-            return done(false);
-          }
-          done(true);
-        });
+        s.once('connect', resume);
+        if (!s.active) s.connect();
       }),
     [],
   );

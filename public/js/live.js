@@ -220,7 +220,7 @@ export function BidBar({ state, players, act }) {
   else if (state.blocked) body = html`<button class="bid" disabled>${state.blocked}</button>`;
   else {
     body = html`<button class="bid go" disabled=${busy} style=${tint(me)}
-      onClick=${() => run('bid', { amount: state.nextBid })}><${TeamBadge} t=${me} size=${38} on /><span>Bid</span><b>${money(state.nextBid)}</b></button>`;
+      onClick=${() => run('bid', { amount: state.nextBid })}><${TeamBadge} t=${me} size=${38} on /><span>${busy ? 'Sending…' : 'Bid'}</span><b>${money(state.nextBid)}</b></button>`;
   }
   return html`<div class="bidbar">${body}</div>`;
 }
