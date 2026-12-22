@@ -2591,3 +2591,13 @@ dd.code {
   border-color: var(--ink);
   border-width: 2px;
 }
+
+/* Players tab during the auction: who is on the block */
+.prow.now {
+  border-left: 4px solid var(--green);
+  padding-left: 8px;
+}
+.prow.now small {
+  color: var(--green);
+  font-weight: 700;
+}

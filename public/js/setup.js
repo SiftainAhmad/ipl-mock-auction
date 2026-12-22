@@ -194,24 +194,40 @@ export function PlayersAdmin({ room, token }) {
   // The host edits players only before the auction starts; after that the list is read-only.
   const host = state.me.host && ['lobby', 'retention'].includes(state.phase);
   const [q, setQ] = useState('');
-  const [f, setF] = useState({ set: '', role: '', status: '' });
+  // Once the auction runs, the list opens on the set being auctioned ('current' follows it).
+  const started = !['lobby', 'retention'].includes(state.phase);
+  const [f, setF] = useState({ set: state.phase === 'live' ? 'current' : '', role: '', status: '' });
   const [pool, setPool] = useState(false);
   const [limit, setLimit] = useState(60);
   const [picked, setPicked] = useState(new Set());
   const [edit, setEdit] = useState(null);
   const [manage, setManage] = useState(false);
 
-  const list = useMemo(
-    () =>
-      players.filter(
-        (p) =>
-          (!q || p.name.toLowerCase().includes(q.toLowerCase())) &&
-          (!f.set || p.set === f.set) &&
-          (!f.role || p.role === f.role) &&
-          (!f.status || p.status === f.status),
-      ),
-    [players, q, f],
+  // After the start, players left out of this auction (and retained ones) are hidden unless asked for.
+  const inAuction = useMemo(
+    () => (started ? players.filter((p) => p.status !== 'withdrawn' && p.status !== 'retained') : players),
+    [players, started],
   );
+  const setId = f.set === 'current' ? state.currentSet : f.set;
+  const onBlock = state.current?.playerId;
+  const list = useMemo(() => {
+    const out = (f.status ? players : inAuction).filter(
+      (p) =>
+        (!q || p.name.toLowerCase().includes(q.toLowerCase())) &&
+        (!setId || p.set === setId) &&
+        (!f.role || p.role === f.role) &&
+        (!f.status || p.status === f.status),
+    );
+    if (!started) return out;
+    // On the block first, then who is still to come (in our list order, never the hidden draw),
+    // then the players already done, greyed out.
+    const rank = (p) => (p.id === onBlock ? 0 : p.status === 'pool' ? 1 : 2);
+    return out
+      .map((p, i) => [p, i])
+      .sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j)
+      .map(([p]) => p);
+  }, [players, inAuction, q, f, setId, onBlock, started]);
+  const currentName = state.sets.find((x) => x.id === state.currentSet)?.name;
   const flip = (id) =>
     setPicked((s) => {
       const n = new Set(s);
@@ -239,7 +255,7 @@ export function PlayersAdmin({ room, token }) {
   };
 
   return html`<div class="page">
-    <div class="row between"><h1>Players <i>${list.length}</i></h1>
+    <div class="row between"><h1>Players <i>${inAuction.length}</i></h1>
       ${
         host &&
         html`<div class="row">
@@ -252,11 +268,10 @@ export function PlayersAdmin({ room, token }) {
       setLimit(60);
     }} />
     <div class="filters">
-      ${select(
-        'set',
-        'All sets',
-        state.sets.map((s) => [s.id, s.name]),
-      )}
+      ${select('set', 'All sets', [
+        ...(state.phase === 'live' && currentName ? [['current', `Current set: ${currentName}`]] : []),
+        ...state.sets.map((s) => [s.id, s.name]),
+      ])}
       ${select('role', 'All roles', Object.entries(ROLE))}
       ${select('status', 'Any status', [
         ['pool', 'To be auctioned'],
@@ -290,9 +305,11 @@ export function PlayersAdmin({ room, token }) {
       }
     </div>`
     }
+    ${started && setId && html`<p class="muted">${list.filter((p) => p.status === 'pool' && p.id !== onBlock).length} still to come in this set. The order they come up in stays a surprise.</p>`}
     <div>    ${list.slice(0, limit).map((p) => {
       const owner = state.teams.find((t) => t.id === p.soldTo);
-      return html`<div key=${p.id} class="prow ${p.status === 'withdrawn' ? 'off' : ''}">
+      const done = started && p.status !== 'pool' && p.id !== onBlock;
+      return html`<div key=${p.id} class="prow ${p.status === 'withdrawn' ? 'off' : ''} ${done ? 'done' : ''} ${p.id === onBlock ? 'now' : ''}">
         ${host && html`<input type="checkbox" aria-label="Select ${p.name}" checked=${picked.has(p.id)} onChange=${() => flip(p.id)} />`}
         <${Avatar} p=${p} size=${52} />
         ${
@@ -303,7 +320,7 @@ export function PlayersAdmin({ room, token }) {
         <div class="right"><b class="num">${money(owner ? p.price : p.base)}</b>${
           canMove(p, state) && p.status === 'pool'
             ? html`<${MoveSet} p=${p} state=${state} act=${act} />`
-            : html`<small>${owner ? owner.short : p.status === 'pool' ? state.sets.find((s) => s.id === p.set)?.name : p.status === 'withdrawn' ? 'Not in auction' : p.status}</small>`
+            : html`<small>${p.id === onBlock ? 'On the block' : owner ? owner.short : p.status === 'pool' ? state.sets.find((s) => s.id === p.set)?.name : p.status === 'withdrawn' ? 'Not in auction' : p.status}</small>`
         }</div>
       </div>`;
     })}</div>
