@@ -372,14 +372,8 @@ function fillQueue(s) {
     if (!s.queue.length) s.setIndex++;
     else note(s, 'set', `Set: ${s.sets[s.setIndex].name}`);
   }
-  // The host may have jumped ahead: go back for any set that was passed over.
-  if (!s.queue.length) {
-    const i = s.sets.findIndex((x) => poolOfSet(s, x.id).length);
-    if (i >= 0) {
-      s.setIndex = i;
-      fillQueue(s);
-    }
-  }
+  // Sets only move forward. Players still in the pool once the sets are done (because the teams
+  // voted to start the accelerated rounds early) appear in the accelerated pick list instead.
 }
 
 // Takes a player nobody has bid on off the block. They stay in the pool, so their set
@@ -688,7 +682,8 @@ export function accelPrice(base, round) {
   return Math.min(base, Math.max(20, Math.round(raw / step) * step));
 }
 
-export const canReturn = (p) => p.status === 'unsold' || p.status === 'skipped';
+// Unsold, skipped, or never auctioned because the teams voted to move on early.
+export const canReturn = (p) => p.status === 'unsold' || p.status === 'skipped' || p.status === 'pool';
 
 function openPicks(s) {
   s.phase = 'accel_select';
@@ -747,8 +742,84 @@ export function reopen(s) {
   note(s, 'phase', 'Auction reopened');
 }
 
+// ---------- team votes ----------
+// Finishing the auction, or starting the accelerated rounds before every set has come up, needs
+// every team that has joined to agree. One "no" cancels the vote. If a team does not answer
+// within VOTE_WAIT the host may go ahead without it. Once agreed, it happens as soon as no bid
+// is in progress (an unbid player on the block simply goes back to the pool).
+export const VOTE_WAIT = 2 * 60000;
+const VOTES = {
+  finish: { phases: ['live', 'accel_select'], text: 'finish the auction now' },
+  accel: { phases: ['live'], text: 'start the accelerated rounds now' },
+};
+
+export function proposeVote(s, kind, voters, now = Date.now()) {
+  const v = VOTES[kind] || fail('Unknown vote');
+  requirePhase(s, ...v.phases);
+  if (s.vote) fail('A vote is already running');
+  const teams = s.teams.filter((t) => voters.includes(t.id)).map((t) => t.id);
+  if (!teams.length) fail('No team has joined yet');
+  s.vote = { kind, at: now, voters: teams, votes: {}, passed: false };
+  note(s, 'vote', `The host asks every team: ${v.text}?`);
+}
+
+export function castVote(s, teamId, agree) {
+  const v = s.vote || fail('There is no vote right now');
+  if (!v.voters.includes(teamId)) fail('Your team is not part of this vote');
+  if (v.passed) fail('This vote is already decided');
+  if (!agree) {
+    note(s, 'vote', `${team(s, teamId).short} said no, so the auction carries on`);
+    s.vote = null;
+    return;
+  }
+  v.votes[teamId] = true;
+  if (v.voters.every((id) => v.votes[id])) agreed(s);
+}
+
+// The host may go ahead once every team has had VOTE_WAIT to answer and nobody said no.
+export function forceVote(s, now = Date.now()) {
+  const v = s.vote || fail('There is no vote right now');
+  if (now - v.at < VOTE_WAIT) fail(`Wait ${Math.ceil((VOTE_WAIT - (now - v.at)) / 1000)} s more for every team to answer`);
+  agreed(s, true);
+}
+
+export function cancelVote(s) {
+  if (!s.vote) fail('There is no vote right now');
+  note(s, 'vote', 'The host withdrew the vote');
+  s.vote = null;
+}
+
+function agreed(s, forced = false) {
+  s.vote.passed = true;
+  note(s, 'vote', forced ? 'The host went ahead after waiting for every team' : 'Every team agreed');
+  settleVote(s);
+}
+
+// Carries out an agreed vote once no bid is in progress. Returns true when it did.
+export function settleVote(s) {
+  const v = s.vote;
+  if (!v?.passed) return false;
+  const c = s.current;
+  if (c && (c.history.length || c.stage !== 'bidding')) return false;
+  if (!VOTES[v.kind].phases.includes(s.phase)) {
+    s.vote = null; // the auction already moved past it
+    return true;
+  }
+  s.vote = null;
+  if (v.kind === 'finish') finish(s);
+  else {
+    clearUnbid(s);
+    s.nextAt = null;
+    openPicks(s);
+    note(s, 'phase', 'The teams agreed to start the accelerated rounds. Players from the sets still to come are in the pick list.');
+    touch(s);
+  }
+  return true;
+}
+
 // Drives all clocks. Returns true when something changed.
 export function tick(s, now = Date.now()) {
+  if (settleVote(s)) return true;
   if (s.phase !== 'live' || s.paused) return false;
   if (s.current && now >= s.current.deadline) {
     hammer(s, now);

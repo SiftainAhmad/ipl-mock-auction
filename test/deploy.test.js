@@ -372,3 +372,20 @@ test('a Playing 12 drafted during the auction stays private, on screen and in Ex
   );
   assert.deepEqual(restore.xi, {}, "the host's file has no other team's draft");
 });
+
+test('votes go to teams that have joined; finishing is only by vote', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const s = liveAuction(dir);
+  const app = await serverLike({ dataDir: dir });
+  t.after(app.stop);
+  const host = await hostSocket(app, s);
+  const a = await teamSocket(app, s, 0); // only CSK has joined
+  t.after(() => (host.socket.close(), a.socket.close()));
+  assert.match((await host.act('finish')).error, /Unknown action/);
+  assert.ok((await host.act('vote.propose', { kind: 'finish' })).ok);
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.deepEqual(a.seen.state.vote.voters, [s.teams[0].id]);
+  assert.ok((await a.act('vote.cast', { agree: true })).ok);
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.equal(a.seen.state.phase, 'finished');
+});

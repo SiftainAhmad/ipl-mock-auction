@@ -284,7 +284,6 @@ export function HostBar({ state, players, act, onRules, onPins }) {
   if (!state.me.host || state.phase !== 'live') return null;
   const c = state.current;
   const bids = c?.stage === 'bidding' && c.history.length > 0;
-  const busy = bids || (c && c.stage !== 'bidding');
   // Colour follows meaning: go moves the auction on, hold delays, back reverses.
   const tool = (kind, label, onClick, disabled) =>
     html`<button class="tool ${kind}" disabled=${disabled} onClick=${onClick}>${label}</button>`;
@@ -311,10 +310,57 @@ export function HostBar({ state, players, act, onRules, onPins }) {
         <div class="choice"><b>Room</b><div class="row wrap">
           <button class="btn grow" onClick=${close(onPins)}>Team PINs and invite</button>
           <button class="btn grow" onClick=${close(onRules)}>Rules and settings</button></div></div>
-        <div class="choice"><b>End</b><small>Sets run in a fixed order: Marquee 1, Marquee 2, then Batters, Bowlers, All-rounders and Wicketkeepers for each tier.${busy ? ' Sell or skip the current player before finishing.' : ''}</small>
-          <${Confirm} class="btn danger block" disabled=${busy} onYes=${() => act('finish')}>Finish the auction</${Confirm}></div>
+        <${ProposeVotes} state=${state} act=${act} />
       </div>
     </${Modal}>`
+    }
+  </div>`;
+}
+
+// The host asks every team to agree to finish, or to start the accelerated rounds early.
+export function ProposeVotes({ state, act }) {
+  if (!state.me.host || state.vote) return null;
+  const live = state.phase === 'live';
+  return html`<div class="choice"><b>Ask every team</b>
+    <small>Each team that has joined gets an Agree / Disagree. One "no" cancels it. It happens once no bid is in progress.</small>
+    ${live && html`<${Confirm} class="btn block" ask="Ask every team?" onYes=${() => act('vote.propose', { kind: 'accel' })}>Start accelerated rounds now</${Confirm}>`}
+    <${Confirm} class="btn danger block" ask="Ask every team?" onYes=${() => act('vote.propose', { kind: 'finish' })}>Finish the auction</${Confirm}>
+  </div>`;
+}
+
+// A running vote, on every tab: Agree / Disagree for each team, progress for everyone.
+export function VoteBanner({ state, act }) {
+  const v = state.vote;
+  const left = useCountdown(v && !v.passed ? v.at + 120000 : null, state.skew);
+  if (!v) return null;
+  const me = state.me.teamId;
+  const agreed = v.voters.filter((id) => v.votes[id]).length;
+  const what =
+    v.kind === 'finish'
+      ? 'finish the auction now'
+      : 'start the accelerated rounds now (players from the sets still to come join the pick list)';
+  const waiting = state.teams.filter((t) => v.voters.includes(t.id) && !v.votes[t.id]).map((t) => t.short);
+  return html`<div class="votebar" role="alert">
+    <p><b>Vote:</b> the host wants to ${what}.</p>
+    <p class="muted">${
+      v.passed
+        ? 'Agreed. It happens as soon as no bid is in progress.'
+        : `${agreed} of ${v.voters.length} teams agree${waiting.length ? `. Waiting for ${waiting.join(', ')}` : ''}.`
+    }</p>
+    ${
+      !v.passed &&
+      html`<div class="row wrap">
+      ${
+        me && v.voters.includes(me) && !v.votes[me]
+          ? html`<button class="btn main" onClick=${() => act('vote.cast', { agree: true })}>Agree</button>
+            <button class="btn" onClick=${() => act('vote.cast', { agree: false })}>Disagree</button>`
+          : me && v.votes[me] && html`<span class="muted">You agreed.</span>`
+      }
+      ${
+        state.me.host &&
+        html`<button class="btn small" disabled=${left > 0} onClick=${() => act('vote.force')}>${left > 0 ? `Go ahead in ${Math.ceil(left)} s` : 'Go ahead without waiting'}</button>
+        <button class="btn small" onClick=${() => act('vote.cancel')}>Withdraw</button>`
+      }</div>`
     }
   </div>`;
 }

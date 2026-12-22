@@ -1,6 +1,20 @@
 import { html, useState, useEffect, useRef } from '/vendor/htm.js';
 import { money, ROLE, Avatar, Cutout, Tags, TeamBadge, Brand, Icon, Modal, Confirm, tint, useWide, FEEDBACK_URL } from '/js/ui.js';
-import { PlayerStage, Takeover, TeamStrip, MyLine, BidTrail, BidBar, MiniBid, HostBar, Reauction, useSounds, myRtmTurn } from '/js/live.js';
+import {
+  PlayerStage,
+  Takeover,
+  TeamStrip,
+  MyLine,
+  BidTrail,
+  BidBar,
+  MiniBid,
+  HostBar,
+  Reauction,
+  VoteBanner,
+  ProposeVotes,
+  useSounds,
+  myRtmTurn,
+} from '/js/live.js';
 import { Lobby, PlayersAdmin, Settings, Retention, Invite } from '/js/setup.js';
 import { isMuted, toggleMute } from '/js/sound.js';
 import { Trades, tradeAlerts } from '/js/trades.js';
@@ -72,6 +86,7 @@ export function Room({ meta, room, token, leave }) {
     ${tab !== 'main' && html`<${MiniBid} state=${state} players=${players} act=${act} onOpen=${() => setTab('main')} />`}
     </div>
     ${!online && html`<div class="banner" role="alert">Connection lost. Trying to reconnect…</div>`}
+    <${VoteBanner} state=${state} act=${act} />
 
     ${alerts > 0 && tab !== 'trades' && html`<button class="notice" onClick=${() => setTab('trades')}>${alerts === 1 ? 'A trade is' : `${alerts} trades are`} waiting for you. Open</button>`}
 
@@ -121,6 +136,7 @@ export function Room({ meta, room, token, leave }) {
             setPins(true);
           }}>Team PINs and invite</button>`
         }
+        ${host && running && !state.vote && html`<div class="stack"><${ProposeVotes} state=${state} act=${act} /></div>`}
         <a href="/api/export?token=${token}">Download Excel</a>
         <a href="#/screen/${state.code}" target="_blank" rel="noopener">Open the TV view</a>
         ${FEEDBACK_URL && html`<a href=${FEEDBACK_URL} target="_blank" rel="noopener noreferrer">Send feedback</a>`}
@@ -256,7 +272,8 @@ function Unsold({ state, players, act }) {
   const home = (p) => p.home?.set || p.set;
   const order = new Map(state.sets.map((x, i) => [x.id, i]));
   const back = players
-    .filter((p) => p.status === 'unsold' || p.status === 'skipped')
+    // Unsold, skipped, and never auctioned if the teams voted to start these rounds early.
+    .filter((p) => p.status === 'unsold' || p.status === 'skipped' || p.status === 'pool')
     .sort(
       (x, y) =>
         (order.get(home(x)) ?? 1e9) - (order.get(home(y)) ?? 1e9) ||
@@ -280,13 +297,13 @@ function Unsold({ state, players, act }) {
       html`<div class="actions">
       <div class="row">
         <button class="btn main grow" disabled=${!a.total} onClick=${() => act('accel')}>${a.total ? `Start round ${next}, ${a.total} players` : 'Waiting for picks'}</button>
-        <${Confirm} class="btn danger" onYes=${() => act('finish')}>Finish</${Confirm}>
       </div>
+      <${ProposeVotes} state=${state} act=${act} />
       ${state.previous && html`<button class="btn small" onClick=${() => setRedo(true)}>Re-auction the last player</button>`}
       ${redo && html`<${Reauction} state=${state} players=${players} act=${act} onClose=${() => setRedo(false)} />`}</div>`
     }
     ${me && html`<p>Tick the players <b>${me.short}</b> want back. Nobody else sees your ticks; the round brings back everyone any team picked.</p>`}
-    ${!back.length && html`<p class="empty">Nobody is unsold or skipped.</p>`}
+    ${!back.length && html`<p class="empty">Nobody is left to bring back.</p>`}
     ${
       back.length > 0 &&
       html`<div class="row wrap"><input type="search" class="grow" placeholder="Search a player" value=${q} onInput=${(e) => setQ(e.target.value)} />
@@ -304,7 +321,7 @@ function Unsold({ state, players, act }) {
           ${me && html`<input type="checkbox" checked=${picked.has(p.id)} onChange=${() => flip(p.id)} />`}
           <${Avatar} p=${p} />
           <div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
-          <div class="right"><b>${money(now)}</b>${now !== was ? html`<small><s>${money(was)}</s></small>` : html`<small>${p.status}</small>`}</div>
+          <div class="right"><b>${money(now)}</b>${now !== was ? html`<small><s>${money(was)}</s></small>` : html`<small>${p.status === 'pool' ? 'not auctioned' : p.status}</small>`}</div>
         </label>`;
       })}</section>`,
     )}

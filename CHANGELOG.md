@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.13.0] - 2026-12-23
+
+### Added
+- **Team votes to finish the auction or start the accelerated rounds early.**
+  - **Proposing:** the host proposes from the Host panel or the menu, on any tab.
+  - **Voting:** every team that has joined gets Agree / Disagree, and one "no" cancels it. After 2 minutes without an answer the host may go ahead.
+  - **When it happens:** once no bid is in progress.
+  - **Early accelerated rounds:** players from the sets still to come join the pick list.
+  - ([#33](https://github.com/SiftainAhmad/ipl-mock-auction/issues/33), [PR #36](https://github.com/SiftainAhmad/ipl-mock-auction/pull/36))
+
+### Removed
+- The host's direct *Finish* button; finishing is now a team vote.
+
 ## [1.12.0] - 2026-12-23
 
 ### Changed
@@ -134,6 +147,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.13.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.9.0...v1.10.0
