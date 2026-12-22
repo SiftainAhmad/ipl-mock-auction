@@ -531,10 +531,6 @@ export function startServer(options = {}) {
     'reauction.current': host((s) => E.reauctionCurrent(s)),
     'reauction.previous': host((s) => E.reauctionPrevious(s)),
     'bid.undo': host((s) => E.undoBid(s)),
-    cancel: host((s, a) => {
-      XI.resetAfterSquadChange(s);
-      E.cancelResult(s, a.playerId);
-    }),
     'accel.pick': mine((s, a, teamId) => E.pickAccelerated(s, teamId, a.ids)),
     accel: host((s) => {
       E.startAccelerated(s);

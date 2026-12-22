@@ -644,20 +644,6 @@ function reverse(s, p) {
   touch(s);
 }
 
-// Cancels a result from the squad list: the player waits at the front of the queue.
-export function cancelResult(s, playerId) {
-  requirePhase(s, 'live', 'accel_select', 'finished');
-  const p = player(s, playerId);
-  reverse(s, p);
-  note(s, 'host', `Host cancelled the result for ${p.name}`);
-  s.queue.unshift(p.id);
-  s.nextAt = null;
-  if (s.phase !== 'live') {
-    s.phase = 'live';
-    s.paused = true;
-  }
-}
-
 // Re-auction, for when a bid or RTM went wrong for someone. Both choices leave the auction
 // paused, so the host resumes once everyone is ready.
 function pauseFresh(s, now) {
