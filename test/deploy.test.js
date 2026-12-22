@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { io } from 'socket.io-client';
+import ExcelJS from 'exceljs';
 import { startServer } from '../server/index.js';
 import { loadConfig } from '../server/config.js';
 import { issueAdminToken, verifyAdminToken, sameSecret } from '../server/auth.js';
@@ -336,4 +337,38 @@ test('accelerated picks are private: teams see who has picked, not what', async 
   assert.ok((await host.act('accel')).ok);
   await new Promise((ok) => setTimeout(ok, 50));
   assert.equal(host.seen.state.phase, 'live');
+});
+
+test('a Playing 12 drafted during the auction stays private, on screen and in Excel', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const s = finishedAuction(dir);
+  const app = await serverLike({ dataDir: dir });
+  t.after(app.stop);
+  const host = await hostSocket(app, s);
+  const a = await teamSocket(app, s, 0);
+  const b = await teamSocket(app, s, 1);
+  t.after(() => (host.socket.close(), a.socket.close(), b.socket.close()));
+  const mine = s.players.filter((p) => p.soldTo === s.teams[0].id).map((p) => p.id);
+  assert.ok((await a.act('xi.save', { ids: mine.slice(0, 2), captain: mine[0] })).ok);
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.deepEqual(a.seen.state.xi[s.teams[0].id].ids, mine.slice(0, 2));
+  for (const other of [b, host]) {
+    assert.deepEqual(other.seen.state.xi[s.teams[0].id], { locked: false }, 'only "not locked" is visible');
+    assert.equal(other.seen.state.xiRevealed, false);
+  }
+  // The host cannot pick for, or peek at, another team.
+  assert.match((await host.act('xi.save', { teamId: s.teams[0].id, ids: [] })).error, /not in a team/);
+  const { body } = await app.call('/api/join', { body: { code: s.code, hostPin: s.hostPin } });
+  const xlsx = Buffer.from(await (await fetch(`${app.base}/api/export?token=${body.token}`)).arrayBuffer());
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(xlsx);
+  const restore = JSON.parse(
+    wb
+      .getWorksheet('_restore')
+      .getSheetValues()
+      .slice(1)
+      .map((r) => r[1])
+      .join(''),
+  );
+  assert.deepEqual(restore.xi, {}, "the host's file has no other team's draft");
 });

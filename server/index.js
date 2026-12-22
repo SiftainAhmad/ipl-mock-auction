@@ -263,19 +263,30 @@ export function startServer(options = {}) {
     const s = t ? sessions.get(t.session) : req.admin ? sessions.get(String(req.query.id)) : null;
     if (!s) return res.status(403).json({ error: 'Join the auction first' });
     try {
-      // Only the host's copy carries PINs, other teams' Playing 12s before the ranking, and an unpublished ranking.
+      // Only the host's copy carries PINs and an unpublished ranking. Nobody's copy, the host's
+      // included, carries another team's Playing 12 before they are revealed, or their accelerated picks.
       const hidden = s.verdict && s.verdict.status !== 'done';
+      const own = t?.team;
+      const mineOnly = (map) => (map?.[own] ? { [own]: map[own] } : {});
+      const secrets = t
+        ? {
+            ...(XI.revealed(s) ? {} : { xi: mineOnly(s.xi) }),
+            ...(s.accel ? { accel: { ...s.accel, picks: mineOnly(s.accel.picks) } } : {}),
+          }
+        : {};
       const copy =
-        req.admin || t?.host
+        req.admin && !t
           ? s
-          : {
-              ...s,
-              hostPin: '',
-              teams: s.teams.map((x) => ({ ...x, pin: '' })),
-              trades: T.visibleTrades(s, { teamId: t?.teamId ?? t?.team }),
-              ...(hidden ? { verdict: undefined } : {}),
-              ...(s.verdict ? {} : { xi: undefined }),
-            };
+          : t.host
+            ? { ...s, ...secrets }
+            : {
+                ...s,
+                hostPin: '',
+                teams: s.teams.map((x) => ({ ...x, pin: '' })),
+                trades: T.visibleTrades(s, { teamId: t?.teamId ?? t?.team }),
+                ...(hidden ? { verdict: undefined } : {}),
+                ...secrets,
+              };
       const file = await exportSession(copy);
       res.attachment(`${s.name.replace(/[^\w -]+/g, '').trim() || 'auction'}-${s.code}.xlsx`).send(file);
     } catch (e) {
@@ -360,11 +371,13 @@ export function startServer(options = {}) {
     const { players, chat, log, hostPin, teams, queue, xi, verdict, accel, trades: _trades, ...rest } = s; // chat: only in old saves
     return {
       ...rest,
-      // Teams see only their own Playing 12 until the ranking starts; the host sees all (to help a friend).
+      // Each team sees only its own Playing 12 until every team has locked or the ranking starts.
+      // The host is treated like any team: no early look at anyone else's side.
+      xiRevealed: XI.revealed(s),
       xi: Object.fromEntries(
         teams.map((t) => {
           const x = xi?.[t.id];
-          const open = auth.host || auth.teamId === t.id || verdict;
+          const open = auth.teamId === t.id || XI.revealed(s);
           return [t.id, open ? { ids: [], captain: null, locked: false, ...x } : { locked: !!x?.locked }];
         }),
       ),
@@ -609,7 +622,7 @@ export function startServer(options = {}) {
       const [who, fn] = action;
       const a = args && typeof args === 'object' ? args : {};
       // The host may act for any team during retention or when picking a side (for a friend who is away).
-      const teamId = socket.data.host && /^(retention|xi)\./.test(type) && a.teamId ? a.teamId : socket.data.teamId;
+      const teamId = socket.data.host && /^retention\./.test(type) && a.teamId ? a.teamId : socket.data.teamId;
       if (who === 'host' && !socket.data.host) return done({ error: 'Host only' });
       if (who === 'team' && !s.teams.some((t) => t.id === teamId)) return done({ error: 'You are not in a team' });
       const draft = structuredClone(s); // a failed action must not leave half a change behind
