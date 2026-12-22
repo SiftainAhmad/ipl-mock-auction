@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '/vendor/htm.js';
 import { money, ROLE, Avatar, Cutout, Tags, TeamBadge, Brand, Icon, Modal, Confirm, tint, useWide, FEEDBACK_URL } from '/js/ui.js';
-import { PlayerStage, Takeover, TeamStrip, MyLine, BidTrail, BidBar, HostBar, Reauction, useSounds, myRtmTurn } from '/js/live.js';
+import { PlayerStage, Takeover, TeamStrip, MyLine, BidTrail, BidBar, MiniBid, HostBar, Reauction, useSounds, myRtmTurn } from '/js/live.js';
 import { Lobby, PlayersAdmin, Settings, Retention, Invite } from '/js/setup.js';
 import { isMuted, toggleMute } from '/js/sound.js';
 import { Trades, tradeAlerts } from '/js/trades.js';
@@ -57,6 +57,7 @@ export function Room({ meta, room, token, leave }) {
   const bidBar = tab === 'main' && html`<${BidBar} state=${state} players=${players} act=${act} />`;
 
   return html`<div class="room ${live ? 'islive' : ''}">
+    <div class="topwrap">
     <header class="top">
       <button class="brandbox" aria-label="Home" onClick=${() => {
         location.hash = '/';
@@ -66,6 +67,8 @@ export function Room({ meta, room, token, leave }) {
       <button class="icon" aria-label=${muted ? 'Unmute' : 'Mute'} onClick=${() => setMuted(toggleMute())}><${Icon} name=${muted ? 'mute' : 'sound'} /></button>
       <button class="icon" aria-label="Menu" onClick=${() => setMenu(true)}><${Icon} name="menu" /></button>
     </header>
+    ${tab !== 'main' && html`<${MiniBid} state=${state} players=${players} act=${act} onOpen=${() => setTab('main')} />`}
+    </div>
     ${!online && html`<div class="banner" role="alert">Connection lost. Trying to reconnect…</div>`}
 
     ${alerts > 0 && tab !== 'trades' && html`<button class="notice" onClick=${() => setTab('trades')}>${alerts === 1 ? 'A trade is' : `${alerts} trades are`} waiting for you. Open</button>`}

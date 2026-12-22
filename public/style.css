@@ -2479,3 +2479,48 @@ dd.code {
 .choice small {
   color: var(--soft);
 }
+
+/* The live bid, shown on every tab except the auction itself */
+.topwrap {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.topwrap .top {
+  position: static;
+}
+.minibid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 14px;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--rule);
+}
+.miniwho {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  min-width: 0;
+}
+.miniwho span {
+  display: grid;
+  min-width: 0;
+}
+.miniwho b,
+.miniwho small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.miniwho small {
+  color: var(--soft);
+}
+.minitag {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+  white-space: nowrap;
+}
