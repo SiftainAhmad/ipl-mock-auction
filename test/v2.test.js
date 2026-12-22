@@ -283,30 +283,18 @@ test('default pool: IPL 2027 players only, in sets of at most 18, best sets firs
   assert.equal(byName(s, 'Rishabh Pant').team, 'DC', '2027 teams');
 });
 
-test('moving a player to another set keeps the running queue right', () => {
+test('players and sets are locked once the auction starts', () => {
   const s = E.createSession({ teams: ['CSK', 'MI'] });
+  const salt = byName(s, 'Phil Salt');
+  E.bulkPlayers(s, { ids: [salt.id], set: 'marquee' });
+  assert.equal(salt.set, 'marquee', 'free to change before the start');
   E.startAuction(s);
   E.nextPlayer(s, 0);
-  const move = (p, set) => E.bulkPlayers(s, { ids: [p.id], set });
-  const waiting = s.players.find((p) => p.id === s.queue[0]);
-  move(waiting, 'bat3');
-  assert.ok(!s.queue.includes(waiting.id), 'leaves the set being auctioned');
-  const salt = byName(s, 'Phil Salt');
-  move(salt, 'marquee');
-  assert.equal(s.queue.filter((id) => id === salt.id).length, 1, 'joins the set being auctioned, once');
-  const onBlock = s.players.find((p) => p.id === s.current.playerId);
-  move(onBlock, 'bat2');
-  assert.equal(s.current.playerId, onBlock.id);
-  assert.ok(!s.queue.includes(onBlock.id));
-  assert.throws(() => move(salt, 'nope'), /Unknown set/);
-  const seen = [];
-  while (s.phase === 'live') {
-    if (s.current) {
-      seen.push(s.current.playerId);
-      E.hammer(s, 0);
-    }
-    E.nextPlayer(s, 0);
-  }
-  assert.equal(new Set(seen).size, seen.length, 'nobody comes up twice');
-  assert.equal(seen.length, 282, 'and nobody is lost');
+  const locked = /locked once the auction starts/;
+  assert.throws(() => E.bulkPlayers(s, { ids: [salt.id], set: 'bat3' }), locked);
+  assert.throws(() => E.savePlayer(s, { id: salt.id, base: 500 }), locked);
+  assert.throws(() => E.savePlayer(s, { name: 'New Guy' }), locked);
+  assert.throws(() => E.deletePlayer(s, salt.id), locked);
+  assert.throws(() => E.saveSets(s, [{ id: 'x', name: 'X' }]), /Not allowed/);
+  assert.equal(salt.set, 'marquee');
 });
