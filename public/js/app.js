@@ -503,7 +503,7 @@ function Walkthrough() {
   return html`<figure class="walkthrough" ref=${ref}>
     <div class="frame">
       <video data-src="/media/walkthrough.mp4" data-src-upright="/media/walkthrough-upright.mp4" poster="/media/walkthrough-poster.jpg"
-        data-poster-upright="/media/walkthrough-upright-poster.jpg" width="1920" height="1080" muted loop playsinline preload="none"
+        data-poster-upright="/media/walkthrough-upright-poster.jpg" width="1920" height="1080" muted playsinline preload="none"
         aria-label="A 46-second walkthrough on phones: the host sets the rules, MI win Jasprit Bumrah back with Right to Match at ₹24.75 Cr, RCB buy Virat Kohli for ₹23 Cr, MI trade Hardik Pandya to CSK for Ruturaj Gaikwad and Shivam Dube, MI pick their Playing 12, and ChatGPT, Claude and Gemini crown MI the winner."></video>
       <button type="button" class="sound" aria-pressed="false" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span>Sound on</span></button>
     </div>

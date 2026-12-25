@@ -436,6 +436,7 @@ test('the How to play guide is a real page with steps, an FAQ and the ranking', 
     assert.match(page, /id="settings"/, 'every host setting is explained');
     for (const shown of ['12 s', '10 s', '4 s']) assert.ok(page.includes(`<td>${shown}</td>`), `the guide lists the ${shown} default`);
     assert.match(page, /<video[^>]*data-src="\/media\/walkthrough\.mp4"[^>]*data-src-upright="\/media\/walkthrough-upright\.mp4"/);
+    assert.doesNotMatch(page, /<video[^>]*\sloop[\s>]/, 'the walkthrough plays once by itself, then only when tapped');
     // Both cuts stream in ranges with sound, and each has its poster.
     for (const name of ['walkthrough', 'walkthrough-upright']) {
       const clip = await fetch(`${base}/media/${name}.mp4`, { headers: { Range: 'bytes=0-1023' } });
