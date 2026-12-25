@@ -1,5 +1,10 @@
 // The default player pool for IPL 2027, set by set in auction order.
 // Everyone here is either kept by a franchise for 2027 or on the official auction list (iplt20.com, December 2026).
+// Players who left before the 16 Dec 2026 auction are removed (checked 26 Dec 2026 against Cricinfo and news reports):
+//   retired from the IPL: Marco Jansen (PBKS), Mitch Marsh (LSG), Liam Livingstone (CSK);
+//   withdrawn from the auction list: Jake Fraser-McGurk, Kusal Mendis, Michael Bracewell, David Wiese, Daryl Mitchell.
+// Late additions to the list (reported: Mayank Agarwal, Devon Conway, Rahmanullah Gurbaz) are not here yet,
+// because their base prices could not be confirmed.
 // Columns: name | role | base price in lakh | franchise | flags | photo
 //   franchise  who can retain the player or use RTM: the 2027 team, or for a released player the 2026 team
 //   flags      O = overseas, U = uncapped
@@ -55,7 +60,6 @@ export const SETS = [
     Sai Sudharsan | BAT | 200 | GT |  | 2879/74538
     Rinku Singh | BAT | 200 | KKR |  | 1873/33718
     Rajat Patidar | BAT | 200 | RCB |  | 2138/29333
-    Mitch Marsh | BAT | 200 | LSG | O | 2880/12612
     Tim David | BAT | 200 | RCB | O | 2138/67369
     Shimron Hetmyer | BAT | 200 | RR | O | 1558/23713
     Dewald Brevis | BAT | 100 | CSK | O | 1622/75144
@@ -74,8 +78,6 @@ export const SETS = [
     Nitish Kumar Reddy | AR | 100 | SRH |  | 1153/74028
     Krunal Pandya | AR | 200 | RCB |  | 2138/20456
     Sam Curran | AR | 200 | LSG | O | 1558/21837
-    Marco Jansen | AR | 200 | PBKS | O | 2040/68021
-    Liam Livingstone | AR | 200 | CSK | O | 1153/23875
     Azmatullah Omarzai | AR | 100 | PBKS | O | 2040/66512
   `,
   ],
@@ -124,10 +126,8 @@ export const SETS = [
     Devdutt Padikkal | BAT | 100 | RCB |  | 2138/68292
     Venkatesh Iyer | BAT | 200 | RCB |  | 2138/34170
     Sherfane Rutherford | BAT | 100 | MI | O | 1854/66048
-    Jake Fraser-McGurk | BAT | 200 |  | O |
     Sarfaraz Khan | BAT | 30 | CSK |  | 1622/20224
     Bevon Jacobs | BAT | 200 |  | O |
-    Daryl Mitchell | BAT | 200 |  | O |
     Naman Dhir | BAT | 30 | MI |  | 1854/79429
   `,
   ],
@@ -151,7 +151,6 @@ export const SETS = [
     `
     Lhuan-dre Pretorius | WK | 30 | RR | O | 1558/81719
     Donovan Ferreira | WK | 30 | RR | O | 1558/68473
-    Kusal Mendis | WK | 100 |  | O | espn/629074
     Jordan Cox | WK | 30 | RCB | O | 2138/69894
     Connor Esterhuizen | WK | 75 | GT | O | 2879/77032
     Prabhsimran Singh | WK | 30 | PBKS | U | 2040/68831
@@ -221,7 +220,6 @@ export const SETS = [
     Shahbaz Ahmed | AR | 30 | LSG |  | 2880/70625
     Deepak Hooda | AR | 75 |  |  |
     Mohammad Nabi | AR | 100 |  | O | espn/25913
-    Michael Bracewell | AR | 200 |  | O |
     Harsh Dubey | AR | 30 | SRH |  | 1153/74025
     Brydon Carse | AR | 30 | SRH | O | 1153/16178
     Dasun Shanaka | AR | 30 | RR | O | 1558/16094
@@ -275,7 +273,6 @@ export const SETS = [
     Daniel Sams | AR | 150 |  | O |
     Jack Edwards | AR | 30 | CSK | O | 1153/65954
     Keemo Paul | AR | 150 |  | O |
-    David Wiese | AR | 150 |  | O |
     Matthew Forde | AR | 125 |  | O |
     Dunith Wellalage | AR | 100 |  | O |
     Zak Foulkes | AR | 100 | CSK | O | 1622/75966

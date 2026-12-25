@@ -19,7 +19,7 @@ real-time systems, security, containers, CI/CD, cloud hosting, DNS/HTTPS and mon
   ([how the bug was found and fixed](https://github.com/SiftainAhmad/ipl-mock-auction/pull/18))
 - **Rules as pure functions.** All auction rules live in plain functions that run on a copy of the state, and only a fully
   successful change is saved. 60 automated tests cover rules, sockets, privacy, restart recovery and security; one plays all
-  282 players through and checks that each comes up exactly once, in set order.
+  274 players through and checks that each comes up exactly once, in set order.
 - **Privacy by construction.** Each connection gets its own view of the state. Teams never receive another team's PIN,
   Playing 12 draft or accelerated-round picks, and neither does the host, not even inside the Excel export.
 - **Evidence-driven fixes.** A bug report ("Marquee 2 was skipped") was traced in the production database to players
