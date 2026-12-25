@@ -17,7 +17,7 @@ import {
 import { Room } from '/js/room.js';
 import { Screen } from '/js/screen.js';
 import { RulesPage } from '/js/xi.js';
-import { lazyLoop } from '/js/walkthrough.js';
+import { attachWalkthrough } from '/js/walkthrough.js';
 
 const readRoute = () => {
   const [, page = '', code = ''] = location.hash.split('/');
@@ -497,11 +497,15 @@ function Privacy() {
 // A 21-second look at a real game, loaded only when scrolled to (see walkthrough.js).
 function Walkthrough() {
   const ref = useRef(null);
-  useEffect(() => lazyLoop(ref.current), []);
-  return html`<figure class="walkthrough">
-    <video ref=${ref} data-src="/media/walkthrough.mp4" poster="/media/walkthrough-poster.jpg" width="1280" height="720"
-      muted loop playsinline preload="none" aria-label="A 21-second walkthrough on three phones: create a room, friends outbid each other live, the player is sold, and ChatGPT, Claude and Gemini rank the teams to crown Chennai Super Kings the winner."></video>
-    <figcaption class="muted">A real auction on three phones, in 21 seconds. <a class="link" href="/how-to-play/">How to play</a></figcaption>
+  useEffect(() => attachWalkthrough(ref.current), []);
+  return html`<figure class="walkthrough" ref=${ref}>
+    <div class="frame">
+      <video data-src="/media/walkthrough.mp4" data-src-upright="/media/walkthrough-upright.mp4" poster="/media/walkthrough-poster.jpg"
+        data-poster-upright="/media/walkthrough-upright-poster.jpg" width="1920" height="1080" muted loop playsinline preload="none"
+        aria-label="A 46-second walkthrough on phones: the host sets the rules, MI win Jasprit Bumrah back with Right to Match at ₹24.75 Cr, RCB buy Virat Kohli for ₹23 Cr, MI trade Hardik Pandya to CSK for Ruturaj Gaikwad and Shivam Dube, MI pick their Playing 12, and ChatGPT, Claude and Gemini crown MI the winner."></video>
+      <button type="button" class="sound" aria-pressed="false" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span>Sound on</span></button>
+    </div>
+    <figcaption class="muted">Bumrah, RTM, a trade and the winner, in 46 seconds. <a class="link" href="/how-to-play/">How to play</a></figcaption>
   </figure>`;
 }
 

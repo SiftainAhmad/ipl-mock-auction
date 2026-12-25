@@ -1448,6 +1448,11 @@ dd.code {
   font-size: 24px;
   margin-bottom: 14px;
 }
+.sect .hint {
+  margin: -4px 0 10px;
+  color: var(--soft);
+  font-size: 14px;
+}
 .invite {
   border-top: 3px solid var(--ink);
   padding-top: 16px;
@@ -2674,6 +2679,42 @@ dd.code {
   background: var(--sheet);
 }
 
+/* Host settings table: left-aligned text, grouped by the Rules tab's sections */
+.guide .table.rules table {
+  text-align: left;
+  font-variant-numeric: normal;
+  table-layout: fixed;
+}
+.guide .table.rules thead th:nth-child(1) {
+  width: 30%;
+}
+.guide .table.rules thead th:nth-child(2) {
+  width: 24%;
+}
+.guide .table.rules tbody tr {
+  cursor: auto;
+}
+.guide .table.rules tbody th {
+  display: table-cell;
+  padding: 8px 10px 8px 0;
+  vertical-align: top;
+}
+.guide .table.rules td {
+  padding: 8px 10px 8px 0;
+  vertical-align: top;
+}
+.guide .table.rules td:nth-child(2) {
+  font-weight: 600;
+}
+.guide .table.rules tr.group th {
+  padding-top: 18px;
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 /* Home: what the game is, in one glance */
 .pitch {
   display: grid;
@@ -2743,12 +2784,15 @@ dd.code {
   color: #fff;
 }
 
-/* The walkthrough video (home page and How to play) */
+/* The walkthrough video (home page and How to play): wide on laptops, upright on phones held upright */
 .walkthrough {
   margin: 0;
   display: grid;
   gap: 6px;
   max-width: 820px;
+}
+.walkthrough .frame {
+  position: relative;
 }
 .walkthrough video {
   width: 100%;
@@ -2757,4 +2801,40 @@ dd.code {
   border-radius: 12px;
   background: #151513;
   display: block;
+}
+.walkthrough.upright {
+  max-width: 480px;
+}
+.walkthrough.upright video {
+  aspect-ratio: 4 / 5;
+}
+.walkthrough .sound {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(21 21 19 / 0.72);
+  color: #f6f5f1;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.walkthrough.controls .sound {
+  /* clear of the browser's own play bar */
+  top: 10px;
+  bottom: auto;
+}
+.walkthrough .sound[aria-pressed='true'] {
+  background: #f9cd05;
+  color: #151513;
+}
+.walkthrough .sound:focus-visible {
+  outline: 3px solid #f9cd05;
+  outline-offset: 2px;
 }

@@ -28,6 +28,15 @@ test('seed data is consistent', () => {
   assert.ok(byName(s, 'Heinrich Klaasen').overseas && !byName(s, 'Ayush Mhatre').capped);
 });
 
+test('new auctions use the short default timers: 12 s first bid, 10 s per bid, 10 s RTM, 4 s break', () => {
+  const s = E.createSession({ name: 'T', teams: ['CSK', 'MI'] });
+  const { firstBidSeconds, bidSeconds, rtmSeconds, nextDelay } = s.settings;
+  assert.deepEqual(
+    { firstBidSeconds, bidSeconds, rtmSeconds, nextDelay },
+    { firstBidSeconds: 12, bidSeconds: 10, rtmSeconds: 10, nextDelay: 4 },
+  );
+});
+
 test('bidding: base first, then steps; stale taps and self-outbids are rejected', () => {
   const s = setup();
   const [a, b] = s.teams;

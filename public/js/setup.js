@@ -460,18 +460,19 @@ export function Settings({ room }) {
 
   return html`<form class="page" onSubmit=${save}>
     <h1>Rules</h1>
+    <p class="muted"><a class="link" href="/how-to-play/#settings" target="_blank" rel="noopener">What each setting does</a></p>
     <div class="sect"><h3>Name</h3><label>Auction name<input value=${f.name} maxlength="60" onInput=${(e) => setF({ ...f, name: e.target.value })} /></label></div>
-    <div class="sect"><h3>Money and squads</h3><div class="stack"><div class="grid2">
+    <div class="sect"><h3>Money and squads</h3><p class="hint">The app always keeps enough purse for a team to reach the minimum squad.</p><div class="stack"><div class="grid2">
       ${early ? num('purse', 'Purse per team (Cr)', 0.5) : html`<label>Purse per team (Cr)<input disabled value=${f.purse} /></label>`}
       ${num('overseasMax', 'Max overseas')}${num('squadMin', 'Min squad')}${num('squadMax', 'Max squad')}
       ${Object.entries(ROLE).map(([r, l]) => num(`role_${r}`, `Min ${l.toLowerCase()}s`))}
     </div></div></div>
-    <div class="sect"><h3>Timer</h3><div class="stack"><div class="grid2">
+    <div class="sect"><h3>Timer</h3><p class="hint">Every bid resets the clock. Each Right to Match step (use, final raise, match) gets the RTM time.</p><div class="stack"><div class="grid2">
       ${num('firstBidSeconds', 'Seconds for first bid')}${num('bidSeconds', 'Seconds after each bid')}
       ${num('rtmSeconds', 'Seconds for RTM')}${num('nextDelay', 'Break between players (s)')}</div>
       ${check('autoNext', 'Bring the next player automatically')}
     </div></div>
-    <div class="sect"><h3>Bid steps</h3><div class="stack">
+    <div class="sect"><h3>Bid steps</h3><p class="hint">How much each bid adds, by price band.</p><div class="stack">
       ${f.steps.map(
         (s, i) => html`<div class="row" key=${i}>
         <label class="grow">Below (Cr)<input type="number" step="0.25" value=${s.to} placeholder="no limit" disabled=${i === f.steps.length - 1} onInput=${(e) => setStep(i, 'to', e.target.value)} /></label>
@@ -483,13 +484,13 @@ export function Settings({ room }) {
         <button type="button" class="btn small" disabled=${f.steps.length < 2} onClick=${() => setF({ ...f, steps: f.steps.slice(1) })}>Remove first</button>
       </div>
     </div></div>
-    <div class="sect"><h3>Retention and RTM</h3><div class="stack">
+    <div class="sect"><h3>Retention and RTM</h3><p class="hint">Retentions and RTM cards share one cap: retain 4 of 6 and a team gets 2 RTM cards. Retention prices come out of the purse, in this order.</p><div class="stack">
       ${check('retentionEnabled', 'Retention window before the auction')}
       ${check('rtmEnabled', 'Right To Match during the auction')}
       <div class="grid2">${num('maxRetain', 'Max retained + RTM')}${num('maxRetainCapped', 'Max capped')}${num('maxRetainUncapped', 'Max uncapped')}${num('uncappedSlab', 'Uncapped price (Cr)', 0.25)}</div>
       <label>Capped prices in order (Cr)<input value=${f.slabs} onInput=${(e) => setF({ ...f, slabs: e.target.value })} /></label>
     </div></div>
-    <div class="sect"><h3>Trades</h3><div class="stack">
+    <div class="sect"><h3>Trades</h3><p class="hint">Both teams agree, then the host approves each trade.</p><div class="stack">
       ${check('tradesEnabled', 'Teams can trade players during the auction')}
       <div class="grid2">${num('tradesMax', 'Max trades per team')}</div>
     </div></div>

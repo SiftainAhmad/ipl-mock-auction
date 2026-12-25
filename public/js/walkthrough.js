@@ -1,33 +1,86 @@
-// The walkthrough video: downloads only when it scrolls into view, plays muted on a loop while
-// visible, and pauses when it leaves. With "reduce motion" turned on it never starts by itself;
-// it shows play controls instead. Used by the home page and by the static How to play page.
+// The walkthrough video on the home page and How to play. Once the page has finished loading it
+// fetches the cut that fits the screen (upright for phones held upright, wide for everything else)
+// and plays it muted on a loop; it pauses while scrolled out of view. A button turns the sound on.
+// With "reduce motion" turned on it never starts by itself: it shows play controls instead.
+// Inside an auction room the home page is not rendered, so nothing is downloaded there.
 
-export function lazyLoop(video) {
-  if (!video || video.dataset.attached) return () => {};
-  video.dataset.attached = '1';
-  const load = () => {
-    if (!video.getAttribute('src')) video.src = video.dataset.src;
-  };
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
-    video.controls = true;
-    load();
-    return () => {};
+const UPRIGHT = '(max-width: 700px) and (orientation: portrait)';
+
+export function attachWalkthrough(figure) {
+  const video = figure?.querySelector('video');
+  if (!video || figure.dataset.attached) return () => {};
+  figure.dataset.attached = '1';
+  const upright = !!window.matchMedia?.(UPRIGHT).matches;
+  if (upright) {
+    figure.classList.add('upright');
+    video.poster = video.dataset.posterUpright;
+    video.width = 1080;
+    video.height = 1350;
   }
-  const watcher = new IntersectionObserver(
-    ([entry]) => {
-      if (entry.isIntersecting) {
-        load();
-        // Some browsers refuse to autoplay (data saver, low power): let the visitor press play.
-        video.play().catch(() => (video.controls = true));
-      } else {
-        video.pause();
-      }
-    },
-    { threshold: 0.35 },
-  );
-  watcher.observe(video);
-  return () => watcher.disconnect();
+  const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // Until the watcher reports, play only where there is no watcher.
+  let visible = !('IntersectionObserver' in window);
+  let gone = false;
+
+  const start = () => {
+    if (gone || video.getAttribute('src')) return;
+    video.preload = still ? 'metadata' : 'auto';
+    video.src = upright ? video.dataset.srcUpright : video.dataset.src;
+    if (still) showControls();
+    else if (visible) play();
+  };
+  const showControls = () => {
+    video.controls = true;
+    figure.classList.add('controls');
+  };
+  // Some browsers refuse to autoplay (data saver, low power): then the visitor presses play.
+  // A play cut short by pause() (scrolled away) is not a refusal.
+  const play = () =>
+    video.play().catch((e) => {
+      if (e.name !== 'AbortError') showControls();
+    });
+
+  const sound = figure.querySelector('button.sound');
+  if (sound) {
+    sound.hidden = false;
+    sound.addEventListener('click', () => {
+      video.muted = !video.muted;
+      sound.setAttribute('aria-pressed', String(!video.muted));
+      sound.querySelector('span').textContent = video.muted ? 'Sound on' : 'Sound off';
+      if (!video.getAttribute('src')) start();
+      if (!video.muted && video.paused) play();
+    });
+  }
+
+  let watcher;
+  if (!still && 'IntersectionObserver' in window) {
+    watcher = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (!video.getAttribute('src')) return;
+        if (visible) play();
+        else video.pause();
+      },
+      { threshold: 0.2 },
+    );
+    watcher.observe(video);
+  }
+
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
+
+  // Leaving the page (for a room) stops the download as well as the video.
+  return () => {
+    gone = true;
+    window.removeEventListener('load', start);
+    watcher?.disconnect();
+    video.pause();
+    if (video.getAttribute('src')) {
+      video.removeAttribute('src');
+      video.load();
+    }
+  };
 }
 
-// Static pages mark their video with data-walkthrough and load this file as a module.
-for (const video of document.querySelectorAll('video[data-walkthrough]')) lazyLoop(video);
+// Static pages mark their video's figure with data-walkthrough and load this file as a module.
+for (const figure of document.querySelectorAll('figure[data-walkthrough]')) attachWalkthrough(figure);

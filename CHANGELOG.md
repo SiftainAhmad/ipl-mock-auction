@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.19.0] - 2026-12-25
+
+### Added
+- **A new 46-second walkthrough with sound, in two shapes.** ([#54](https://github.com/SiftainAhmad/ipl-mock-auction/issues/54), [PR #55](https://github.com/SiftainAhmad/ipl-mock-auction/pull/55))
+  - It's recorded from real phones in a demo auction, scene by scene:
+    - the host's Rules
+    - a Jasprit Bumrah war won back by MI with Right to Match at ₹24.75 Cr
+    - Virat Kohli to RCB for ₹23 Cr
+    - MI trade Hardik Pandya for Ruturaj Gaikwad and Shivam Dube
+    - MI pick their Playing 12 and captain
+    - the AI ranking crowns the winner.
+  - 1920×1080 for wide screens and 1080×1350 for phones held upright. Each visitor downloads only the one that fits.
+  - Sound: the app's own effects plus a light synthesised beat. It starts muted and has a *Sound on* button.
+- **Host settings on How to play:** every rule with its default, and a step-by-step Right to Match example.
+- **Hints on the Rules screen:** one line per group, with a link to that guide section.
+
+### Changed
+- **Faster default timers for new auctions:** 12 s for the first bid (was 20), 10 s after each bid (was 15), 10 s for RTM (was 20) and a 4 s break between players (was 6). Auctions that already exist keep their settings.
+- **Loading:** the video now loads as soon as the home page or How to play has finished loading, instead of when it's scrolled to. It never loads inside an auction room.
+
 ## [1.18.0] - 2026-12-25
 
 ### Added
@@ -225,6 +245,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.19.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.16.1...v1.17.0
