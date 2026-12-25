@@ -22,6 +22,10 @@ function problems(squad, slots, captain) {
 
 // Twelve numbered batting slots, shown from the start. Tap a number to move that player, or a
 // bench player to place them; whoever is in the way moves down to the next empty slot.
+// A player's photo, with a gold C on the captain.
+const face = (p, captain) =>
+  html`<span class="capwrap"><${Avatar} p=${p} size=${40} />${captain === p.id && html`<b class="capbadge" aria-label="Captain">C</b>`}</span>`;
+
 export function XIPicker({ state, players, act, teamId }) {
   const team = state.teams.find((t) => t.id === teamId);
   const squad = squadOf(players, teamId);
@@ -73,21 +77,29 @@ export function XIPicker({ state, players, act, teamId }) {
       <span class=${captain ? 'ok' : ''}>Captain ${captain ? '✓' : '✗'}</span>
     </div>
 
+    ${
+      !locked &&
+      picks.length > 0 &&
+      html`<label class="capsel"><span>Captain</span>
+      <select value=${captain || ''} onChange=${(e) => save(shown, e.target.value || null)}>
+        <option value="">Choose your captain</option>
+        ${picks.map((p) => html`<option key=${p.id} value=${p.id}>${p.name}</option>`)}
+      </select></label>`
+    }
     <h3>Batting order</h3>
     <ol class="order">${shown.map((id, i) => {
       const p = id && byId(id);
       if (locked)
         return p
-          ? html`<li key=${i} class="prow"><b class="num">${i + 1}</b><${Avatar} p=${p} size=${40} />
-        <div class="grow"><b>${p.name}${captain === p.id ? ' (c)' : ''}</b><${Tags} p=${p} /></div></li>`
+          ? html`<li key=${i} class="prow"><b class="num">${i + 1}</b>${face(p, captain)}
+        <div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div></li>`
           : null;
       if (!p)
         return html`<li key=${i} class="prow empty"><b class="num">${i + 1}</b><span class="grow muted">Empty${bench.length ? '. Tap a bench player to place them' : ''}</span></li>`;
       return html`<li key=${i} class="prow">
         <button class="num pos" aria-label="Move ${p.name} from position ${i + 1}" onClick=${() => setPlacing(p)}>${i + 1}</button>
-        <${Avatar} p=${p} size=${40} />
-        <div class="grow"><b>${p.name}${captain === p.id ? ' (c)' : ''}</b><${Tags} p=${p} /></div>
-        <button class="cap ${captain === p.id ? 'on' : ''}" aria-pressed=${captain === p.id} aria-label="Make ${p.name} captain" onClick=${() => save(shown, p.id)}>C</button>
+        ${face(p, captain)}
+        <div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
         <button class="icon" aria-label="Bat ${p.name} higher" disabled=${i === 0} onClick=${() => save(swap(shown, i, -1))}><${Icon} name="up" size=${18} /></button>
         <button class="icon" aria-label="Bat ${p.name} lower" disabled=${i === SLOTS - 1} onClick=${() => save(swap(shown, i, 1))}><${Icon} name="down" size=${18} /></button>
         <button class="icon" aria-label="Drop ${p.name}" onClick=${() => save(remove(shown, p.id))}><${Icon} name="close" size=${18} /></button>
@@ -152,7 +164,7 @@ export function AllTwelves({ state, players }) {
       .map(byId)
       .filter(Boolean)
       .map(
-        (p, i) => html`<li key=${p.id} class="prow"><b class="num">${i + 1}</b><${Avatar} p=${p} size=${40} />
+        (p, i) => html`<li key=${p.id} class="prow"><b class="num">${i + 1}</b>${face(p, x.captain)}
       <div class="grow"><b>${p.name}${x.captain === p.id ? ' (c)' : ''}</b><${Tags} p=${p} /></div><small>${money(p.price)}</small></li>`,
       )}</ol>
   </section>`;

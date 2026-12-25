@@ -2613,3 +2613,40 @@ dd.code {
 .votebar p {
   margin: 0;
 }
+
+/* Captain: one picker above the batting order, and a gold C on the captain's photo */
+.capsel {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  color: var(--ink);
+  font-size: 15px;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.capsel span {
+  font-weight: 700;
+}
+.capsel select {
+  flex: 1;
+}
+.capwrap {
+  position: relative;
+  flex: none;
+}
+.capbadge {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #d4a017;
+  color: #151513;
+  border: 2px solid var(--paper);
+  font-size: 12px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
