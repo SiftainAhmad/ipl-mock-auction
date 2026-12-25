@@ -36,12 +36,12 @@
       {
         "@context": "https://schema.org",
         "@type": "VideoObject",
-        "name": "Auction Room in 21 seconds",
-        "description": "A 21-second walkthrough on three phones: create a room, friends outbid each other live, the player is sold, and ChatGPT, Claude and Gemini rank the teams to crown Chennai Super Kings the winner.",
+        "name": "Auction Room: Bumrah, RTM, a trade and the winner",
+        "description": "A 46-second walkthrough on phones: the host sets the rules, MI win Jasprit Bumrah back with Right to Match at ₹24.75 Cr, RCB buy Virat Kohli for ₹23 Cr, MI trade Hardik Pandya to CSK for Ruturaj Gaikwad and Shivam Dube, MI pick their Playing 12, and ChatGPT, Claude and Gemini crown MI the winner.",
         "thumbnailUrl": "https://auction.siftainahmad.com/media/walkthrough-poster.jpg",
         "contentUrl": "https://auction.siftainahmad.com/media/walkthrough.mp4",
         "uploadDate": "2026-12-25",
-        "duration": "PT21S"
+        "duration": "PT46S"
       }
     </script>
     <script type="application/ld+json">
@@ -93,26 +93,47 @@
         matchmaking with strangers, so bring your gang.
       </p>
 
-      <figure class="walkthrough">
-        <video
-          data-walkthrough
-          data-src="/media/walkthrough.mp4"
-          poster="/media/walkthrough-poster.jpg"
-          width="1280"
-          height="720"
-          muted
-          loop
-          playsinline
-          preload="none"
-          aria-label="A 21-second walkthrough on three phones: create a room, friends outbid each other live, the player is sold, and ChatGPT, Claude and Gemini rank the teams to crown Chennai Super Kings the winner."
-        ></video>
-        <figcaption class="muted">21 seconds, recorded from a real auction on three phones. Ranking scores are sample values.</figcaption>
+      <figure class="walkthrough" data-walkthrough>
+        <div class="frame">
+          <video
+            data-src="/media/walkthrough.mp4"
+            data-src-upright="/media/walkthrough-upright.mp4"
+            poster="/media/walkthrough-poster.jpg"
+            data-poster-upright="/media/walkthrough-upright-poster.jpg"
+            width="1920"
+            height="1080"
+            muted
+            loop
+            playsinline
+            preload="none"
+            aria-label="A 46-second walkthrough on phones: the host sets the rules, MI win Jasprit Bumrah back with Right to Match at ₹24.75 Cr, RCB buy Virat Kohli for ₹23 Cr, MI trade Hardik Pandya to CSK for Ruturaj Gaikwad and Shivam Dube, MI pick their Playing 12, and ChatGPT, Claude and Gemini crown MI the winner."
+          ></video>
+          <button type="button" class="sound" aria-pressed="false" hidden>
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M11 5 6 9H2v6h4l5 4V5z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></svg
+            ><span>Sound on</span>
+          </button>
+        </div>
+        <figcaption class="muted">
+          46 seconds, recorded from real phones in a demo auction. Prices, squads and ranking scores are sample values.
+        </figcaption>
       </figure>
 
       <nav class="toc" aria-label="On this page">
         <a href="#create">Create</a> · <a href="#invite">Invite</a> · <a href="#retain">Retain</a> · <a href="#bid">Bid</a> ·
         <a href="#accelerated">Accelerated rounds</a> · <a href="#trades">Trades</a> · <a href="#playing-12">Playing 12</a> ·
-        <a href="#winner">Who wins</a> · <a href="#faq">FAQ</a>
+        <a href="#winner">Who wins</a> · <a href="#settings">Host settings</a> · <a href="#faq">FAQ</a>
       </nav>
 
       <section id="create">
@@ -121,6 +142,7 @@
           Open the home page, give the auction a name and tick the franchises your friends will own (2 to 10 teams). You become the
           <strong>host</strong>. On the <em>Rules</em> tab you can change the purse (₹120 Cr by default), squad size (18 to 25), the
           overseas limit (8), the minimum keepers, batters, bowlers and all-rounders, the bid timers, retentions, RTM and trades.
+          <a href="#settings">Every setting and its default</a> is listed below.
         </p>
         <p>
           With <em>Choose players</em> you can untick whole sets you don't want. Once the auction starts, players and sets are locked, so
@@ -152,7 +174,7 @@
           and wicketkeepers for each tier. Within a set the order is a random draw, so nobody knows who is next.
         </p>
         <ul>
-          <li>Tap <strong>Bid</strong> to raise. The first bid gets 20 seconds; every new bid resets the clock to 15.</li>
+          <li>Tap <strong>Bid</strong> to raise. The first bid gets 12 seconds; every new bid resets the clock to 10.</li>
           <li>
             The app stops a bid your team can't afford: it keeps enough purse to complete your squad, and checks the squad, overseas and
             role limits.
@@ -252,6 +274,134 @@
           Every score comes with the players behind it and a short reason, from each AI. A team that didn't lock its 12 gets one picked for
           it and loses 3 points; a squad short of 12 is ranked below complete ones. Ties are broken on the Playing 12 sections. Full
           details: <a href="/#/ranking">how the ranking works</a>.
+        </p>
+      </section>
+
+      <section id="settings">
+        <h2>Host settings</h2>
+        <p>
+          The host sets the rules on the <em>Rules</em> tab before the auction, or from <em>Host panel → Rules and settings</em> while it
+          runs. Every auction starts with these defaults, close to the real IPL mega auction:
+        </p>
+        <div class="table rules">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Setting</th>
+                <th scope="col">Default</th>
+                <th scope="col">What it does</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="group">
+                <th colspan="3" scope="colgroup">Money and squads</th>
+              </tr>
+              <tr>
+                <th scope="row">Purse per team</th>
+                <td>₹120 Cr</td>
+                <td>What each team can spend, retentions included. Fixed once the auction starts.</td>
+              </tr>
+              <tr>
+                <th scope="row">Squad size</th>
+                <td>18 to 25</td>
+                <td>The app always keeps enough purse for a team to reach the minimum.</td>
+              </tr>
+              <tr>
+                <th scope="row">Max overseas</th>
+                <td>8</td>
+                <td>Overseas players a squad may hold.</td>
+              </tr>
+              <tr>
+                <th scope="row">Minimum per role</th>
+                <td>4 · 4 · 2 · 2</td>
+                <td>Batters, bowlers, all-rounders and wicketkeepers every squad must have.</td>
+              </tr>
+              <tr class="group">
+                <th colspan="3" scope="colgroup">Timer</th>
+              </tr>
+              <tr>
+                <th scope="row">Seconds for first bid</th>
+                <td>12 s</td>
+                <td>How long a new player waits for an opening bid before going unsold.</td>
+              </tr>
+              <tr>
+                <th scope="row">Seconds after each bid</th>
+                <td>10 s</td>
+                <td>Every bid resets the clock to this.</td>
+              </tr>
+              <tr>
+                <th scope="row">Seconds for RTM</th>
+                <td>10 s</td>
+                <td>Time for each Right to Match step: use it, the final raise, and the match.</td>
+              </tr>
+              <tr>
+                <th scope="row">Break between players</th>
+                <td>4 s</td>
+                <td>The pause after SOLD or UNSOLD before the next player comes up.</td>
+              </tr>
+              <tr>
+                <th scope="row">Next player automatically</th>
+                <td>On</td>
+                <td>Off means the host taps <em>Next</em> for every player.</td>
+              </tr>
+              <tr class="group">
+                <th colspan="3" scope="colgroup">Bid steps</th>
+              </tr>
+              <tr>
+                <th scope="row">Each raise</th>
+                <td>₹5 L · ₹10 L · ₹20 L · ₹25 L</td>
+                <td>Below ₹1 Cr, below ₹2 Cr, below ₹5 Cr, and from ₹5 Cr up.</td>
+              </tr>
+              <tr class="group">
+                <th colspan="3" scope="colgroup">Retention and RTM</th>
+              </tr>
+              <tr>
+                <th scope="row">Retention window</th>
+                <td>On</td>
+                <td>Teams keep former players before bidding starts.</td>
+              </tr>
+              <tr>
+                <th scope="row">Right to Match</th>
+                <td>On</td>
+                <td>A franchise can match the winning bid for its former players.</td>
+              </tr>
+              <tr>
+                <th scope="row">Max retained + RTM</th>
+                <td>6</td>
+                <td>Retentions and RTM cards share this cap: retain 4 and you get 2 RTM cards.</td>
+              </tr>
+              <tr>
+                <th scope="row">Max capped · uncapped</th>
+                <td>5 · 2</td>
+                <td>Limits on retained capped and uncapped players.</td>
+              </tr>
+              <tr>
+                <th scope="row">Retention prices</th>
+                <td>₹18 · 14 · 11 · 18 · 14 Cr; uncapped ₹4 Cr</td>
+                <td>What the 1st, 2nd, 3rd… capped retention costs, taken from the purse.</td>
+              </tr>
+              <tr class="group">
+                <th colspan="3" scope="colgroup">Trades</th>
+              </tr>
+              <tr>
+                <th scope="row">Trades</th>
+                <td>On, 3 per team</td>
+                <td>Teams swap players, with or without cash; the host approves each trade.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Right to Match, step by step</h3>
+        <ol>
+          <li>MI retained 4 players, so they have <strong>2 RTM cards</strong>.</li>
+          <li>Jasprit Bumrah, a former MI player, comes up. RCB hold the top bid, ₹24.5 Cr, when the clock runs out.</li>
+          <li>MI get 10 seconds to <strong>Use RTM</strong> or pass. If they pass, or let the time run out, RCB buy him.</li>
+          <li>MI use it, so RCB get <strong>one final raise</strong>, to ₹24.75 Cr.</li>
+          <li>MI have 10 seconds to <strong>match ₹24.75 Cr</strong>. They do: Bumrah joins MI at that price and MI have 1 card left.</li>
+        </ol>
+        <p>
+          RTM is only offered when the team can afford the price and has room in its squad and overseas limits. The host can change the
+          timers and bid steps during the auction too; the purse is fixed once bidding starts.
         </p>
       </section>
 

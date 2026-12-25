@@ -433,11 +433,16 @@ test('the How to play guide is a real page with steps, an FAQ and the ranking', 
       ['VideoObject', 'HowTo', 'FAQPage'],
     );
     assert.equal(blocks[1].step.at(-1).name, 'Crown the winner');
-    assert.match(page, /<video[^>]*data-src="\/media\/walkthrough\.mp4"/);
-    const clip = await fetch(base + '/media/walkthrough.mp4', { headers: { Range: 'bytes=0-1023' } });
-    assert.equal(clip.status, 206, 'phones stream the video in ranges');
-    assert.equal(clip.headers.get('content-type'), 'video/mp4');
-    assert.equal((await fetch(base + '/media/walkthrough-poster.jpg')).headers.get('content-type'), 'image/jpeg');
+    assert.match(page, /id="settings"/, 'every host setting is explained');
+    for (const shown of ['12 s', '10 s', '4 s']) assert.ok(page.includes(`<td>${shown}</td>`), `the guide lists the ${shown} default`);
+    assert.match(page, /<video[^>]*data-src="\/media\/walkthrough\.mp4"[^>]*data-src-upright="\/media\/walkthrough-upright\.mp4"/);
+    // Both cuts stream in ranges with sound, and each has its poster.
+    for (const name of ['walkthrough', 'walkthrough-upright']) {
+      const clip = await fetch(`${base}/media/${name}.mp4`, { headers: { Range: 'bytes=0-1023' } });
+      assert.equal(clip.status, 206, 'phones stream the video in ranges');
+      assert.equal(clip.headers.get('content-type'), 'video/mp4');
+      assert.equal((await fetch(`${base}/media/${name}-poster.jpg`)).headers.get('content-type'), 'image/jpeg');
+    }
   } finally {
     await stop();
   }

@@ -16,11 +16,11 @@ export const DEFAULT_SETTINGS = {
   squadMax: 25,
   overseasMax: 8,
   roleMin: { BAT: 4, BOWL: 4, AR: 2, WK: 2 },
-  bidSeconds: 15,
-  firstBidSeconds: 20,
-  rtmSeconds: 20,
+  bidSeconds: 10,
+  firstBidSeconds: 12,
+  rtmSeconds: 10,
   autoNext: true,
-  nextDelay: 6,
+  nextDelay: 4,
   // [upTo, step]: below "upTo" the bid rises by "step"
   increments: [
     [100, 5],
