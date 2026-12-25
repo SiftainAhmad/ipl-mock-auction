@@ -43,6 +43,18 @@ export function trackVisit(page) {
   }
 }
 
+// Downloads a file that needs the room token, which travels in a header rather than the URL.
+export async function download(url, token, fallbackName) {
+  const res = await fetch(url, {
+    headers: { ...(token ? { 'x-token': token } : {}), ...(adminToken() ? { 'x-admin-token': adminToken() } : {}) },
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Download failed');
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get('content-disposition') || '')?.[1] || fallbackName;
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 export async function api(url, { method = 'GET', body, file, token } = {}) {
   const res = await fetch(url, {
     method,

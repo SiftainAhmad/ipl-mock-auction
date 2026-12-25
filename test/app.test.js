@@ -66,6 +66,23 @@ test('limits: purse reserve, overseas and role room', () => {
   assert.match(E.blockReason(s, a.id, byName(s, 'Virat Kohli'), 100), /other roles/);
 });
 
+test('the host cannot sell early: once a bid is in, only the clock sells', () => {
+  const s = setup({ retentionEnabled: false });
+  E.startAuction(s);
+  E.nextPlayer(s);
+  const [a] = s.teams;
+  E.placeBid(s, a.id, E.nextBid(s));
+  assert.throws(() => E.hostHammer(s), /clock decides/);
+  assert.equal(s.current.bidder, a.id, 'the bid stands');
+  // The clock still sells it.
+  E.hammer(s);
+  assert.equal(s.current, null);
+  // A player nobody bid on can still be marked unsold by the host.
+  E.nextPlayer(s);
+  E.hostHammer(s);
+  assert.equal(s.last.result, 'unsold');
+});
+
 test('retention slabs and the RTM sequence', () => {
   const s = setup();
   const [csk, mi] = s.teams;

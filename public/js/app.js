@@ -41,13 +41,22 @@ function Home({ meta }) {
       .then(setSessions)
       .catch((e) => toast(e.message));
   useEffect(load, [meta.admin]);
-  // Friends see the auction being played, so they can join without typing its code.
-  const [current, setCurrent] = useState(null);
+  // The rooms this browser has joined (it holds their sign-in), newest first. Nobody else's room is
+  // ever shown here: friends arrive through the invite link or the room code.
+  const [mine, setMine] = useState([]);
   useEffect(() => {
     if (meta.admin) return;
-    api('/api/current')
-      .then(({ code: c }) => c && api(`/api/room/${c}`).then(setCurrent))
-      .catch(() => {});
+    const codes = Object.keys(localStorage)
+      .map((k) => /^tok:([A-Z0-9]{5})$/.exec(k)?.[1])
+      .filter(Boolean);
+    Promise.all(codes.map((c) => api(`/api/room/${c}`).catch(() => null))).then((rooms) =>
+      setMine(
+        rooms
+          .filter(Boolean)
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .slice(0, 3),
+      ),
+    );
   }, [meta.admin]);
 
   const importFile = async (e) => {
@@ -103,20 +112,11 @@ function Home({ meta }) {
     </section>
 
     <div class="desk">
-      ${
-        current &&
-        html`<section class="current">
-        <h2>${current.name}</h2>
-        <p class="muted">${PHASE[current.phase]}, room ${current.code}</p>
-        <div class="row wrap">${current.teams.map((t) => html`<${TeamBadge} key=${t.id} t=${t} size=${40} />`)}</div>
-        <button class="btn main block big" onClick=${() => go(`/room/${current.code}`)}>Join this auction</button>
-      </section>`
-      }
       <form class="join-code" onSubmit=${(e) => {
         e.preventDefault();
         if (code.length === 5) go(`/room/${code}`);
       }}>
-        <label for="code">${current ? 'Or use another room code' : 'Join with a room code'}</label>
+        <label for="code">Join with a room code</label>
         <div class="row">
           <input id="code" value=${code} maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABCDE"
             onInput=${(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
@@ -147,6 +147,14 @@ function Home({ meta }) {
         <button class="btn block big" onClick=${() => setCreating(true)}>New auction</button>
       </section>`
       }
+      ${mine.map(
+        (r) => html`<section key=${r.code} class="current">
+        <h2>${r.name}</h2>
+        <p class="muted">You joined this room · ${PHASE[r.phase]}, room ${r.code}</p>
+        <div class="row wrap">${r.teams.map((t) => html`<${TeamBadge} key=${t.id} t=${t} size=${40} />`)}</div>
+        <button class="btn main block big" onClick=${() => go(`/room/${r.code}`)}>Back to this auction</button>
+      </section>`,
+      )}
       <a class="link" href="/how-to-play/">How to play: the full guide</a>
       <a class="link" href="#/ranking">How the AI ranks teams after the auction</a>
     </div>

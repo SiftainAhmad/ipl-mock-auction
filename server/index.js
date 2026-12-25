@@ -119,7 +119,8 @@ export function startServer(options = {}) {
   });
   const byCode = (code) => [...sessions.values()].find((s) => s.code === String(code || '').toUpperCase());
   const bearer = (req) => {
-    const t = store.token(req.get('x-token') || req.query.token);
+    // Header only: a token in a URL ends up in browser history and server logs.
+    const t = store.token(req.get('x-token'));
     return t && sessions.get(t.session) ? t : null;
   };
   const adminOnly = (req, res, next) => (req.admin ? next() : res.status(403).json({ error: 'Admin only' }));
@@ -173,10 +174,6 @@ export function startServer(options = {}) {
   app.get('/api/sessions', adminOnly, (_req, res) =>
     res.json([...sessions.values()].sort((a, b) => b.updatedAt - a.updatedAt).map(summary)),
   );
-  app.get('/api/current', (_req, res) => {
-    const s = [...sessions.values()].filter((x) => x.phase !== 'finished').sort((a, b) => b.updatedAt - a.updatedAt)[0];
-    res.json({ code: s?.code || '' });
-  });
   app.get('/api/room/:code', (req, res) => {
     const s = byCode(req.params.code);
     if (!s) return res.status(404).json({ error: 'No auction with that room code' });
@@ -528,7 +525,7 @@ export function startServer(options = {}) {
       E.resume(s);
       if (!s.current && s.settings.autoNext) E.nextPlayer(s);
     }),
-    hammer: host((s) => E.hammer(s)),
+    hammer: host((s) => E.hostHammer(s)),
     skip: host((s) => E.skip(s)),
     'reauction.current': host((s) => E.reauctionCurrent(s)),
     'reauction.previous': host((s) => E.reauctionPrevious(s)),
