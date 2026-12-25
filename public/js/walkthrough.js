@@ -1,7 +1,8 @@
 // The walkthrough video on the home page and How to play. Once the page has finished loading it
 // fetches the cut that fits the screen (upright for phones held upright, wide for everything else)
-// and plays it muted on a loop; it pauses while scrolled out of view. A button turns the sound on.
-// Tapping the video pauses it, and tapping again plays it; a paused video stays paused when scrolled back.
+// and plays it muted, once; it pauses while scrolled out of view. A button turns the sound on.
+// Tapping the video pauses it, and tapping again plays it. A paused or finished video stays as it is
+// when scrolled back: after the first play it only plays again when someone taps it.
 // With "reduce motion" turned on it never starts by itself: it shows play controls instead.
 // Inside an auction room the home page is not rendered, so nothing is downloaded there.
 
@@ -22,7 +23,7 @@ export function attachWalkthrough(figure) {
   // Until the watcher reports, play only where there is no watcher.
   let visible = !('IntersectionObserver' in window);
   let gone = false;
-  let held = false; // paused by the visitor
+  let held = false; // paused by the visitor, or played to the end
 
   const start = () => {
     if (gone || video.getAttribute('src')) return;
@@ -56,6 +57,11 @@ export function attachWalkthrough(figure) {
   });
   video.addEventListener('play', () => figure.classList.remove('held'));
   video.addEventListener('pause', () => figure.classList.toggle('held', held));
+  // One play by itself, then it rests on the end card until tapped.
+  video.addEventListener('ended', () => {
+    held = true;
+    figure.classList.add('held');
+  });
 
   const sound = figure.querySelector('button.sound');
   if (sound) {
