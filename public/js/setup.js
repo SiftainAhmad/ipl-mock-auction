@@ -25,10 +25,18 @@ export function Invite({ meta, state }) {
   return html`<section class="invite">
     <h2>Invite friends</h2>
     ${link ? html`<p class="link">${link}</p>` : html`<p class="muted">There is no public link yet. Close the app window and start it with <code>start.bat</code> to get one.</p>`}
-    <dl><div><dt>Room code</dt><dd class="code">${state.code}</dd></div><div><dt>Host PIN</dt><dd class="code">${state.hostPin}</dd></div></dl>
+    <dl><div><dt>Room code</dt><dd class="code">${state.code}</dd></div><div><dt>Host PIN (keep it to yourself)</dt><dd class="code">${state.hostPin}</dd></div></dl>
     <a class="btn main block whatsapp" href=${`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
     <button class="btn block" onClick=${() => copy(message)}>Copy invite with team PINs</button>
     ${meta.lan?.length ? html`<small>On the same Wi-Fi: ${meta.lan[0]}</small>` : ''}
+    ${
+      link &&
+      state.hostPin &&
+      html`<div class="hostlink">
+      <button class="btn block" onClick=${() => copy(`${link}/host/${state.hostPin}`)}>Copy my host link</button>
+      <small class="muted">Opens this auction as host on any phone or laptop, even if you forget the PIN. Anyone with it becomes host, so keep it to yourself: send it to your own WhatsApp, not the group.</small>
+    </div>`
+    }
   </section>`;
 }
 

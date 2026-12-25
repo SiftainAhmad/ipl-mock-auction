@@ -272,7 +272,7 @@ function Join({ meta, code, onJoined }) {
   const [error, setError] = useState('');
   const [teamId, setTeamId] = useState('');
   const [pin, setPin] = useState('');
-  const savedPin = localStorage.getItem(hostKey(code)) || '';
+  const [savedPin, setSavedPin] = useState(() => localStorage.getItem(hostKey(code)) || '');
   const isHost = meta.admin || !!savedPin;
   const [hostPin, setHostPin] = useState(savedPin);
   const [name, setName] = useState(localStorage.getItem('name') || '');
@@ -290,6 +290,13 @@ function Join({ meta, code, onJoined }) {
       localStorage.setItem(key(code), token);
       onJoined(token);
     } catch (e) {
+      // A saved host PIN that no longer works (changed, or a mistyped link) is forgotten,
+      // so the "I am hosting" box comes back.
+      if (extra.hostPin && savedPin && /PIN/.test(e.message)) {
+        localStorage.removeItem(hostKey(code));
+        setSavedPin('');
+        setHostPin('');
+      }
       toast(e.message);
     }
   };
@@ -308,7 +315,13 @@ function Join({ meta, code, onJoined }) {
       <span class="label">Pick your team</span>
       ${!room.teams.length && html`<p class="empty">The host has not added teams yet.</p>`}
       <${Franchises} teams=${room.teams} isOn=${(t) => teamId === t.id} onPick=${(t) => setTeamId(teamId === t.id ? '' : t.id)} />
-      ${!isHost && !asHost && teamId && html`<label>Team PIN (ask the host)<input value=${pin} inputmode="numeric" maxlength="8" onInput=${(e) => setPin(e.target.value)} /></label>`}
+      ${
+        !isHost &&
+        !asHost &&
+        teamId &&
+        html`<label>Team PIN<input value=${pin} inputmode="numeric" maxlength="8" onInput=${(e) => setPin(e.target.value)} />
+        <small class="muted">Forgot it? The host can see every team's PIN under <em>Team PINs</em>.</small></label>`
+      }
       ${!isHost && html`<label class="check"><input type="checkbox" checked=${asHost} onChange=${(e) => setAsHost(e.target.checked)} /> I am hosting this auction</label>`}
       ${!isHost && asHost && html`<label>Host PIN<input value=${hostPin} inputmode="numeric" maxlength="8" onInput=${(e) => setHostPin(e.target.value)} /></label>`}
       <button class="btn main block big" disabled=${!teamId && !(isHost || asHost)}>
@@ -521,6 +534,16 @@ function Walkthrough() {
 
 // index.html carries a plain-text summary for search engines and visitors without JavaScript;
 // the app takes its place.
+// A private host link (#/room/CODE/host/PIN) lets the host back in on any device. The part after # never
+// reaches the server, so the PIN stays out of its logs. It is saved the way the creating device saves it,
+// then removed from the address bar and from history before anything renders.
+const hostLink = /^#\/room\/([A-Z0-9]{5})\/host\/(\d{4,8})$/i.exec(location.hash);
+if (hostLink) {
+  const roomCode = hostLink[1].toUpperCase();
+  localStorage.setItem(hostKey(roomCode), hostLink[2]);
+  history.replaceState(null, '', `#/room/${roomCode}`);
+}
+
 const root = document.getElementById('app');
 root.textContent = '';
 render(html`<${App} />`, root);

@@ -6,10 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.21.0] - 2026-12-26
+
+### Added
+- **A private host link.** *Copy my host link* (in the host's invite section) gives a link that opens your auction as host on any phone or laptop, even if you've forgotten the host PIN. The secret never reaches the server and is removed from the address bar once used. Keep it to yourself: anyone with it becomes host. ([#64](https://github.com/SiftainAhmad/ipl-mock-auction/issues/64), [PR #65](https://github.com/SiftainAhmad/ipl-mock-auction/pull/65))
+- **Forgot your team PIN?** The join screen now says the host can see every team's PIN under *Team PINs*.
+
+### Fixed
+- A saved host PIN that no longer works is forgotten, so *I am hosting this auction* appears again.
+
 ## [1.20.1] - 2026-12-26
 
 ### Changed
 - **Auction Room has its own logo.** A gavel mark replaces the TATA IPL logo in the header. The home page and TV view show the "Auction Room" wordmark, and the favicon and phone home-screen icons use the gavel. No IPL logo is loaded from a third-party site any more. ([#62](https://github.com/SiftainAhmad/ipl-mock-auction/issues/62), [PR #63](https://github.com/SiftainAhmad/ipl-mock-auction/pull/63))
+
+### Fixed
+- A test of the v1.20.0 "no early sale" rule failed now and then, depending on which player the random draw put up first.
 
 ## [1.20.0] - 2026-12-26
 
@@ -273,6 +285,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.21.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.20.1...v1.21.0
 [1.20.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.20.0...v1.20.1
 [1.20.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.19.2...v1.20.0
 [1.19.2]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.19.1...v1.19.2
