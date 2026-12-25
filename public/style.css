@@ -2673,18 +2673,6 @@ dd.code {
   padding: 18px;
   background: var(--sheet);
 }
-.guide figure {
-  margin: 0;
-  display: grid;
-  gap: 6px;
-  max-width: 420px;
-}
-.guide .demo {
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-}
 
 /* Home: what the game is, in one glance */
 .pitch {
@@ -2753,4 +2741,20 @@ dd.code {
   background: #1f7a4d;
   border-color: #1f7a4d;
   color: #fff;
+}
+
+/* The walkthrough video (home page and How to play) */
+.walkthrough {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  max-width: 820px;
+}
+.walkthrough video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: #151513;
+  display: block;
 }

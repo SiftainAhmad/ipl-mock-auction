@@ -17,6 +17,7 @@ import {
 import { Room } from '/js/room.js';
 import { Screen } from '/js/screen.js';
 import { RulesPage } from '/js/xi.js';
+import { lazyLoop } from '/js/walkthrough.js';
 
 const readRoute = () => {
   const [, page = '', code = ''] = location.hash.split('/');
@@ -98,6 +99,7 @@ function Home({ meta }) {
         <b>Made for friend groups.</b> One of you creates an auction and shares the room code; everyone else joins with it. There's no
         matchmaking with strangers, so bring your gang.
       </p>
+      <${Walkthrough} />
     </section>
 
     <div class="desk">
@@ -490,6 +492,17 @@ function Privacy() {
         To ask about or remove your data, <a class="portfolio" href="https://siftainahmad.com" target="_blank" rel="noopener noreferrer">contact me at siftainahmad.com</a>.</p>
     </section>
   </main>`;
+}
+
+// A 21-second look at a real game, loaded only when scrolled to (see walkthrough.js).
+function Walkthrough() {
+  const ref = useRef(null);
+  useEffect(() => lazyLoop(ref.current), []);
+  return html`<figure class="walkthrough">
+    <video ref=${ref} data-src="/media/walkthrough.mp4" poster="/media/walkthrough-poster.jpg" width="1280" height="720"
+      muted loop playsinline preload="none" aria-label="A 21-second walkthrough on three phones: create a room, friends outbid each other live, the player is sold, and ChatGPT, Claude and Gemini rank the teams to crown Chennai Super Kings the winner."></video>
+    <figcaption class="muted">A real auction on three phones, in 21 seconds. <a class="link" href="/how-to-play/">How to play</a></figcaption>
+  </figure>`;
 }
 
 // index.html carries a plain-text summary for search engines and visitors without JavaScript;
