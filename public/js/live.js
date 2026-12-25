@@ -304,7 +304,10 @@ export function HostBar({ state, players, act, onRules, onPins }) {
         ${
           c &&
           html`<div class="choice"><b>This player</b><div class="row">
-          <${Confirm} class="btn grow" ask="Sure?" onYes=${() => act('hammer')}>${c.stage !== 'bidding' ? 'End RTM now' : c.bidder ? 'Sell now' : 'Mark unsold'}</${Confirm}>
+          ${
+            !(c.stage === 'bidding' && c.bidder) &&
+            html`<${Confirm} class="btn grow" ask="Sure?" onYes=${() => act('hammer')}>${c.stage !== 'bidding' ? 'End RTM now' : 'Mark unsold'}</${Confirm}>`
+          }
           <${Confirm} class="btn grow" ask=${bids ? 'Drop bids?' : 'Sure?'} onYes=${() => act('skip')}>Skip</${Confirm}></div></div>`
         }
         <div class="choice"><b>Room</b><div class="row wrap">

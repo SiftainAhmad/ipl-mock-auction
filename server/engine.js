@@ -540,6 +540,13 @@ function setClock(s, seconds, now) {
   if (s.paused) s.current.remaining = seconds * 1000;
 }
 
+// What the host may end by hand: a player nobody has bid on (unsold), or an RTM step. Once a bid
+// stands, only the clock sells, so a host who also owns a team can't close bidding while leading.
+export function hostHammer(s, now = Date.now()) {
+  if (s.current?.stage === 'bidding' && s.current.bidder) fail('Once a bid is in, the clock decides the sale');
+  return hammer(s, now);
+}
+
 export function rtmUse(s, teamId, now = Date.now()) {
   requireRunning(s);
   const c = s.current;

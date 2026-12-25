@@ -1,5 +1,21 @@
 import { html, useState, useEffect, useRef } from '/vendor/htm.js';
-import { money, ROLE, Avatar, Cutout, Tags, TeamBadge, Brand, Icon, Modal, Confirm, tint, useWide, FEEDBACK_URL } from '/js/ui.js';
+import {
+  money,
+  ROLE,
+  Avatar,
+  Cutout,
+  Tags,
+  TeamBadge,
+  Brand,
+  Icon,
+  Modal,
+  Confirm,
+  tint,
+  useWide,
+  FEEDBACK_URL,
+  download,
+  toast,
+} from '/js/ui.js';
 import {
   PlayerStage,
   Takeover,
@@ -138,7 +154,7 @@ export function Room({ meta, room, token, leave }) {
           }}>Team PINs and invite</button>`
         }
         ${host && running && !state.vote && html`<div class="stack"><${ProposeVotes} state=${state} act=${act} /></div>`}
-        <a href="/api/export?token=${token}">Download Excel</a>
+        <button onClick=${() => exportExcel(token, state.code)}>Download Excel</button>
         <a href="#/screen/${state.code}" target="_blank" rel="noopener">Open the TV view</a>
         <a href="/how-to-play/" target="_blank" rel="noopener">How to play</a>
         ${FEEDBACK_URL && html`<a href=${FEEDBACK_URL} target="_blank" rel="noopener noreferrer">Send feedback</a>`}
@@ -350,7 +366,7 @@ function Results({ state, players, act, token, onPick }) {
     ${picking && html`<${AllTwelves} state=${state} players=${players} />`}
     ${picking && teamId && html`<${XIPicker} state=${state} players=${players} act=${act} teamId=${teamId} />`}
     <div class="row between"><h1>Auction complete</h1>
-      <div class="row"><a class="btn main" href="/api/export?token=${token}">Download Excel report</a>
+      <div class="row"><button class="btn main" onClick=${() => exportExcel(token, state.code)}>Download Excel report</button>
         ${state.me.host && html`<${Confirm} class="btn" onYes=${() => act('reopen')}>Reopen auction</${Confirm}>`}</div></div>
     ${
       best &&
@@ -370,4 +386,9 @@ function Results({ state, players, act, token, onPick }) {
       <section class="rows"><h3>Squads</h3><${TeamStrip} state=${state} players=${players} onPick=${onPick} /></section>
     </div>
   </div>`;
+}
+
+// The Excel copy is fetched with the room token in a header, so the token never appears in a URL.
+function exportExcel(token, code) {
+  download('/api/export', token, `auction-${code}.xlsx`).catch((e) => toast(e.message));
 }

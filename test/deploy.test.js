@@ -199,7 +199,11 @@ test('ranking: nobody sees a score before it is published, then everyone sees al
   await new Promise((ok) => setTimeout(ok, 50));
   assert.equal(seen.verdict.ranking.length, 2);
   assert.equal(seen.verdict.ranking[0].byAI[0].ai, 'claude');
-  assert.equal((await fetch(`${app.base}/api/export?token=${body.token}`)).status, 200);
+  assert.equal((await fetch(`${app.base}/api/export`, { headers: { 'x-token': body.token } })).status, 200);
+  // A token in the URL is refused: URLs end up in browser history and server logs.
+  assert.equal((await fetch(`${app.base}/api/export?token=${body.token}`)).status, 403);
+  // Nobody's room is advertised to strangers.
+  assert.equal((await fetch(`${app.base}/api/current`)).status, 404);
 
   // Opening the answers again hides the ranking and keeps them.
   assert.ok((await host.act('judge.start')).ok);
@@ -363,7 +367,7 @@ test('a Playing 12 drafted during the auction stays private, on screen and in Ex
   // The host cannot pick for, or peek at, another team.
   assert.match((await host.act('xi.save', { teamId: s.teams[0].id, ids: [] })).error, /not in a team/);
   const { body } = await app.call('/api/join', { body: { code: s.code, hostPin: s.hostPin } });
-  const xlsx = Buffer.from(await (await fetch(`${app.base}/api/export?token=${body.token}`)).arrayBuffer());
+  const xlsx = Buffer.from(await (await fetch(`${app.base}/api/export`, { headers: { 'x-token': body.token } })).arrayBuffer());
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(xlsx);
   const restore = JSON.parse(

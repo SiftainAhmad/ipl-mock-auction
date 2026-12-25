@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.20.0] - 2026-12-26
+
+### Security
+- **The home page no longer shows other people's rooms.** It lists only the rooms this browser has joined, below the main buttons, so nothing jumps as it loads. The `/api/current` endpoint is gone. ([#60](https://github.com/SiftainAhmad/ipl-mock-auction/issues/60), [PR #61](https://github.com/SiftainAhmad/ipl-mock-auction/pull/61))
+- **The Excel export keeps the sign-in token out of the URL.** It's sent in a header, and links with `?token=` are refused.
+
+### Changed
+- **Sell now is gone.** Once a bid is in, only the clock sells the player, and the server enforces it. The host can still mark an unbid player unsold, end an RTM step, pause and re-auction.
+
 ## [1.19.2] - 2026-12-26
 
 ### Changed
@@ -259,6 +268,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.20.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.19.2...v1.20.0
 [1.19.2]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.19.1...v1.19.2
 [1.19.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.18.0...v1.19.0
