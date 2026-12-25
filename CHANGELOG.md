@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.20.1] - 2026-12-26
+
+### Changed
+- **Auction Room has its own logo.** A gavel mark replaces the TATA IPL logo in the header. The home page and TV view show the "Auction Room" wordmark, and the favicon and phone home-screen icons use the gavel. No IPL logo is loaded from a third-party site any more. ([#62](https://github.com/SiftainAhmad/ipl-mock-auction/issues/62), [PR #63](https://github.com/SiftainAhmad/ipl-mock-auction/pull/63))
+
 ## [1.20.0] - 2026-12-26
 
 ### Security
@@ -268,6 +273,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.20.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.20.0...v1.20.1
 [1.20.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.19.2...v1.20.0
 [1.19.2]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.19.1...v1.19.2
 [1.19.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.19.0...v1.19.1

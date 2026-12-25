@@ -153,7 +153,6 @@ export function tint(t) {
 }
 
 // Official marks are loaded from iplt20.com, like the player photos.
-export const IPL_LOGO = 'https://images.ctfassets.net/jot2qw8s50z1/68BTfjWpntEFEBXMhfs9Jf/27b791fb9dc3ee514ef5cddb5e6defb8/image.png?w=480';
 let logos = {};
 export const setLogos = (franchises) => {
   logos = Object.fromEntries(franchises.map((f) => [f.code, f.logo]));
@@ -163,11 +162,12 @@ export const setLogos = (franchises) => {
 // The Google Form for feedback. Empty hides the links.
 export const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScMEH1gp1v9efk2XcouHshif1TFrT25IlWp_LWxdElCVH64NQ/viewform';
 
-export function Brand({ height = 28 }) {
-  const [broken, setBroken] = useState(false);
-  return broken
-    ? html`<b class="brand">IPL</b>`
-    : html`<img class="brand" src=${IPL_LOGO} alt="IPL" style=${{ height: height + 'px' }} referrerpolicy="no-referrer" onError=${() => setBroken(true)} />`;
+// Auction Room's own mark, a gavel. It's an unofficial fan game, so the header carries no IPL logo.
+export function Brand({ height = 28, word = false }) {
+  return html`<span class="brand" role="img" aria-label="Auction Room" style=${{ height: height + 'px', fontSize: Math.round(height * 0.78) + 'px' }}>
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor" stroke="currentColor"><rect x="5" y="7" width="16" height="8" rx="2" stroke="none" transform="rotate(-40 13 11)" /><path d="M15.5 13.5 24 23" stroke-width="3.6" stroke-linecap="round" /><rect x="4" y="25" width="13" height="3.5" rx="1.2" stroke="none" /></svg>
+    ${word && html`<b aria-hidden="true">Auction Room</b>`}
+  </span>`;
 }
 
 // `on` says the badge sits on a gradient, where the dark-background mark is the right one.

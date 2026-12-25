@@ -1,6 +1,6 @@
 {
   "name": "ipl-mock-auction",
-  "version": "1.20.0",
+  "version": "1.20.1",
   "description": "A real-time multiplayer cricket (IPL-style) mock auction for friends: phones as paddles, a laptop or server as the auctioneer.",
   "private": true,
   "license": "UNLICENSED",
