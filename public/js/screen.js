@@ -17,7 +17,7 @@ export function Screen({ meta, room }) {
     state.phase
   ];
   return html`<div class="screen">
-    <header class="top"><a class="brandbox" href="#/room/${state.code}" aria-label="Back to the auction"><${Brand} height=${38} /></a><h1 class="grow">${state.name}</h1>
+    <header class="top"><a class="brandbox" href="#/room/${state.code}" aria-label="Back to the auction"><${Brand} height=${38} word /></a><h1 class="grow">${state.name}</h1>
       ${meta.shareUrl && html`<span class="muted">${meta.shareUrl.replace('https://', '')}</span>`}<span>Room <b class="code">${state.code}</b></span>
       <a class="btn small" href="#/room/${state.code}">Exit TV view</a></header>
     <main>

@@ -67,7 +67,8 @@ test('limits: purse reserve, overseas and role room', () => {
 });
 
 test('the host cannot sell early: once a bid is in, only the clock sells', () => {
-  const s = setup({ retentionEnabled: false });
+  // RTM off, so the clock sells outright whoever comes up in the random draw.
+  const s = setup({ retentionEnabled: false, rtmEnabled: false });
   E.startAuction(s);
   E.nextPlayer(s);
   const [a] = s.teams;

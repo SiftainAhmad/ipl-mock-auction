@@ -297,7 +297,7 @@ function Join({ meta, code, onJoined }) {
   if (error) return html`<main class="home"><p class="empty">${error}</p><button class="btn" onClick=${() => go('/')}>Back</button></main>`;
   if (!room) return html`<main class="home"><p class="empty">Loading…</p></main>`;
   return html`<main class="home join">
-    <header class="top"><span class="brandbox"><${Brand} height=${28} /></span><span class="grow"></span>
+    <header class="top"><span class="brandbox"><${Brand} height=${28} word /></span><span class="grow"></span>
       <button class="btn small" onClick=${() => go('/')}>${meta.admin ? 'All auctions' : 'Home'}</button></header>
     <h1>${room.name}</h1>
     <form class="stack loose" onSubmit=${(e) => {

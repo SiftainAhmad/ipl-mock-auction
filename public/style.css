@@ -334,7 +334,21 @@ label.inline input {
 
 /* ---------- marks and photos ---------- */
 .brand {
-  object-fit: contain;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--paper);
+  line-height: 1;
+}
+.brand svg {
+  height: 100%;
+  width: auto;
+}
+.brand b {
+  font-stretch: 62%;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 .brandbox {
   display: grid;

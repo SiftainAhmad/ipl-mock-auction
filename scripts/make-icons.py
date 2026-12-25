@@ -1,8 +1,10 @@
 # Builds the app icons used when the site is added to a phone's home screen (PWA):
 # public/icons/icon-192.png, icon-512.png, icon-maskable-512.png and apple-touch-icon.png.
-# Same "IPL" mark as the favicon in index.html, drawn on its 32x32 grid. Needs Pillow:
+# Same gavel mark as the favicon in index.html, drawn on its 32x32 grid. Needs Pillow:
 #   python scripts/make-icons.py
 from pathlib import Path
+import math
+
 from PIL import Image, ImageDraw
 
 INK, PAPER = '#151513', '#f6f5f1'
@@ -11,20 +13,24 @@ out.mkdir(exist_ok=True)
 
 
 def mark(size, padding=0.0):
-    """The favicon's strokes, scaled to `size`, inset by `padding` (a fraction) for maskable icons."""
-    img = Image.new('RGB', (size, size), INK)
+    """The gavel from the favicon in index.html, drawn on its 32x32 grid, scaled to `size` and
+    inset by `padding` (a fraction) for maskable icons. Drawn 4x larger, then reduced, for smooth edges."""
+    big = size * 4
+    img = Image.new('RGB', (big, big), INK)
     d = ImageDraw.Draw(img)
-    inner = size * (1 - 2 * padding)
+    inner = big * (1 - 2 * padding)
     k = inner / 32
-    o = size * padding
+    o = big * padding
     p = lambda x, y: (o + x * k, o + y * k)
-    w = round(4 * k)
-    d.line([p(5, 8), p(5, 24)], fill=PAPER, width=w)
-    d.line([p(12, 24), p(12, 10), p(15, 10)], fill=PAPER, width=w, joint='curve')
-    d.arc([p(11.5, 10), p(18.5, 17)], start=-90, end=90, fill=PAPER, width=w)
-    d.line([p(15, 17), p(12, 17)], fill=PAPER, width=w)
-    d.line([p(24, 8), p(24, 22), p(30, 22)], fill=PAPER, width=w, joint='curve')
-    return img
+    # The head: a 16x8 block centred on (13, 11), turned 40 degrees anticlockwise.
+    a = math.radians(-40)
+    corners = [(-8, -4), (8, -4), (8, 4), (-8, 4)]
+    d.polygon([p(13 + x * math.cos(a) - y * math.sin(a), 11 + x * math.sin(a) + y * math.cos(a)) for x, y in corners], fill=PAPER)
+    d.line([p(15.5, 13.5), p(24, 23)], fill=PAPER, width=round(3.6 * k))
+    r = 1.8 * k
+    d.ellipse([p(24, 23)[0] - r, p(24, 23)[1] - r, p(24, 23)[0] + r, p(24, 23)[1] + r], fill=PAPER)
+    d.rounded_rectangle([p(4, 25), p(17, 28.5)], radius=round(1.2 * k), fill=PAPER)
+    return img.resize((size, size), Image.LANCZOS)
 
 
 mark(192).save(out / 'icon-192.png', optimize=True)
