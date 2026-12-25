@@ -2650,3 +2650,31 @@ dd.code {
   display: grid;
   place-items: center;
 }
+
+/* How to play (a static page, readable without JavaScript) */
+.guide .lede {
+  font-size: 18px;
+}
+.guide .note {
+  border-left: 4px solid var(--ink);
+  background: var(--sheet);
+  padding: 12px 16px;
+}
+.guide nav.toc {
+  display: block;
+  font-size: 16px;
+  font-stretch: 100%;
+  line-height: 1.9;
+}
+.guide section.highlight {
+  border: 2px solid #d4a017;
+  border-radius: 8px;
+  padding: 18px;
+  background: var(--sheet);
+}
+.guide .demo {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
