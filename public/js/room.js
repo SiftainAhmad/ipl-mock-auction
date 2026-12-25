@@ -33,10 +33,11 @@ export function Room({ meta, room, token, leave }) {
   useSounds(state);
   useEffect(() => {
     setTab('main');
-    // Show the host every team's PIN as soon as the auction gets going.
+    // Remind the host of every team's PIN when the retention window opens. Never when bidding starts:
+    // the list would cover the first player and the Bid button while the clock runs.
     const was = before.current;
     before.current = state.phase;
-    if (state.me.host && ((was === 'lobby' && state.phase !== 'lobby') || (was === 'retention' && state.phase === 'live'))) setPins(true);
+    if (state.me.host && was === 'lobby' && state.phase === 'retention') setPins(true);
   }, [state.phase]);
   // An RTM decision must not be missed while looking at another tab.
   useEffect(() => {

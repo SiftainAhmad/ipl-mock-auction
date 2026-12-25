@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.19.1] - 2026-12-26
+
+### Fixed
+- **Walkthrough:** tap the video to pause it and tap again to play, with a ▶ mark while paused. A paused video stays paused when scrolled back into view. ([#56](https://github.com/SiftainAhmad/ipl-mock-auction/issues/56), [PR #57](https://github.com/SiftainAhmad/ipl-mock-auction/pull/57))
+- **Team PINs:** the list no longer pops up over the first player and the Bid button when bidding starts. It opens by itself only when the retention window opens.
+- **New auction:** it can't be created with no teams. The button stays disabled until 2 franchises are picked, and shows how many are picked.
+- **Playing 12:** a squad with no wicketkeeper shows "No keeper in squad" as a warning, not a green "Keeper ✗".
+- **How to play:** the game length is now realistic: about 2–3 hours for all 282 players, or about an hour with sets unticked.
+
 ## [1.19.0] - 2026-12-25
 
 ### Added
@@ -245,6 +254,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.19.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.17.0...v1.17.1

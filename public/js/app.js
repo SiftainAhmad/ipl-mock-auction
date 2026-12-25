@@ -239,6 +239,7 @@ function Create({ meta, onClose }) {
   const flip = (c) => setPicked((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]));
   const submit = async (e) => {
     e.preventDefault();
+    if (picked.length < 2) return;
     try {
       const { code, hostPin } = await api('/api/sessions', { method: 'POST', body: { name, teams: picked } });
       localStorage.setItem(hostKey(code), hostPin);
@@ -250,9 +251,10 @@ function Create({ meta, onClose }) {
   return html`<${Modal} title="New auction" onClose=${onClose} wide>
     <form onSubmit=${submit} class="stack">
       <label>Name<input value=${name} maxlength="60" onInput=${(e) => setName(e.target.value)} /></label>
-      <span class="label">Which franchises are playing? (you can change this later)</span>
+      <span class="label">Tap the franchises that are playing (you can change this later)</span>
       <${Franchises} teams=${meta.franchises} isOn=${(f) => picked.includes(f.code)} onPick=${(f) => flip(f.code)} />
-      <button class="btn main block">Create auction</button>
+      <button class="btn main block" disabled=${picked.length < 2}>
+        ${picked.length < 2 ? `Pick at least 2 teams${picked.length ? ' (1 picked)' : ''}` : `Create auction with ${picked.length} teams`}</button>
     </form>
   </${Modal}>`;
 }

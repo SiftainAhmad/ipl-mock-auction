@@ -72,7 +72,11 @@ export function XIPicker({ state, players, act, teamId }) {
     ${state.phase === 'finished' && issues.length > 0 && html`<p class="warn">This squad has ${issues.join(' and ')}. It plays what it has and is ranked below every complete squad.</p>`}
     <div class="checks">
       <span class=${picks.length === need ? 'ok' : ''}>${picks.length}/${need} picked</span>
-      <span class=${wk || !squad.some((p) => p.role === 'WK') ? 'ok' : ''}>Keeper ${wk ? '✓' : '✗'}</span>
+      ${
+        squad.some((p) => p.role === 'WK')
+          ? html`<span class=${wk ? 'ok' : ''}>Keeper ${wk ? '✓' : '✗'}</span>`
+          : html`<span class="short">No keeper in squad</span>`
+      }
       <span class=${os <= OS_MAX ? 'ok' : 'short'}>${os}/${OS_MAX} overseas</span>
       <span class=${captain ? 'ok' : ''}>Captain ${captain ? '✓' : '✗'}</span>
     </div>

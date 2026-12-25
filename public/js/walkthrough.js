@@ -1,6 +1,7 @@
 // The walkthrough video on the home page and How to play. Once the page has finished loading it
 // fetches the cut that fits the screen (upright for phones held upright, wide for everything else)
 // and plays it muted on a loop; it pauses while scrolled out of view. A button turns the sound on.
+// Tapping the video pauses it, and tapping again plays it; a paused video stays paused when scrolled back.
 // With "reduce motion" turned on it never starts by itself: it shows play controls instead.
 // Inside an auction room the home page is not rendered, so nothing is downloaded there.
 
@@ -21,6 +22,7 @@ export function attachWalkthrough(figure) {
   // Until the watcher reports, play only where there is no watcher.
   let visible = !('IntersectionObserver' in window);
   let gone = false;
+  let held = false; // paused by the visitor
 
   const start = () => {
     if (gone || video.getAttribute('src')) return;
@@ -40,6 +42,21 @@ export function attachWalkthrough(figure) {
       if (e.name !== 'AbortError') showControls();
     });
 
+  // Tap to pause and play. With the browser's own controls showing, those do the job instead.
+  const mark = document.createElement('span');
+  mark.className = 'playmark';
+  mark.setAttribute('aria-hidden', 'true');
+  figure.querySelector('.frame')?.append(mark);
+  video.addEventListener('click', () => {
+    if (video.controls) return;
+    if (!video.getAttribute('src')) start();
+    held = !video.paused;
+    if (held) video.pause();
+    else play();
+  });
+  video.addEventListener('play', () => figure.classList.remove('held'));
+  video.addEventListener('pause', () => figure.classList.toggle('held', held));
+
   const sound = figure.querySelector('button.sound');
   if (sound) {
     sound.hidden = false;
@@ -48,7 +65,10 @@ export function attachWalkthrough(figure) {
       sound.setAttribute('aria-pressed', String(!video.muted));
       sound.querySelector('span').textContent = video.muted ? 'Sound on' : 'Sound off';
       if (!video.getAttribute('src')) start();
-      if (!video.muted && video.paused) play();
+      if (!video.muted && video.paused) {
+        held = false;
+        play();
+      }
     });
   }
 
@@ -58,8 +78,8 @@ export function attachWalkthrough(figure) {
       ([entry]) => {
         visible = entry.isIntersecting;
         if (!video.getAttribute('src')) return;
-        if (visible) play();
-        else video.pause();
+        if (visible && !held) play();
+        else if (!visible) video.pause();
       },
       { threshold: 0.2 },
     );
