@@ -881,8 +881,9 @@ nav button.on {
 }
 .stage {
   position: relative;
-  flex: 1;
-  min-height: 230px;
+  /* The height comes from flex-basis, not min-height: with size containment, Chrome resolves
+     cqh against the flexed size, which is 0 in a short window, and the player's name vanished. */
+  flex: 1 0 230px;
   overflow: hidden;
   container-type: size;
   color: var(--on);
