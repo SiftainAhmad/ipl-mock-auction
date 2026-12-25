@@ -139,6 +139,7 @@ export function Room({ meta, room, token, leave }) {
         ${host && running && !state.vote && html`<div class="stack"><${ProposeVotes} state=${state} act=${act} /></div>`}
         <a href="/api/export?token=${token}">Download Excel</a>
         <a href="#/screen/${state.code}" target="_blank" rel="noopener">Open the TV view</a>
+        <a href="/how-to-play/" target="_blank" rel="noopener">How to play</a>
         ${FEEDBACK_URL && html`<a href=${FEEDBACK_URL} target="_blank" rel="noopener noreferrer">Send feedback</a>`}
         <button onClick=${() => {
           setMenu(false);

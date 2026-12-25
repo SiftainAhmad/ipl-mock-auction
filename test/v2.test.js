@@ -411,7 +411,7 @@ test('votes: one "no" cancels; when all agree it waits for the bid, then opens a
   E.castVote(s, csk.id, true);
   E.castVote(s, mi.id, true);
   assert.equal(s.phase, 'live', 'a bid in progress is never cut short');
-  E.hammer(s, 0);
+  while (s.current) E.hammer(s, 0); // a random player may go through Right to Match first
   assert.equal(E.tick(s, 1), true);
   assert.equal(s.phase, 'accel_select');
   const later = s.players.find((p) => p.set === 'bowl3');

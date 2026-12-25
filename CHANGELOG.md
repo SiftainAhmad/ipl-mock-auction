@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.15.0] - 2026-12-25
+
+### Added
+- **How to play guide** at `/how-to-play/`.
+  - Every step from creating a room to the AI ranking that crowns the winner, plus an FAQ.
+  - Readable without JavaScript, with schema.org HowTo and FAQ data for search engines and AI assistants.
+  - Linked from the home page and the room menu.
+  - ([#41](https://github.com/SiftainAhmad/ipl-mock-auction/issues/41), [PR #42](https://github.com/SiftainAhmad/ipl-mock-auction/pull/42))
+
+### Changed
+- The bid-speed test checks the median (under 50 ms) and the slowest 5% (under 250 ms), so a busy machine no longer fails it at random.
+
 ## [1.14.0] - 2026-12-25
 
 ### Added
@@ -168,6 +180,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.15.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.13.1...v1.14.0
 [1.13.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.12.0...v1.13.0

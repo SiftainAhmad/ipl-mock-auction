@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f5f1" />
+    <title>How to Play Auction Room: IPL-Style Cricket Auction Guide</title>
+    <meta
+      name="description"
+      content="Step-by-step guide to running an IPL-style cricket auction with friends: create a room, bid live, use RTM, build your Playing 12 and see AI rank the winner."
+    />
+    <link rel="canonical" href="https://auction.siftainahmad.com/how-to-play/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Auction Room" />
+    <meta property="og:url" content="https://auction.siftainahmad.com/how-to-play/" />
+    <meta property="og:title" content="How to Play Auction Room: IPL-Style Cricket Auction Guide" />
+    <meta
+      property="og:description"
+      content="Create a room, invite your friends, bid live, build your Playing 12, then let ChatGPT, Claude and Gemini rank the teams and crown the winner."
+    />
+    <meta property="og:image" content="https://auction.siftainahmad.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23151513'/><path d='M5 8v16M12 24V10h3a3.5 3.5 0 0 1 0 7h-3M24 8v14h6' fill='none' stroke='%23f6f5f1' stroke-width='4'/></svg>"
+    />
+    <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "HowTo",
+        "name": "How to run an IPL-style cricket auction with friends on Auction Room",
+        "description": "Create a room, invite your friends, bid live from your phones, build a Playing 12, and let ChatGPT, Claude and Gemini rank every team to crown the winner.",
+        "totalTime": "PT2H",
+        "estimatedCost": { "@type": "MonetaryAmount", "currency": "INR", "value": "0" },
+        "tool": [{ "@type": "HowToTool", "name": "A phone or laptop with a web browser for each team" }],
+        "step": [
+          { "@type": "HowToStep", "position": 1, "name": "Create a room", "text": "Open auction.siftainahmad.com, choose a name and the franchises your friends will own, and create the auction. You become the host.", "url": "https://auction.siftainahmad.com/how-to-play/#create" },
+          { "@type": "HowToStep", "position": 2, "name": "Invite your friends", "text": "Share the room code and each team's PIN. Friends open the link, pick their team and enter the PIN.", "url": "https://auction.siftainahmad.com/how-to-play/#invite" },
+          { "@type": "HowToStep", "position": 3, "name": "Retain players", "text": "Before the auction each team may keep some of its former players at fixed prices, like the real mega auction.", "url": "https://auction.siftainahmad.com/how-to-play/#retain" },
+          { "@type": "HowToStep", "position": 4, "name": "Bid live", "text": "Players come up set by set. Tap Bid to raise before the timer runs out; a franchise can use Right to Match on its former players.", "url": "https://auction.siftainahmad.com/how-to-play/#bid" },
+          { "@type": "HowToStep", "position": 5, "name": "Accelerated rounds", "text": "After the sets, every team ticks unsold players it wants back, and they return at falling prices.", "url": "https://auction.siftainahmad.com/how-to-play/#accelerated" },
+          { "@type": "HowToStep", "position": 6, "name": "Build your Playing 12", "text": "Pick twelve players, a batting order and a captain in the private My 12 tab, and lock it when the auction ends.", "url": "https://auction.siftainahmad.com/how-to-play/#playing-12" },
+          { "@type": "HowToStep", "position": 7, "name": "Crown the winner", "text": "ChatGPT, Claude and Gemini score every team; the app averages them and publishes the ranking to everyone at once.", "url": "https://auction.siftainahmad.com/how-to-play/#winner" }
+        ]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          { "@type": "Question", "name": "Is Auction Room free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is free, needs no sign-up and runs in any phone or laptop browser." } },
+          { "@type": "Question", "name": "Can I join an auction with strangers?", "acceptedAnswer": { "@type": "Answer", "text": "No. Auction Room is made for friend groups: one of you creates a room and shares its code. There is no public matchmaking." } },
+          { "@type": "Question", "name": "How many teams can play?", "acceptedAnswer": { "@type": "Answer", "text": "From 2 to 10 teams. Several friends can share one team as co-owners." } },
+          { "@type": "Question", "name": "How is the winner decided?", "acceptedAnswer": { "@type": "Answer", "text": "Each team's Playing 12 and bench are scored by ChatGPT, Claude and Gemini on batting phases, bowling phases, pace and spin, balance, grounds and situations, bench strength and form. The app averages the scores, applies the published weights and announces the team at the top as the winner." } },
+          { "@type": "Question", "name": "Is this the official IPL auction?", "acceptedAnswer": { "@type": "Answer", "text": "No. It is a fan-made game, not affiliated with or endorsed by the IPL, the BCCI or any franchise." } },
+          { "@type": "Question", "name": "What if my phone locks or loses signal?", "acceptedAnswer": { "@type": "Answer", "text": "The app reconnects as soon as you come back and shows the current player and price. A tap made while reconnecting is sent once the connection returns." } }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <main class="home rules guide">
+      <header class="top"><a class="btn small" href="/">Play Auction Room</a></header>
+      <h1>How to play Auction Room</h1>
+      <p class="lede">
+        Auction Room is an IPL-style cricket auction game for friend groups. You bid live from your phones, build a squad and a Playing 12,
+        and when it's over <strong>ChatGPT, Claude and Gemini rank every team and crown the winner</strong>. A full auction takes about two
+        hours; it's free and needs no sign-up.
+      </p>
+      <p class="note">
+        <strong>Made for friends.</strong> One of you creates an auction and shares the room code; everyone else joins with it. There's no
+        matchmaking with strangers, so bring your gang.
+      </p>
+
+      <nav class="toc" aria-label="On this page">
+        <a href="#create">Create</a> · <a href="#invite">Invite</a> · <a href="#retain">Retain</a> · <a href="#bid">Bid</a> ·
+        <a href="#accelerated">Accelerated rounds</a> · <a href="#trades">Trades</a> · <a href="#playing-12">Playing 12</a> ·
+        <a href="#winner">Who wins</a> · <a href="#faq">FAQ</a>
+      </nav>
+
+      <section id="create">
+        <h2>1. Create a room</h2>
+        <p>
+          Open the home page, give the auction a name and tick the franchises your friends will own (2 to 10 teams). You become the
+          <strong>host</strong>. On the <em>Rules</em> tab you can change the purse (₹120 Cr by default), squad size (18 to 25), the
+          overseas limit (8), the minimum keepers, batters, bowlers and all-rounders, the bid timers, retentions, RTM and trades.
+        </p>
+        <p>
+          With <em>Choose players</em> you can untick whole sets you don't want. Once the auction starts, players and sets are locked, so
+          nothing can be moved by accident.
+        </p>
+      </section>
+
+      <section id="invite">
+        <h2>2. Invite your friends</h2>
+        <p>
+          Press <em>Copy invite</em> and send it to your group: it has the link, the room code and each team's PIN. Friends open the link,
+          press <em>Join this auction</em>, pick their team and enter the PIN. Several friends can share a team as co-owners. The host can
+          also play as one of the teams.
+        </p>
+      </section>
+
+      <section id="retain">
+        <h2>3. Retain players (optional)</h2>
+        <p>
+          Like the real mega auction, each team may keep up to 6 of its former players before bidding starts, at fixed prices that come out
+          of its purse. Teams that retain fewer get more <strong>Right to Match</strong> cards.
+        </p>
+      </section>
+
+      <section id="bid">
+        <h2>4. Bid live</h2>
+        <p>
+          Players come up set by set, always in the same order: <strong>Marquee 1, Marquee 2</strong>, then batters, bowlers, all-rounders
+          and wicketkeepers for each tier. Within a set the order is a random draw, so nobody knows who is next.
+        </p>
+        <ul>
+          <li>Tap <strong>Bid</strong> to raise. The first bid gets 20 seconds; every new bid resets the clock to 15.</li>
+          <li>
+            The app stops a bid your team can't afford: it keeps enough purse to complete your squad, and checks the squad, overseas and
+            role limits.
+          </li>
+          <li>
+            <strong>Right to Match:</strong> when a former player of your franchise is sold to someone else, you can match the price. The
+            highest bidder then gets one final raise, and you decide whether to match that.
+          </li>
+          <li>
+            On any other tab (Squads, Players, My 12) a bar at the top shows the player on the block, the price and a Bid button, so you
+            never miss a bid.
+          </li>
+          <li>
+            If someone couldn't bid, the host can <strong>Re-auction</strong> the current player or bring back the previous one, with the
+            money refunded.
+          </li>
+        </ul>
+      </section>
+
+      <section id="accelerated">
+        <h2>5. Accelerated rounds</h2>
+        <p>
+          After the last set, every team privately ticks the unsold players it wants back. The round brings back everyone any team picked,
+          in set order, and can be repeated as often as you like. Prices fall automatically: <strong>full base</strong> in round 1,
+          <strong>75%</strong> in round 2 and <strong>50%</strong> from round 3, never under ₹20 L.
+        </p>
+        <p>
+          The host can also ask every team to vote to <strong>start the accelerated rounds early</strong> (handy when the late sets draw no
+          bids) or to <strong>finish the auction</strong>. One "no" cancels the vote.
+        </p>
+      </section>
+
+      <section id="trades">
+        <h2>6. Trades</h2>
+        <p>
+          During the auction, teams can list players or make direct offers: players for players, with or without cash. Both teams agree, the
+          host approves, and the trade happens between players. Each team can make up to 3 trades.
+        </p>
+      </section>
+
+      <section id="playing-12">
+        <h2>7. Build your Playing 12</h2>
+        <p>
+          From your first purchase, the <em>My 12</em> tab lets you set a batting order in twelve numbered slots and choose a captain. Only
+          your team can see it, the host included. Lock it when the auction is finished. Once every team has locked, all the 12s are
+          revealed together, so you can compare sides before the result.
+        </p>
+        <p>Rules: exactly 12 players (or everyone, if your squad is smaller), at least one wicketkeeper, at most 4 overseas.</p>
+      </section>
+
+      <section id="winner" class="highlight">
+        <h2>8. Who wins? The AI ranking</h2>
+        <p>
+          Auction Room doesn't stop at the auction. When the 12s are locked, the host gives the same prompt to
+          <strong>ChatGPT, Claude and Gemini</strong>, and each scores every team. The app averages their answers, applies the weights below
+          and publishes the full ranking to everyone at the same moment. <strong>The team at the top wins.</strong>
+        </p>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>What is judged</th>
+              <th>Weight</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Batting by phase: openers, middle order, finishers</th>
+              <td>20%</td>
+            </tr>
+            <tr>
+              <th>Bowling by phase: powerplay, middle overs, death</th>
+              <td>20%</td>
+            </tr>
+            <tr>
+              <th>Balance: left-right mix, all-rounders, keeper and captain</th>
+              <td>15%</td>
+            </tr>
+            <tr>
+              <th>Bench depth</th>
+              <td>15%</td>
+            </tr>
+            <tr>
+              <th>Pace and spin</th>
+              <td>10%</td>
+            </tr>
+            <tr>
+              <th>Grounds and game situations</th>
+              <td>10%</td>
+            </tr>
+            <tr>
+              <th>Recent form and fitness</th>
+              <td>10%</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Every score comes with the players behind it and a short reason, from each AI. A team that didn't lock its 12 gets one picked for
+          it and loses 3 points; a squad short of 12 is ranked below complete ones. Ties are broken on the Playing 12 sections. Full
+          details: <a href="/#/ranking">how the ranking works</a>.
+        </p>
+      </section>
+
+      <section id="faq">
+        <h2>Questions</h2>
+        <h3>Is it free?</h3>
+        <p>Yes. No sign-up, no app to install; it runs in any phone or laptop browser.</p>
+        <h3>Can I join an auction with strangers?</h3>
+        <p>No. It's made for friend groups: one of you creates a room and shares its code. There's no public matchmaking.</p>
+        <h3>How many can play?</h3>
+        <p>2 to 10 teams, and several friends can share one team as co-owners.</p>
+        <h3>What if my phone locks or loses signal?</h3>
+        <p>It reconnects the moment you come back and shows the current player and price.</p>
+        <h3>Is this the official IPL auction?</h3>
+        <p>
+          No. It's a fan-made game, not affiliated with or endorsed by the IPL, the BCCI or any franchise. Team names, logos and player
+          photos belong to their owners.
+        </p>
+      </section>
+
+      <p><a class="btn main" href="/">Start an auction</a></p>
+    </main>
+  </body>
+</html>

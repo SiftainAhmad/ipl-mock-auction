@@ -129,6 +129,7 @@ function Home({ meta }) {
         <button class="btn block big" onClick=${() => setCreating(true)}>New auction</button>
       </section>`
       }
+      <a class="link" href="/how-to-play/">How to play: the full guide</a>
       <a class="link" href="#/ranking">How the AI ranks teams after the auction</a>
     </div>
     ${creating && html`<${Create} meta=${meta} onClose=${() => setCreating(false)} />`}
