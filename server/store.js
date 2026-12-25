@@ -11,6 +11,9 @@ export function openStore(dir) {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = FULL;
+    -- Sorts and temporary tables stay in memory. The container's filesystem is read-only, so once
+    -- the auctions outgrew SQLite's sort buffer, a spill to a temp file failed as "disk I/O error".
+    PRAGMA temp_store = MEMORY;
     CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, code TEXT UNIQUE, updated INTEGER, state TEXT);
     CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, session TEXT, team TEXT, name TEXT, host INTEGER);
     CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, ${COLUMNS.map((c) => `${c} ${['at', 'ms'].includes(c) ? 'INTEGER' : 'TEXT'}`).join(', ')});

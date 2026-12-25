@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.17.1] - 2026-12-25
+
+### Fixed
+- **The app failed to start ("disk I/O error") once saved auctions outgrew SQLite's in-memory sort buffer.**
+  - The container's filesystem is read-only, so SQLite's temporary sort file could not be written.
+  - Sorts now stay in memory.
+  - ([#50](https://github.com/SiftainAhmad/ipl-mock-auction/issues/50), [PR #51](https://github.com/SiftainAhmad/ipl-mock-auction/pull/51))
+
 ## [1.17.0] - 2026-12-25
 
 ### Added
@@ -204,6 +212,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.17.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.16.1...v1.17.0
 [1.16.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.16.0...v1.16.1
 [1.16.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.15.0...v1.16.0

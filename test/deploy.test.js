@@ -1,4 +1,5 @@
 // Behaviour that matters once the app runs on a public server behind a reverse proxy.
+import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
@@ -449,4 +450,22 @@ test('the app can be installed on a phone: manifest and icons are served', async
   } finally {
     await stop();
   }
+});
+
+test('the store sorts large auctions without a temp file (the container filesystem is read-only)', () => {
+  // A child process whose temp folders do not exist: any spill to disk fails as in production.
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const nowhere = join(dir, 'no-such-folder');
+  const script = `
+    import { openStore } from ${JSON.stringify(new URL('../server/store.js', import.meta.url).href)};
+    const store = openStore(${JSON.stringify(dir)});
+    const big = 'x'.repeat(600_000);
+    for (let i = 0; i < 8; i++) store.save({ id: 's' + i, code: 'C' + i, filler: big });
+    console.log(store.all().length);`;
+  const env = { ...process.env, SQLITE_TMPDIR: nowhere, TMPDIR: nowhere, TMP: nowhere, TEMP: nowhere };
+  const out = execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', script], {
+    env,
+    encoding: 'utf8',
+  });
+  assert.equal(out.trim(), '8');
 });
