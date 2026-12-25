@@ -86,7 +86,9 @@ export function startServer(options = {}) {
     }),
   );
   app.use((req, res, next) => {
-    res.set('X-Robots-Tag', 'noindex, nofollow'); // a game for friends, not for search engines
+    // The public pages may be indexed; the API, the live socket and the health check never are. Auction rooms live
+    // behind a #hash, which search engines do not treat as a separate page.
+    if (/^\/(api|socket\.io)\/|^\/healthz$/.test(req.path)) res.set('X-Robots-Tag', 'noindex, nofollow');
     req.local = isLocal(req.socket.remoteAddress, req.headers);
     req.admin = (cfg.localAdmin && req.local) || verifyAdminToken(cfg.adminKey, req.get('x-admin-token'));
     next();

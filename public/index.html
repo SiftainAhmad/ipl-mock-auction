@@ -4,18 +4,93 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f6f5f1" />
-    <meta name="robots" content="noindex, nofollow" />
-    <meta name="description" content="A fan-made cricket auction game to play live with friends." />
-    <title>Auction Room</title>
+    <title>Auction Room: IPL-Style Cricket Auction Game for Friends</title>
+    <meta
+      name="description"
+      content="Host a live IPL-style cricket auction with friends. Bid from your phones, build your Playing 12, and let AI rank every team to crown the winner. Free."
+    />
+    <link rel="canonical" href="https://auction.siftainahmad.com/" />
+
+    <!-- Link previews (WhatsApp, Instagram, X, LinkedIn, Facebook) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Auction Room" />
+    <meta property="og:url" content="https://auction.siftainahmad.com/" />
+    <meta property="og:title" content="Auction Room: IPL-Style Cricket Auction Game for Friends" />
+    <meta
+      property="og:description"
+      content="Bid live from your phones, build your Playing 12, and let ChatGPT, Claude and Gemini rank the teams to crown the winner. Free, no sign-up."
+    />
+    <meta property="og:image" content="https://auction.siftainahmad.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Auction Room: the IPL-style cricket auction game for friends" />
+    <meta name="twitter:card" content="summary_large_image" />
+
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23151513'/><path d='M5 8v16M12 24V10h3a3.5 3.5 0 0 1 0 7h-3M24 8v14h6' fill='none' stroke='%23f6f5f1' stroke-width='4'/></svg>"
     />
     <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/style.css" />
+
+    <!-- What this site is, in the vocabulary search engines and AI assistants read (schema.org). -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Auction Room",
+        "url": "https://auction.siftainahmad.com/",
+        "description": "A free, real-time, multiplayer IPL-style cricket auction game for groups of friends. Friends bid live from their phones with purses, squad limits, retentions and Right to Match, build a Playing 12, and ChatGPT, Claude and Gemini rank every team so a winner is announced.",
+        "applicationCategory": "GameApplication",
+        "genre": "Cricket auction game",
+        "operatingSystem": "Any (web browser)",
+        "browserRequirements": "A modern web browser on a phone or computer",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" },
+        "featureList": [
+          "Live bidding against a server-side timer",
+          "Purse, squad, overseas and role limits",
+          "Retentions and Right to Match (RTM)",
+          "Accelerated rounds for unsold players, picked by every team",
+          "Trades between teams during the auction",
+          "A private Playing 12 for each team",
+          "AI ranking by ChatGPT, Claude and Gemini that crowns a winning team",
+          "Excel export of every squad and bid"
+        ],
+        "inLanguage": "en",
+        "author": { "@type": "Person", "name": "Siftain Ahmad", "url": "https://siftainahmad.com" }
+      }
+    </script>
   </head>
   <body>
-    <div id="app"></div>
+    <!-- Readable without JavaScript (search engines, AI crawlers, link previews); the app replaces it on load. -->
+    <div id="app">
+      <main class="home">
+        <h1>Auction Room</h1>
+        <p><strong>The IPL-style cricket auction game for friends.</strong></p>
+        <p>
+          Made for friend groups. One of you creates an auction and shares the room code; everyone else joins with it. There's no
+          matchmaking with strangers, so bring your gang.
+        </p>
+        <h2>How a game goes</h2>
+        <ol>
+          <li><strong>Create a room</strong> and pick the franchises your friends will own.</li>
+          <li><strong>Invite your group</strong> with the room code and each team's PIN.</li>
+          <li><strong>Bid live</strong> from your phones against a countdown, with purses, squad limits, retentions and Right to Match.</li>
+          <li><strong>Build your Playing 12</strong> privately as you buy, then lock it when the auction ends.</li>
+          <li>
+            <strong>Find out who won.</strong> ChatGPT, Claude and Gemini rank every team on batting, bowling, balance, conditions, bench
+            and form. The averaged ranking crowns the winner.
+          </li>
+        </ol>
+        <p><a href="/how-to-play/">Read the full guide: how to play Auction Room</a></p>
+        <p>Free, no sign-up, works in any phone or laptop browser.</p>
+        <p>
+          A fan-made game. Not affiliated with or endorsed by the IPL, the BCCI or any franchise. Team names, logos and player photos belong
+          to their owners.
+        </p>
+      </main>
+    </div>
     <script src="/socket.io/socket.io.js"></script>
     <script type="module" src="/js/app.js"></script>
   </body>

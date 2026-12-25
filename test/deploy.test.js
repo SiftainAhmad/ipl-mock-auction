@@ -389,3 +389,28 @@ test('votes go to teams that have joined; finishing is only by vote', async (t) 
   await new Promise((ok) => setTimeout(ok, 50));
   assert.equal(a.seen.state.phase, 'finished');
 });
+
+test('search engines and AI assistants can read the public pages, never the API', async () => {
+  const { base, call, stop } = await serverLike();
+  try {
+    const home = await fetch(base + '/');
+    const page = await home.text();
+    assert.equal(home.headers.get('x-robots-tag'), null, 'the home page may be indexed');
+    assert.doesNotMatch(page, /noindex/);
+    assert.match(page, /<title>Auction Room: IPL-Style Cricket Auction Game for Friends<\/title>/);
+    assert.match(page, /<meta property="og:image" content="https:\/\/auction\.siftainahmad\.com\/og-image\.png"/);
+    assert.match(page, /no\s+matchmaking with strangers/, 'readable text without JavaScript');
+    const ld = JSON.parse(page.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    assert.equal(ld['@type'], 'WebApplication');
+    assert.equal(ld.isAccessibleForFree, true);
+    assert.equal((await call('/api/meta')).headers.get('x-robots-tag'), 'noindex, nofollow');
+    const robots = await (await fetch(base + '/robots.txt')).text();
+    assert.match(robots, /Disallow: \/api\//);
+    assert.match(robots, /Sitemap: https:\/\/auction\.siftainahmad\.com\/sitemap\.xml/);
+    assert.match(await (await fetch(base + '/sitemap.xml')).text(), /<loc>https:\/\/auction\.siftainahmad\.com\/<\/loc>/);
+    assert.match(await (await fetch(base + '/llms.txt')).text(), /^# Auction Room/);
+    assert.equal((await fetch(base + '/og-image.png')).headers.get('content-type'), 'image/png');
+  } finally {
+    await stop();
+  }
+});
