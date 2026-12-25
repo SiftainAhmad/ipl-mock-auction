@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.13.1] - 2026-12-25
+
+### Fixed
+- **Captain choice no longer crowds player names on phones.**
+  - One *Captain* picker above the batting order replaces the C button in every row.
+  - The captain gets a gold C badge on their photo.
+  - ([#37](https://github.com/SiftainAhmad/ipl-mock-auction/issues/37), [PR #38](https://github.com/SiftainAhmad/ipl-mock-auction/pull/38))
+
 ## [1.13.0] - 2026-12-23
 
 ### Added
@@ -147,6 +155,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.13.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.10.0...v1.11.0
