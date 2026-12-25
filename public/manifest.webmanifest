@@ -1,0 +1,16 @@
+{
+  "name": "Auction Room: IPL-style cricket auction game for friends",
+  "short_name": "Auction Room",
+  "description": "Bid live with your friends, build your Playing 12, and let AI rank the teams to crown the winner.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f5f1",
+  "theme_color": "#151513",
+  "categories": ["games", "sports", "entertainment"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

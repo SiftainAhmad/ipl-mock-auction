@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.16.0] - 2026-12-25
+
+### Added
+- **The home page explains the whole game.**
+  - It runs from bidding live to the AI ranking that crowns the winner.
+  - It says up front that it's made for friend groups, with no matchmaking with strangers.
+  - ([#43](https://github.com/SiftainAhmad/ipl-mock-auction/issues/43), [PR #44](https://github.com/SiftainAhmad/ipl-mock-auction/pull/44))
+- **Share on WhatsApp** for the invite, which now also links to the How to play guide.
+- **Add to home screen:** a web app manifest and icons, so phones can install Auction Room like an app.
+- **Winner banner on the results page:** 🏆 Winner, with "Made with Auction Room · auction.siftainahmad.com", so shared screenshots carry the link.
+
 ## [1.15.0] - 2026-12-25
 
 ### Added
@@ -180,6 +191,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.16.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.13.1...v1.14.0
 [1.13.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.13.0...v1.13.1

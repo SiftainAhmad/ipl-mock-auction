@@ -84,6 +84,22 @@ function Home({ meta }) {
       <p class="tagline">The cricket auction game for friends</p>
     </div>
 
+    <section class="pitch">
+      <p class="lead">
+        Bid live with your friends, build your Playing 12, then let <b>ChatGPT, Claude and Gemini rank every team and crown the winner</b>.
+      </p>
+      <ol class="journey">
+        <li><b>Create a room</b><span>Pick the franchises</span></li>
+        <li><b>Invite your gang</b><span>Share the room code</span></li>
+        <li><b>Bid live</b><span>RTM, trades, accelerated rounds</span></li>
+        <li><b>🏆 Who won?</b><span>AI ranks every team</span></li>
+      </ol>
+      <p class="friends">
+        <b>Made for friend groups.</b> One of you creates an auction and shares the room code; everyone else joins with it. There's no
+        matchmaking with strangers, so bring your gang.
+      </p>
+    </section>
+
     <div class="desk">
       ${
         current &&

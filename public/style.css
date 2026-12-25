@@ -2678,3 +2678,72 @@ dd.code {
   border: 1px solid var(--rule);
   border-radius: 8px;
 }
+
+/* Home: what the game is, in one glance */
+.pitch {
+  display: grid;
+  gap: 14px;
+  padding-top: 18px; /* lines up with the tagline and the rest of the home page */
+}
+.pitch .lead {
+  font-size: 19px;
+  margin: 0;
+}
+.journey {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  counter-reset: step;
+}
+.journey li {
+  counter-increment: step;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.journey li::before {
+  content: counter(step);
+  font-weight: 800;
+  color: var(--soft);
+  font-size: 13px;
+}
+.journey li:last-child {
+  border: 2px solid #d4a017;
+}
+.journey span {
+  color: var(--soft);
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .journey {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pitch .friends {
+  margin: 0;
+  border-left: 4px solid var(--ink);
+  padding: 8px 12px;
+  background: var(--sheet);
+}
+
+/* Results: the winner banner people screenshot and share */
+.cover .winner {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.cover .madewith {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.btn.whatsapp {
+  background: #1f7a4d;
+  border-color: #1f7a4d;
+  color: #fff;
+}
