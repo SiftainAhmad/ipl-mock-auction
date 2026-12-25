@@ -475,4 +475,8 @@ function Privacy() {
   </main>`;
 }
 
-render(html`<${App} />`, document.getElementById('app'));
+// index.html carries a plain-text summary for search engines and visitors without JavaScript;
+// the app takes its place.
+const root = document.getElementById('app');
+root.textContent = '';
+render(html`<${App} />`, root);

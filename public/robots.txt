@@ -1,0 +1,7 @@
+# Auction Room: the public pages may be crawled by search engines and AI assistants.
+# Auction rooms are private (behind a #room link) and the API is never indexed.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://auction.siftainahmad.com/sitemap.xml

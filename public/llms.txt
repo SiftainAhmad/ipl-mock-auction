@@ -1,0 +1,27 @@
+# Auction Room
+
+> Auction Room (https://auction.siftainahmad.com) is a free, real-time, multiplayer IPL-style cricket auction game for groups of friends. One friend creates a room and shares its code; the others join from their phones and bid live. After the auction, each team picks a Playing 12, and ChatGPT, Claude and Gemini rank every team so a winner is announced.
+
+Auction Room is fan-made and is not affiliated with or endorsed by the IPL, the BCCI or any franchise. It is free, needs no sign-up and runs in any phone or laptop browser.
+
+## Who it is for
+
+- Friend groups who want to run their own IPL-style mega auction, at a party, on a call or over a weekend.
+- It is private by design: there is no matchmaking with strangers. Everyone joins with a room code and their team's PIN.
+
+## How a game works
+
+1. Create a room and choose the franchises (for example CSK, MI, RCB). Each team gets a PIN.
+2. Optionally retain players before the auction, like the real mega auction.
+3. Players come up set by set: Marquee 1, Marquee 2, then batters, bowlers, all-rounders and wicketkeepers by tier. Teams bid against a countdown, within their purse, squad and overseas limits. A franchise can use Right to Match (RTM) on its former players.
+4. After the sets, accelerated rounds bring back unsold players that any team picks, at falling prices (full base, then 75%, then 50%). Teams can vote to start these rounds or finish early.
+5. Teams can trade players and cash during the auction, approved by both teams and the host.
+6. Each team builds a private Playing 12 and a captain as it buys, and locks it when the auction ends.
+7. The winner: the host gives one prompt to ChatGPT, Claude and Gemini, which score every team on batting phases, bowling phases, pace and spin, balance, conditions, bench strength and form. The averaged ranking is published to everyone at once and crowns the winning team.
+
+## Links
+
+- Play: https://auction.siftainahmad.com/
+- How to play (full guide and FAQ): https://auction.siftainahmad.com/how-to-play/
+- Source code: https://github.com/SiftainAhmad/ipl-mock-auction
+- Made by Siftain Ahmad: https://siftainahmad.com

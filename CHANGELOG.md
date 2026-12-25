@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.14.0] - 2026-12-25
+
+### Added
+- **Search engines and AI assistants can find and describe the site.**
+  - The home page has a real title, description and canonical URL, plus a plain-text summary readable without JavaScript.
+  - Structured data (schema.org) describes it as a web game.
+  - `robots.txt`, `sitemap.xml` and an `llms.txt` summary for AI assistants.
+  - ([#39](https://github.com/SiftainAhmad/ipl-mock-auction/issues/39), [PR #40](https://github.com/SiftainAhmad/ipl-mock-auction/pull/40))
+- **Link previews:** a 1200×630 image, title and description when the link is shared on WhatsApp, Instagram, X or LinkedIn.
+
+### Changed
+- Only the API, the live socket and the health check are marked `noindex` now. Auction rooms stay unlisted, because they live behind a `#room` link.
+
 ## [1.13.1] - 2026-12-25
 
 ### Fixed
@@ -155,6 +168,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.14.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.13.1...v1.14.0
 [1.13.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.11.0...v1.12.0
