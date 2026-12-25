@@ -276,10 +276,11 @@ export function Ranking({ state, rules }) {
   const t = teamOf(list[0].teamId);
   return html`<section class="ranking">
     <div class="cover reveal" style=${tint(t)}>
-      <p>Champions</p>
+      <p class="winner">🏆 Winner</p>
       <div class="row"><${TeamBadge} t=${t} size=${72} on /><h2>${t.name}</h2></div>
       <strong>${list[0].total} <i>/ 100</i></strong>
       ${v.headlines.slice(0, 1).map((h) => html`<p class="why">${h.text}</p>`)}
+      <p class="madewith">Made with Auction Room · auction.siftainahmad.com</p>
     </div>
     ${used.length > 0 && html`<p class="muted">${used.length > 1 ? `Average of ${used.join(', ')}.` : `Scored by ${used[0]} only.`} Open a team to see why it got its score.</p>`}
     <ol class="standings">${list.map((r) => {

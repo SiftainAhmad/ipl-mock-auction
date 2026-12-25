@@ -20,12 +20,14 @@ export function Invite({ meta, state }) {
     link ? `Join: ${link}` : `Room code: ${state.code}`,
     '',
     ...state.teams.map((t) => `${t.name}: PIN ${t.pin}`),
+    ...(base ? ['', `New to it? How to play: ${base}/how-to-play/`] : []),
   ].join('\n');
   return html`<section class="invite">
     <h2>Invite friends</h2>
     ${link ? html`<p class="link">${link}</p>` : html`<p class="muted">There is no public link yet. Close the app window and start it with <code>start.bat</code> to get one.</p>`}
     <dl><div><dt>Room code</dt><dd class="code">${state.code}</dd></div><div><dt>Host PIN</dt><dd class="code">${state.hostPin}</dd></div></dl>
-    <button class="btn main block" onClick=${() => copy(message)}>Copy invite with team PINs</button>
+    <a class="btn main block whatsapp" href=${`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+    <button class="btn block" onClick=${() => copy(message)}>Copy invite with team PINs</button>
     ${meta.lan?.length ? html`<small>On the same Wi-Fi: ${meta.lan[0]}</small>` : ''}
   </section>`;
 }

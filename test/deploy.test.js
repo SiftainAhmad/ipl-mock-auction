@@ -436,3 +436,16 @@ test('the How to play guide is a real page with steps, an FAQ and the ranking', 
     await stop();
   }
 });
+
+test('the app can be installed on a phone: manifest and icons are served', async () => {
+  const { base, stop } = await serverLike();
+  try {
+    const page = await (await fetch(base + '/')).text();
+    assert.match(page, /<link rel="manifest" href="\/manifest.webmanifest"/);
+    const manifest = await (await fetch(base + '/manifest.webmanifest')).json();
+    assert.equal(manifest.display, 'standalone');
+    for (const icon of manifest.icons) assert.equal((await fetch(base + icon.src)).headers.get('content-type'), 'image/png', icon.src);
+  } finally {
+    await stop();
+  }
+});
