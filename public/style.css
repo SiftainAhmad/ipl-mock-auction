@@ -2673,6 +2673,12 @@ dd.code {
   padding: 18px;
   background: var(--sheet);
 }
+.guide figure {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+}
 .guide .demo {
   width: 100%;
   height: auto;
