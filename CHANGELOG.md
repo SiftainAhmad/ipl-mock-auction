@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.18.0] - 2026-12-25
+
+### Added
+- **A 21-second walkthrough on the home page.**
+  - Recorded from a real auction on three phones: a live bidding war, the SOLD screen, and the AI ranking ending on the 🏆 Winner with confetti.
+  - It downloads only when scrolled into view and pauses off-screen.
+  - With *reduce motion* turned on it shows play controls instead of autoplaying.
+  - ([#52](https://github.com/SiftainAhmad/ipl-mock-auction/issues/52), [PR #53](https://github.com/SiftainAhmad/ipl-mock-auction/pull/53))
+- **Structured data:** schema.org `VideoObject` on the How to play page, so search engines can list the video.
+
+### Changed
+- **How to play:** the page uses the same video (1.46 MB MP4) in place of the 35-second still-image WebP.
+
 ## [1.17.1] - 2026-12-25
 
 ### Fixed
@@ -212,6 +225,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.18.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.16.1...v1.17.0
 [1.16.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.16.0...v1.16.1

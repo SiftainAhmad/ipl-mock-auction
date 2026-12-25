@@ -430,10 +430,14 @@ test('the How to play guide is a real page with steps, an FAQ and the ranking', 
     const blocks = [...page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     assert.deepEqual(
       blocks.map((b) => b['@type']),
-      ['HowTo', 'FAQPage'],
+      ['VideoObject', 'HowTo', 'FAQPage'],
     );
-    assert.equal(blocks[0].step.at(-1).name, 'Crown the winner');
-    assert.equal((await fetch(base + '/how-to-play/demo.webp')).headers.get('content-type'), 'image/webp');
+    assert.equal(blocks[1].step.at(-1).name, 'Crown the winner');
+    assert.match(page, /<video[^>]*data-src="\/media\/walkthrough\.mp4"/);
+    const clip = await fetch(base + '/media/walkthrough.mp4', { headers: { Range: 'bytes=0-1023' } });
+    assert.equal(clip.status, 206, 'phones stream the video in ranges');
+    assert.equal(clip.headers.get('content-type'), 'video/mp4');
+    assert.equal((await fetch(base + '/media/walkthrough-poster.jpg')).headers.get('content-type'), 'image/jpeg');
   } finally {
     await stop();
   }
