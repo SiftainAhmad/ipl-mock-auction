@@ -432,6 +432,7 @@ test('the How to play guide is a real page with steps, an FAQ and the ranking', 
       ['HowTo', 'FAQPage'],
     );
     assert.equal(blocks[0].step.at(-1).name, 'Crown the winner');
+    assert.equal((await fetch(base + '/how-to-play/demo.webp')).headers.get('content-type'), 'image/webp');
   } finally {
     await stop();
   }
