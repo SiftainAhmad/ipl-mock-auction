@@ -223,7 +223,7 @@ test('sets always run in the fixed order, and every player comes up exactly once
     'each set once, in order',
   );
   assert.equal(new Set(seen).size, seen.length, 'nobody comes up twice');
-  assert.equal(seen.length, 282, 'and nobody is lost');
+  assert.equal(seen.length, 274, 'and nobody is lost');
 });
 
 test('a saved auction that has not started gets the fixed order; a started one is left alone', () => {

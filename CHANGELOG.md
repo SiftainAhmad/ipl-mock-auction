@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.21.1] - 2026-12-26
+
+### Fixed
+- **Player list:** eight players who left before the 16 Dec 2026 auction are removed, so the default pool is now 274.
+  - Retired from the IPL: Marco Jansen, Mitchell Marsh and Liam Livingstone.
+  - Withdrawn from the auction list: Jake Fraser-McGurk, Kusal Mendis, Michael Bracewell, David Wiese and Daryl Mitchell.
+  - Avesh Khan and Tushar Deshpande stay in the pool: CSK bought them at that auction.
+  - ([#66](https://github.com/SiftainAhmad/ipl-mock-auction/issues/66), [PR #67](https://github.com/SiftainAhmad/ipl-mock-auction/pull/67))
+
 ## [1.21.0] - 2026-12-26
 
 ### Added
@@ -285,6 +294,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.21.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.21.0...v1.21.1
 [1.21.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.20.1...v1.21.0
 [1.20.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.20.0...v1.20.1
 [1.20.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.19.2...v1.20.0
