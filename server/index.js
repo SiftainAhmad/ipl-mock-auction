@@ -10,7 +10,15 @@ import { networkInterfaces } from 'node:os';
 import * as E from './engine.js';
 import { openStore } from './store.js';
 import { exportSession, importSession, readPlayers, PLAYER_HEADERS } from './excel.js';
-import { FRANCHISES, logoUrl } from './seed.js';
+import { FRANCHISES, PRESETS, defaultPlayers, logoUrl } from './seed.js';
+
+// How many players each ready-made list holds, for the Create screen.
+const presetSizes = Object.entries(PRESETS).map(([id, { name, sets }]) => ({
+  id,
+  name,
+  sets,
+  players: defaultPlayers().filter((p) => !sets || sets.includes(p.set)).length,
+}));
 import * as XI from './xi.js';
 import * as T from './trades.js';
 import { AIS, chatPrompt, parseAnswer, rank, RUBRIC, PENALTY_UNLOCKED, SCALE } from './judge.js';
@@ -134,6 +142,7 @@ export function startServer(options = {}) {
       admin: req.admin,
       adminLogin: !!cfg.adminKey,
       franchises: FRANCHISES.map(({ code, name, color, folder }) => ({ code, name, color, logo: logoUrl(folder) })),
+      presets: presetSizes,
       // The address to invite friends with: the tunnel on the laptop, the domain on a server.
       shareUrl: cfg.publicUrl || (req.local ? shareUrl : ''),
       lan: req.local
@@ -510,6 +519,7 @@ export function startServer(options = {}) {
     'player.bulk': host((s, a) => E.bulkPlayers(s, a)),
     'retention.open': host((s) => E.openRetention(s)),
     'pool.select': host((s, a) => E.selectPool(s, a.ids)),
+    'pool.preset': host((s, a) => E.applyPreset(s, a.preset)),
     'retention.set': mine((s, a, teamId) => {
       if (s.teams.find((t) => t.id === teamId)?.locked) throw new E.RuleError('Unlock first to change');
       E.setRetentions(s, teamId, a.ids);

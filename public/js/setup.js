@@ -1,7 +1,25 @@
 // Everything before the first bid: lobby and teams, player list, rules, retention.
 import { html, useState, useMemo } from '/vendor/htm.js';
-import { money, ROLE, about, api, toast, Avatar, Cutout, Tags, TeamBadge, Modal, Confirm, Icon, MoveSet, canMove, tint } from '/js/ui.js';
+import {
+  money,
+  ROLE,
+  about,
+  api,
+  toast,
+  Avatar,
+  Cutout,
+  Tags,
+  TeamBadge,
+  Modal,
+  Confirm,
+  Icon,
+  MoveSet,
+  canMove,
+  tint,
+  ListChoice,
+} from '/js/ui.js';
 import { quickPick } from '/js/pick.js';
+import { StatSheet } from '/js/stats.js';
 
 const copy = async (text) => {
   try {
@@ -84,7 +102,7 @@ export function Lobby({ meta, room }) {
         }
       </section>
     </aside>
-    ${pool && html`<${PoolPicker} state=${state} players=${players} act=${act} onClose=${() => setPool(false)} />`}
+    ${pool && html`<${PoolPicker} meta=${meta} state=${state} players=${players} act=${act} onClose=${() => setPool(false)} />`}
     ${editing && html`<${TeamEditor} team=${editing} act=${act} onClose=${() => setEditing(null)} />`}
   </div>`;
 }
@@ -111,8 +129,21 @@ function TeamEditor({ team, act, onClose }) {
 }
 
 // The host's choice of who goes under the hammer.
-function PoolPicker({ state, players, act, onClose }) {
+function PoolPicker({ meta, state, players, act, onClose }) {
   const free = players.filter((p) => !p.soldTo);
+  // The ready-made lists, sized for this room's own players.
+  const presets = (meta?.presets || []).map((x) => ({
+    ...x,
+    players: free.filter((p) => !x.sets || x.sets.includes(p.home?.set || p.set)).length,
+  }));
+  const [mode, setMode] = useState(state.preset || 'custom');
+  const preset = presets.find((x) => x.id === mode);
+  const usePreset = async () => {
+    if (await act('pool.preset', { preset: mode })) {
+      toast(`${preset.name}: ${preset.players} players in the auction`, 'good');
+      onClose();
+    }
+  };
   const [picked, setPicked] = useState(() => new Set(free.filter((p) => p.status !== 'withdrawn').map((p) => p.id)));
   const [n, setN] = useState(100);
   const [q, setQ] = useState('');
@@ -142,9 +173,19 @@ function PoolPicker({ state, players, act, onClose }) {
     }
   };
   return html`<${Modal} title="Players in this auction" onClose=${onClose} wide>
-    <div class="tabs"><button class="tab ${bySet ? 'on' : ''}" aria-pressed=${bySet} onClick=${() => setBySet(true)}>Whole sets</button>
-      <button class="tab ${bySet ? '' : 'on'}" aria-pressed=${!bySet} onClick=${() => setBySet(false)}>Single players</button></div>
+    ${presets.length > 0 && html`<${ListChoice} presets=${presets} value=${mode} onChange=${setMode} />`}
     ${
+      preset &&
+      html`<button class="btn main block big savebar" disabled=${state.preset === mode} onClick=${usePreset}>
+        ${state.preset === mode ? `In use: ${preset.name}` : `Use ${preset.name}: ${preset.players} players`}</button>`
+    }
+    ${
+      mode === 'custom' &&
+      html`<div class="tabs"><button class="tab ${bySet ? 'on' : ''}" aria-pressed=${bySet} onClick=${() => setBySet(true)}>Whole sets</button>
+      <button class="tab ${bySet ? '' : 'on'}" aria-pressed=${!bySet} onClick=${() => setBySet(false)}>Single players</button></div>`
+    }
+    ${
+      mode === 'custom' &&
       bySet &&
       html`<div class="stack">
       <div class="row between"><p class="muted">Untick the sets you do not want.</p>
@@ -162,7 +203,7 @@ function PoolPicker({ state, players, act, onClose }) {
       <button class="btn main block big savebar" disabled=${!chosen.length} onClick=${save}>Use these ${chosen.length} players</button>
     </div>`
     }
-    <div class="stack" style=${{ display: bySet ? 'none' : '' }}>
+    <div class="stack" style=${{ display: mode !== 'custom' || bySet ? 'none' : '' }}>
       <div class="row"><label class="inline">How many?<input type="number" min="1" max=${free.length} value=${n} onInput=${(e) => setN(e.target.value)} /></label>
         <button class="btn grow" onClick=${() => {
           setPicked(new Set(quickPick(free, Number(n))));
@@ -199,7 +240,7 @@ function PoolPicker({ state, players, act, onClose }) {
   </${Modal}>`;
 }
 
-export function PlayersAdmin({ room, token }) {
+export function PlayersAdmin({ meta, room, token }) {
   const { state, players, act } = room;
   // The host edits players only before the auction starts; after that the list is read-only.
   const host = state.me.host && ['lobby', 'retention'].includes(state.phase);
@@ -212,6 +253,7 @@ export function PlayersAdmin({ room, token }) {
   const [picked, setPicked] = useState(new Set());
   const [edit, setEdit] = useState(null);
   const [manage, setManage] = useState(false);
+  const [sheet, setSheet] = useState(null);
 
   // After the start, players left out of this auction (and retained ones) are hidden unless asked for.
   const inAuction = useMemo(
@@ -265,7 +307,7 @@ export function PlayersAdmin({ room, token }) {
   };
 
   return html`<div class="page">
-    <div class="row between"><h1>Players <i>${inAuction.length}</i></h1>
+    <div class="row between"><h1>Players <i>${started ? inAuction.length : players.filter((p) => p.status === 'pool').length}</i></h1>
       ${
         host &&
         html`<div class="row">
@@ -273,6 +315,13 @@ export function PlayersAdmin({ room, token }) {
         <button class="btn" onClick=${() => setManage(true)}>Manage</button>
       </div>`
       }</div>
+    ${
+      !started &&
+      html`<p class="muted">${players.filter((p) => p.status === 'pool').length} in the auction${state.preset && state.preset !== 'custom' ? ` (${state.preset === 'top' ? 'Top players' : 'All players'})` : ''}${(() => {
+        const n = players.filter((p) => p.status === 'withdrawn' && p.reserve).length;
+        return n ? `, ${n} reserves for the accelerated rounds` : '';
+      })()}.</p>`
+    }
     <input type="search" placeholder="Search a player" value=${q} onInput=${(e) => {
       setQ(e.target.value);
       setLimit(60);
@@ -325,12 +374,12 @@ export function PlayersAdmin({ room, token }) {
         ${
           host
             ? html`<button class="grow plain" title="Edit ${p.name}" onClick=${() => setEdit({ ...p })}><b>${p.name}</b><${Tags} p=${p} /></button>`
-            : html`<div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>`
+            : html`<button class="grow plain" title="Stats for ${p.name}" onClick=${() => setSheet(p)}><b>${p.name}</b><${Tags} p=${p} /></button>`
         }
         <div class="right"><b class="num">${money(owner ? p.price : p.base)}</b>${
           canMove(p, state) && p.status === 'pool'
             ? html`<${MoveSet} p=${p} state=${state} act=${act} />`
-            : html`<small>${p.id === onBlock ? 'On the block' : owner ? owner.short : p.status === 'pool' ? state.sets.find((s) => s.id === p.set)?.name : p.status === 'withdrawn' ? 'Not in auction' : p.status}</small>`
+            : html`<small>${p.id === onBlock ? 'On the block' : owner ? owner.short : p.status === 'pool' ? state.sets.find((s) => s.id === p.set)?.name : p.status === 'withdrawn' ? (p.reserve ? 'Reserve' : 'Not in auction') : p.status}</small>`
         }</div>
       </div>`;
     })}</div>
@@ -350,7 +399,8 @@ export function PlayersAdmin({ room, token }) {
     </div></${Modal}>`
     }
     ${edit && html`<${PlayerEditor} init=${edit} state=${state} act=${act} onClose=${() => setEdit(null)} />`}
-    ${pool && html`<${PoolPicker} state=${state} players=${players} act=${act} onClose=${() => setPool(false)} />`}
+    ${sheet && html`<${StatSheet} p=${sheet} onClose=${() => setSheet(null)} />`}
+    ${pool && html`<${PoolPicker} meta=${meta} state=${state} players=${players} act=${act} onClose=${() => setPool(false)} />`}
   </div>`;
 }
 

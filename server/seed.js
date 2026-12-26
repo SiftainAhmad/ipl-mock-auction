@@ -37,6 +37,22 @@ export const orderSets = (sets) =>
 
 export const DEFAULT_SETS = orderSets(SETS.map(([id, name]) => ({ id, name })));
 
+// Ready-made player lists a host can start from. Top players runs the marquees, the first four
+// sets of every role, and Batters 5, Bowlers 5 and Bowlers 6; everyone else waits as a reserve
+// that teams can still bring back in the accelerated rounds.
+export const TOP_SETS = [
+  'marquee',
+  'marquee2',
+  ...['bat', 'bowl', 'ar', 'wk'].flatMap((role) => [1, 2, 3, 4].map((n) => `${role}${n}`)),
+  'bat5',
+  'bowl5',
+  'bowl6',
+];
+export const PRESETS = {
+  top: { name: 'Top players', sets: TOP_SETS },
+  all: { name: 'All players', sets: null },
+};
+
 export function photoUrl(folder, id) {
   const path = encodeURIComponent(`player/8903/${folder}/${id}.png`);
   return `https://www.iplt20.com/_next/image?url=${encodeURIComponent(`/api/team-assets?pathname=${path}&brand=ipl`)}&w=384&q=75`;

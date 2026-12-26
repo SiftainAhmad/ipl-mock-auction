@@ -1,7 +1,7 @@
 node_modules/
 
 # Saved auctions hold PINs and join tokens, so they never go into git.
-data/
+/data/
 data-backup*/
 backups/
 public-backup-before-redesign/

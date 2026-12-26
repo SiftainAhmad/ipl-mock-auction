@@ -34,6 +34,7 @@ import {
 import { Lobby, PlayersAdmin, Settings, Retention, Invite } from '/js/setup.js';
 import { isMuted, toggleMute } from '/js/sound.js';
 import { Trades, tradeAlerts } from '/js/trades.js';
+import { StatSheet } from '/js/stats.js';
 import { XIPicker, AllTwelves, JudgePanel, Ranking, useRules } from '/js/xi.js';
 
 export function Room({ meta, room, token, leave }) {
@@ -133,7 +134,7 @@ export function Room({ meta, room, token, leave }) {
       ${tab === 'main' && state.phase === 'accel_select' && html`<${Unsold} state=${state} players=${players} act=${act} />`}
       ${tab === 'main' && state.phase === 'finished' && html`<${Results} state=${state} players=${players} act=${act} token=${token} onPick=${openTeam} />`}
       ${tab === 'teams' && html`<${Squads} state=${state} players=${players} open=${team} setOpen=${setTeam} />`}
-      ${tab === 'players' && html`<${PlayersAdmin} room=${room} token=${token} />`}
+      ${tab === 'players' && html`<${PlayersAdmin} meta=${meta} room=${room} token=${token} />`}
       ${tab === 'trades' && trading && html`<${Trades} state=${state} players=${players} act=${act} />`}
       ${tab === 'xi' && running && html`<div class="page wide"><${XIPicker} state=${state} players=${players} act=${act} teamId=${state.me.teamId} /></div>`}
       ${tab === 'settings' && host && html`<${Settings} room=${room} />`}
@@ -224,6 +225,7 @@ function Summary({ state, players, open, onPick }) {
 function Squads({ state, players, open, setOpen }) {
   const t = state.teams.find((x) => x.id === open) || state.teams[0];
   const detail = useRef(null);
+  const [sheet, setSheet] = useState(null);
   if (!t) return html`<p class="empty">No teams yet.</p>`;
   const q = players.filter((p) => p.soldTo === t.id).sort((a, b) => b.price - a.price);
   const pick = (id) => {
@@ -250,7 +252,7 @@ function Squads({ state, players, open, setOpen }) {
         ${list.map(
           (p) => html`<div key=${p.id} class="prow">
           <${Avatar} p=${p} size=${52} />
-          <div class="grow"><b>${p.name}</b><small>${[p.overseas && 'Overseas', p.via === 'retained' ? 'Retained' : p.via === 'rtm' ? 'RTM' : '', p.tradedFrom && `Traded from ${p.tradedFrom}`].filter(Boolean).join(', ')}</small></div>
+          <button class="grow plain" title="Stats for ${p.name}" onClick=${() => setSheet(p)}><b>${p.name}</b><small>${[p.overseas && 'Overseas', p.via === 'retained' ? 'Retained' : p.via === 'rtm' ? 'RTM' : '', p.tradedFrom && `Traded from ${p.tradedFrom}`].filter(Boolean).join(', ')}</small></button>
           <b class="num">${money(p.price)}</b>
         </div>`,
         )}
@@ -258,6 +260,7 @@ function Squads({ state, players, open, setOpen }) {
         : null;
     })}</div>
     <section><h3>All teams</h3><${Summary} state=${state} players=${players} open=${t.id} onPick=${pick} /></section>
+    ${sheet && html`<${StatSheet} p=${sheet} onClose=${() => setSheet(null)} />`}
   </div>`;
 }
 
@@ -289,17 +292,25 @@ function Unsold({ state, players, act }) {
     });
   const home = (p) => p.home?.set || p.set;
   const order = new Map(state.sets.map((x, i) => [x.id, i]));
+  // Reserves were never in the main auction: they are listed, and come up, after everyone else.
+  const late = (p) => p.status === 'withdrawn';
   const back = players
-    // Unsold, skipped, and never auctioned if the teams voted to start these rounds early.
-    .filter((p) => p.status === 'unsold' || p.status === 'skipped' || p.status === 'pool')
+    // Unsold, skipped, never auctioned if the teams voted to start these rounds early, and reserves.
+    .filter((p) => p.status === 'unsold' || p.status === 'skipped' || p.status === 'pool' || (p.status === 'withdrawn' && p.reserve))
     .sort(
       (x, y) =>
+        late(x) - late(y) ||
         (order.get(home(x)) ?? 1e9) - (order.get(home(y)) ?? 1e9) ||
         (y.home?.base || y.base) - (x.home?.base || x.base) ||
         x.name.localeCompare(y.name),
     );
   const shown = back.filter((p) => (!q || p.name.toLowerCase().includes(q.toLowerCase())) && (!role || p.role === role));
-  const groups = Map.groupBy(shown, home);
+  const groups = Map.groupBy(shown, (p) => (late(p) ? `reserve:${home(p)}` : home(p)));
+  const groupName = (key) => {
+    const [reserve, set] = key.startsWith('reserve:') ? [true, key.slice(8)] : [false, key];
+    const name = state.sets.find((x) => x.id === set)?.name || 'Other';
+    return reserve ? `Reserves: ${name}` : name;
+  };
   const changed = [...picked].sort().join() !== [...(a.mine || [])].sort().join();
   const pct = Math.round(share(next) * 100);
 
@@ -328,10 +339,7 @@ function Unsold({ state, players, act }) {
       <select aria-label="Role" value=${role} onChange=${(e) => setRole(e.target.value)}><option value="">All roles</option>${Object.entries(ROLE).map(([k, v]) => html`<option key=${k} value=${k}>${v}</option>`)}</select></div>`
     }
     ${[...groups].map(
-      ([
-        set,
-        list,
-      ]) => html`<section key=${set}><h3>${state.sets.find((x) => x.id === set)?.name || 'Other'} <i class="muted">${list.length}</i></h3>
+      ([set, list]) => html`<section key=${set}><h3>${groupName(set)} <i class="muted">${list.length}</i></h3>
       ${list.map((p) => {
         const was = p.home?.base || p.base;
         const now = accelPrice(was, next);
@@ -339,7 +347,7 @@ function Unsold({ state, players, act }) {
           ${me && html`<input type="checkbox" checked=${picked.has(p.id)} onChange=${() => flip(p.id)} />`}
           <${Avatar} p=${p} />
           <div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
-          <div class="right"><b>${money(now)}</b>${now !== was ? html`<small><s>${money(was)}</s></small>` : html`<small>${p.status === 'pool' ? 'not auctioned' : p.status}</small>`}</div>
+          <div class="right"><b>${money(now)}</b>${now !== was ? html`<small><s>${money(was)}</s></small>` : html`<small>${p.status === 'pool' ? 'not auctioned' : late(p) ? 'reserve' : p.status}</small>`}</div>
         </label>`;
       })}</section>`,
     )}

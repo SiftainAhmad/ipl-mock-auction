@@ -453,6 +453,43 @@ test('the How to play guide is a real page with steps, an FAQ and the ranking', 
   }
 });
 
+test('a new auction starts from a ready-made player list', async () => {
+  const { base, stop } = await serverLike();
+  try {
+    const meta = await (await fetch(base + '/api/meta')).json();
+    assert.deepEqual(
+      meta.presets.map((x) => x.id),
+      ['top', 'all'],
+    );
+    const top = meta.presets[0];
+    assert.ok(top.players < meta.presets[1].players && top.sets.includes('bowl6'));
+    const create = (preset) =>
+      fetch(base + '/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teams: ['CSK', 'MI'], preset }),
+      });
+    assert.equal((await create('top')).status, 200);
+    const bad = await create('everyone');
+    assert.equal(bad.status, 400);
+    assert.match((await bad.json()).error, /Unknown player list/);
+  } finally {
+    await stop();
+  }
+});
+
+test('player stats are served as JSON for the room to load on demand', async () => {
+  const { base, stop } = await serverLike();
+  try {
+    const res = await fetch(base + '/data/player-stats.json');
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /application\/json/);
+    assert.ok((await res.json()).players['Jasprit Bumrah'].ipl.w > 150);
+  } finally {
+    await stop();
+  }
+});
+
 test('the app can be installed on a phone: manifest and icons are served', async () => {
   const { base, stop } = await serverLike();
   try {

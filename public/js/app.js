@@ -13,6 +13,7 @@ import {
   FEEDBACK_URL,
   deviceId,
   trackVisit,
+  ListChoice,
 } from '/js/ui.js';
 import { Room } from '/js/room.js';
 import { Screen } from '/js/screen.js';
@@ -244,13 +245,16 @@ function SessionCard({ s, onDelete }) {
 function Create({ meta, onClose }) {
   const [name, setName] = useState(`Auction Room, ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`);
   const [picked, setPicked] = useState([]);
+  const [list, setList] = useState('top');
   const flip = (c) => setPicked((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]));
   const submit = async (e) => {
     e.preventDefault();
     if (picked.length < 2) return;
     try {
-      const { code, hostPin } = await api('/api/sessions', { method: 'POST', body: { name, teams: picked } });
+      const preset = list === 'custom' ? 'all' : list;
+      const { code, hostPin } = await api('/api/sessions', { method: 'POST', body: { name, teams: picked, preset } });
       localStorage.setItem(hostKey(code), hostPin);
+      if (list === 'custom') toast('Choose your players under Players, then Choose players', 'good');
       go(`/room/${code}`);
     } catch (err) {
       toast(err.message);
@@ -261,6 +265,7 @@ function Create({ meta, onClose }) {
       <label>Name<input value=${name} maxlength="60" onInput=${(e) => setName(e.target.value)} /></label>
       <span class="label">Tap the franchises that are playing (you can change this later)</span>
       <${Franchises} teams=${meta.franchises} isOn=${(f) => picked.includes(f.code)} onPick=${(f) => flip(f.code)} />
+      ${meta.presets && html`<span class="label">Players in the auction (you can change this in the lobby)</span><${ListChoice} presets=${meta.presets} value=${list} onChange=${setList} />`}
       <button class="btn main block" disabled=${picked.length < 2}>
         ${picked.length < 2 ? `Pick at least 2 teams${picked.length ? ' (1 picked)' : ''}` : `Create auction with ${picked.length} teams`}</button>
     </form>

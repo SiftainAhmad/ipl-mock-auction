@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Auction Room · Set editor</title>
+    <style>
+      :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --line:#30363d; --ink:#e6edf3; --dim:#8b949e; --ok:#3fb950; --bad:#f85149; --warn:#d29922; --acc:#58a6ff; }
+      * { box-sizing: border-box; }
+      body { margin:0; font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+      header { position:sticky; top:0; z-index:5; background:#0d1117ee; backdrop-filter:blur(6px); border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+      header h1 { font-size:16px; margin:0 12px 0 0; }
+      input[type=search] { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:7px 10px; min-width:220px; }
+      button, select { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font:inherit; cursor:pointer; }
+      button.primary { background:#238636; border-color:#2ea043; }
+      button:hover { border-color:var(--acc); }
+      .status { margin-left:auto; color:var(--dim); }
+      .status b.bad { color:var(--bad); } .status b.warn { color:var(--warn); } .status b.ok { color:var(--ok); }
+      .help { padding:10px 16px; color:var(--dim); border-bottom:1px solid var(--line); }
+      main { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:12px; padding:16px; }
+      .set { background:var(--card); border:1px solid var(--line); border-radius:12px; display:flex; flex-direction:column; min-height:120px; }
+      .set.over { border-color:var(--bad); }
+      .set.drop { outline:2px dashed var(--acc); outline-offset:2px; }
+      .set.bench { border-style:dashed; }
+      .set h2 { margin:0; padding:10px 12px; font-size:14px; display:flex; gap:8px; align-items:center; border-bottom:1px solid var(--line); }
+      .set h2 .n { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--dim); }
+      .set.over h2 .n { color:var(--bad); font-weight:700; }
+      .set h2 .del { padding:2px 7px; font-size:12px; }
+      ul { list-style:none; margin:0; padding:6px; display:flex; flex-direction:column; gap:4px; }
+      li { display:grid; grid-template-columns:1fr auto auto; gap:6px; align-items:center; padding:5px 6px; border-radius:8px; border:1px solid transparent; cursor:grab; }
+      li:hover { background:#1f2630; }
+      li.hit { border-color:var(--acc); background:#132235; }
+      li.odd .nm::after { content:" · role differs from set"; color:var(--warn); font-size:11px; }
+      li .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      li .meta { color:var(--dim); font-size:12px; }
+      li select { padding:2px 4px; font-size:12px; }
+      .empty { color:var(--dim); padding:10px 12px; }
+      .toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#238636; padding:8px 14px; border-radius:8px; display:none; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Set editor</h1>
+      <input type="search" id="q" placeholder="Find a player…" aria-label="Find a player" />
+      <select id="addRole" aria-label="Role of the new set">
+        <option value="bat">Batters</option>
+        <option value="bowl">Bowlers</option>
+        <option value="ar">All-rounders</option>
+        <option value="wk">Wicketkeepers</option>
+      </select>
+      <button id="add">Add set</button>
+      <button id="reset" title="Throw away your changes and start again from the shipped list">Reset</button>
+      <button id="import">Import…</button>
+      <button id="export" class="primary">Export</button>
+      <input type="file" id="file" accept="application/json" hidden />
+      <span class="status" id="status"></span>
+    </header>
+    <p class="help">
+      Drag a player onto another set, or use the set menu on their row. Use the role menu to fix a role. Limits: Marquee 1 and 2 have
+      <b>10</b> each, Wicketkeeper sets <b>5</b>, every other set <b>8</b>. Players on the <b>Not in pool</b> bench are left out. Your
+      changes are saved in this browser as you go. When you are happy, press <b>Export</b> and send the file.
+    </p>
+    <main id="grid"></main>
+    <div class="toast" id="toast"></div>
+    <script>
+      'use strict';
+      // Filled in by scripts/make-set-editor.mjs: { sets: [{ id, name, players: [...] }], bench: [...] }
+      const SHIPPED = {"version":"f706ad210c","sets":[{"id":"marquee","name":"Marquee 1","players":[{"name":"Virat Kohli","role":"BAT","base":200,"team":"RCB","flags":"","photo":"2138/13144"},{"name":"Rohit Sharma","role":"BAT","base":200,"team":"MI","flags":"","photo":"1854/11326"},{"name":"Suryakumar Yadav","role":"BAT","base":200,"team":"MI","flags":"","photo":"1854/20861"},{"name":"Shubman Gill","role":"BAT","base":200,"team":"GT","flags":"","photo":"2879/65345"},{"name":"Yashasvi Jaiswal","role":"BAT","base":200,"team":"RR","flags":"","photo":"1558/68314"},{"name":"Shreyas Iyer","role":"BAT","base":200,"team":"PBKS","flags":"","photo":"2040/22014"},{"name":"Abhishek Sharma","role":"BAT","base":200,"team":"SRH","flags":"","photo":"1153/65346"},{"name":"Hardik Pandya","role":"AR","base":200,"team":"PBKS","flags":"","photo":"1854/16093"},{"name":"Ravindra Jadeja","role":"AR","base":200,"team":"RR","flags":"","photo":"1558/13143"},{"name":"Axar Patel","role":"AR","base":200,"team":"DC","flags":"","photo":"1396/17616"}]},{"id":"marquee2","name":"Marquee 2","players":[{"name":"Rishabh Pant","role":"WK","base":200,"team":"DC","flags":"","photo":"2880/17617"},{"name":"Sanju Samson","role":"WK","base":200,"team":"CSK","flags":"","photo":"1622/17613"},{"name":"KL Rahul","role":"WK","base":200,"team":"DC","flags":"","photo":"1396/20451"},{"name":"Heinrich Klaasen","role":"WK","base":200,"team":"SRH","flags":"O","photo":"1153/23673"},{"name":"Jos Buttler","role":"WK","base":200,"team":"GT","flags":"O","photo":"2879/16261"},{"name":"Nicholas Pooran","role":"WK","base":200,"team":"LSG","flags":"O","photo":"2880/23906"},{"name":"Jasprit Bumrah","role":"BOWL","base":200,"team":"MI","flags":"","photo":"1854/16096"},{"name":"Rashid Khan","role":"BOWL","base":200,"team":"GT","flags":"O","photo":"2879/25242"},{"name":"Pat Cummins","role":"BOWL","base":200,"team":"SRH","flags":"O","photo":"1153/14153"},{"name":"Sunil Narine","role":"BOWL","base":200,"team":"KKR","flags":"O","photo":"1873/11658"}]},{"id":"bat1","name":"Batters 1","players":[{"name":"Tilak Varma","role":"BAT","base":200,"team":"MI","flags":"","photo":"1854/69845"},{"name":"Ruturaj Gaikwad","role":"BAT","base":200,"team":"CSK","flags":"","photo":"1622/64377"},{"name":"Sai Sudharsan","role":"BAT","base":200,"team":"GT","flags":"","photo":"2879/74538"},{"name":"Rinku Singh","role":"BAT","base":200,"team":"KKR","flags":"","photo":"1873/33718"},{"name":"Rajat Patidar","role":"BAT","base":200,"team":"RCB","flags":"","photo":"2138/29333"},{"name":"Tim David","role":"BAT","base":200,"team":"RCB","flags":"O","photo":"2138/67369"},{"name":"Shimron Hetmyer","role":"BAT","base":200,"team":"SRH","flags":"O","photo":"1558/23713"},{"name":"Will Jacks","role":"BAT","base":200,"team":"MI","flags":"O","photo":"1854/65551"}]},{"id":"bowl1","name":"Bowlers 1","players":[{"name":"Arshdeep Singh","role":"BOWL","base":200,"team":"MI","flags":"","photo":"2040/67190"},{"name":"Kuldeep Yadav","role":"BOWL","base":200,"team":"LSG","flags":"","photo":"1396/20030"},{"name":"Varun Chakaravarthy","role":"BOWL","base":200,"team":"KKR","flags":"","photo":"1873/68649"},{"name":"Kagiso Rabada","role":"BOWL","base":200,"team":"GT","flags":"O","photo":"2879/19720"},{"name":"Jofra Archer","role":"BOWL","base":200,"team":"RR","flags":"O","photo":"1558/28503"},{"name":"Wanindu Hasaranga","role":"BOWL","base":200,"team":"","flags":"O","photo":"2880/26489"},{"name":"Mohammed Siraj","role":"BOWL","base":200,"team":"GT","flags":"","photo":"2879/44904"},{"name":"Mohammed Shami","role":"BOWL","base":200,"team":"RR","flags":"","photo":"2880/11458"}]},{"id":"ar1","name":"All-rounders 1","players":[{"name":"Ben Stokes","role":"AR","base":200,"team":"KKR","flags":"O","photo":"espn/311158"},{"name":"Cameron Green","role":"AR","base":200,"team":"KKR","flags":"O","photo":"1873/65397"},{"name":"Marcus Stoinis","role":"AR","base":200,"team":"PBKS","flags":"O","photo":"2040/10925"},{"name":"Shivam Dube","role":"AR","base":200,"team":"CSK","flags":"","photo":"1622/63520"},{"name":"Washington Sundar","role":"AR","base":200,"team":"GT","flags":"","photo":"2879/20226"},{"name":"Krunal Pandya","role":"AR","base":200,"team":"RCB","flags":"","photo":"2138/20456"},{"name":"Sam Curran","role":"AR","base":200,"team":"LSG","flags":"O","photo":"1558/21837"},{"name":"Nitish Kumar Reddy","role":"AR","base":100,"team":"SRH","flags":"","photo":"1153/74028"}]},{"id":"wk1","name":"Wicketkeepers 1","players":[{"name":"Ishan Kishan","role":"WK","base":200,"team":"SRH","flags":"","photo":"1153/20227"},{"name":"Phil Salt","role":"WK","base":200,"team":"RCB","flags":"O","photo":"2138/28502"},{"name":"Quinton de Kock","role":"WK","base":200,"team":"MI","flags":"O","photo":"1854/17614"},{"name":"Shai Hope","role":"WK","base":200,"team":"SRH","flags":"O","photo":""},{"name":"Jitesh Sharma","role":"WK","base":100,"team":"RCB","flags":"","photo":"2138/20033"}]},{"id":"bat2","name":"Batters 2","players":[{"name":"Dewald Brevis","role":"BAT","base":100,"team":"CSK","flags":"O","photo":"1622/75144"},{"name":"Tristan Stubbs","role":"BAT","base":100,"team":"DC","flags":"O","photo":"1396/73364"},{"name":"Riyan Parag","role":"BAT","base":100,"team":"RR","flags":"","photo":"1558/65476"},{"name":"Vaibhav Sooryavanshi","role":"BAT","base":30,"team":"RR","flags":"","photo":"1558/83313"},{"name":"David Miller","role":"BAT","base":200,"team":"DC","flags":"O","photo":"1396/13575"},{"name":"Aiden Markram","role":"BAT","base":200,"team":"LSG","flags":"O","photo":"2880/27774"},{"name":"Venkatesh Iyer","role":"BAT","base":200,"team":"RCB","flags":"","photo":"2138/34170"},{"name":"Devdutt Padikkal","role":"BAT","base":100,"team":"RCB","flags":"","photo":"2138/68292"}]},{"id":"bowl2","name":"Bowlers 2","players":[{"name":"Yuzvendra Chahal","role":"BOWL","base":200,"team":"PBKS","flags":"","photo":"2040/14621"},{"name":"Trent Boult","role":"BOWL","base":200,"team":"PBKS","flags":"O","photo":"1854/14330"},{"name":"Josh Hazlewood","role":"BOWL","base":200,"team":"RCB","flags":"O","photo":"2138/14327"},{"name":"Bhuvneshwar Kumar","role":"BOWL","base":200,"team":"RCB","flags":"","photo":"2138/12690"},{"name":"Prasidh Krishna","role":"BOWL","base":200,"team":"GT","flags":"","photo":"2879/59553"},{"name":"Harshit Rana","role":"BOWL","base":200,"team":"KKR","flags":"","photo":"1873/77153"},{"name":"Matheesha Pathirana","role":"BOWL","base":200,"team":"MI","flags":"O","photo":"1873/72580"},{"name":"Noor Ahmad","role":"BOWL","base":200,"team":"CSK","flags":"O","photo":"1622/71151"}]},{"id":"ar2","name":"All-rounders 2","players":[{"name":"Azmatullah Omarzai","role":"AR","base":100,"team":"PBKS","flags":"O","photo":"2040/66512"},{"name":"Rachin Ravindra","role":"AR","base":200,"team":"SRH","flags":"O","photo":"1873/26162"},{"name":"Mitch Santner","role":"AR","base":100,"team":"MI","flags":"O","photo":"1854/14334"},{"name":"Glenn Phillips","role":"AR","base":100,"team":"GT","flags":"O","photo":"2879/26160"},{"name":"Jason Holder","role":"AR","base":100,"team":"GT","flags":"O","photo":"2879/12693"},{"name":"Romario Shepherd","role":"AR","base":100,"team":"RCB","flags":"O","photo":"2138/58377"},{"name":"Jamie Overton","role":"AR","base":30,"team":"CSK","flags":"O","photo":"1622/10301"},{"name":"Cooper Connolly","role":"AR","base":30,"team":"PBKS","flags":"O","photo":"2040/73472"}]},{"id":"wk2","name":"Wicketkeepers 2","players":[{"name":"Dhruv Jurel","role":"WK","base":100,"team":"RR","flags":"","photo":"1558/71456"},{"name":"Ryan Rickelton","role":"WK","base":100,"team":"MI","flags":"O","photo":"1854/37670"},{"name":"Josh Inglis","role":"WK","base":100,"team":"LSG","flags":"O","photo":"2880/37709"},{"name":"Finn Allen","role":"WK","base":100,"team":"KKR","flags":"O","photo":"1873/26170"},{"name":"Tim Seifert","role":"WK","base":30,"team":"KKR","flags":"O","photo":"1873/20009"}]},{"id":"bat3","name":"Batters 3","players":[{"name":"Sherfane Rutherford","role":"BAT","base":100,"team":"MI","flags":"O","photo":"1854/66048"},{"name":"Sarfaraz Khan","role":"BAT","base":30,"team":"CSK","flags":"","photo":"1622/20224"},{"name":"Naman Dhir","role":"BAT","base":30,"team":"MI","flags":"","photo":"1854/79429"},{"name":"Prithvi Shaw","role":"BAT","base":100,"team":"DC","flags":"","photo":"1396/65301"},{"name":"Rovman Powell","role":"BAT","base":100,"team":"KKR","flags":"O","photo":"1873/20866"},{"name":"Karun Nair","role":"BAT","base":75,"team":"","flags":"","photo":"1396/16936"},{"name":"Pathum Nissanka","role":"BAT","base":75,"team":"","flags":"O","photo":"1396/34256"},{"name":"Rahul Tripathi","role":"BAT","base":75,"team":"KKR","flags":"","photo":"1873/22692"}]},{"id":"bowl3","name":"Bowlers 3","players":[{"name":"T Natarajan","role":"BOWL","base":200,"team":"SRH","flags":"","photo":"1396/37001"},{"name":"Ravi Bishnoi","role":"BOWL","base":100,"team":"RR","flags":"","photo":"1558/70430"},{"name":"Mayank Yadav","role":"BOWL","base":100,"team":"LSG","flags":"","photo":"2880/76160"},{"name":"Anrich Nortje","role":"BOWL","base":200,"team":"GT","flags":"O","photo":"2880/23659"},{"name":"Deepak Chahar","role":"BOWL","base":200,"team":"LSG","flags":"","photo":"1854/19257"},{"name":"Harshal Patel","role":"BOWL","base":200,"team":"GT","flags":"","photo":"1153/18000"},{"name":"Khaleel Ahmed","role":"BOWL","base":200,"team":"SRH","flags":"","photo":"1622/43272"},{"name":"Avesh Khan","role":"BOWL","base":200,"team":"CSK","flags":"","photo":"2880/20223"}]},{"id":"ar3","name":"All-rounders 3","players":[{"name":"Corbin Bosch","role":"AR","base":30,"team":"MI","flags":"O","photo":"1854/22181"},{"name":"Tom Curran","role":"AR","base":200,"team":"RCB","flags":"O","photo":"espn/550235"},{"name":"Wiaan Mulder","role":"AR","base":200,"team":"","flags":"O","photo":""},{"name":"Mohammad Nabi","role":"AR","base":100,"team":"","flags":"O","photo":"espn/25913"},{"name":"Deepak Hooda","role":"AR","base":75,"team":"","flags":"","photo":""},{"name":"Ramandeep Singh","role":"AR","base":30,"team":"KKR","flags":"","photo":"1873/65478"},{"name":"Shahbaz Ahmed","role":"AR","base":30,"team":"LSG","flags":"","photo":"2880/70625"},{"name":"Harsh Dubey","role":"AR","base":30,"team":"SRH","flags":"","photo":"1153/74025"}]},{"id":"wk3","name":"Wicketkeepers 3","players":[{"name":"Tom Banton","role":"WK","base":30,"team":"GT","flags":"O","photo":"2879/65546"},{"name":"Abishek Porel","role":"WK","base":40,"team":"SRH","flags":"U","photo":"1396/76558"},{"name":"Lhuan-dre Pretorius","role":"WK","base":30,"team":"RR","flags":"O","photo":"1558/81719"},{"name":"Donovan Ferreira","role":"WK","base":30,"team":"RR","flags":"O","photo":"1558/68473"},{"name":"Jordan Cox","role":"WK","base":30,"team":"RCB","flags":"O","photo":"2138/69894"}]},{"id":"bat4","name":"Batters 4","players":[{"name":"Nitish Rana","role":"BAT","base":50,"team":"CSK","flags":"U","photo":"1396/23460"},{"name":"Manish Pandey","role":"BAT","base":30,"team":"KKR","flags":"","photo":"1873/16935"},{"name":"Priyansh Arya","role":"BAT","base":30,"team":"PBKS","flags":"U","photo":"2040/75656"},{"name":"Shashank Singh","role":"BAT","base":30,"team":"PBKS","flags":"U","photo":"2040/34331"},{"name":"Ayush Mhatre","role":"BAT","base":30,"team":"CSK","flags":"U","photo":"1622/86445"},{"name":"Nehal Wadhera","role":"BAT","base":30,"team":"KKR","flags":"U","photo":"2040/68289"},{"name":"Angkrish Raghuvanshi","role":"BAT","base":30,"team":"KKR","flags":"U","photo":"1873/76204"},{"name":"Ashutosh Sharma","role":"BAT","base":30,"team":"DC","flags":"U","photo":"1396/67627"}]},{"id":"bowl4","name":"Bowlers 4","players":[{"name":"Mujeeb Ur Rahman","role":"BOWL","base":200,"team":"","flags":"O","photo":"espn/974109"},{"name":"Shardul Thakur","role":"BOWL","base":100,"team":"MI","flags":"","photo":"1854/27765"},{"name":"Lungi Ngidi","role":"BOWL","base":100,"team":"DC","flags":"O","photo":"1396/28230"},{"name":"Sandeep Sharma","role":"BOWL","base":100,"team":"RR","flags":"","photo":"1558/15660"},{"name":"Mukesh Kumar","role":"BOWL","base":100,"team":"DC","flags":"","photo":"1396/31742"},{"name":"Rahul Chahar","role":"BOWL","base":100,"team":"CSK","flags":"","photo":"1622/63511"},{"name":"Prince Yadav","role":"BOWL","base":30,"team":"LSG","flags":"","photo":"2880/84374"},{"name":"Gurnoor Brar","role":"BOWL","base":30,"team":"PBKS","flags":"","photo":"2879/76164"}]},{"id":"ar4","name":"All-rounders 4","players":[{"name":"Paul Walter","role":"AR","base":50,"team":"DC","flags":"OU","photo":""},{"name":"Suryansh Shedge","role":"AR","base":30,"team":"GT","flags":"","photo":"2040/78777"},{"name":"Dan Lawrence","role":"AR","base":200,"team":"KKR","flags":"O","photo":""},{"name":"Jack Edwards","role":"AR","base":30,"team":"CSK","flags":"O","photo":"1153/65954"},{"name":"Rahul Tewatia","role":"AR","base":30,"team":"GT","flags":"U","photo":"2879/50536"},{"name":"Anukul Roy","role":"AR","base":30,"team":"KKR","flags":"U","photo":"1873/65841"},{"name":"Prashant Veer","role":"AR","base":30,"team":"CSK","flags":"U","photo":"1622/82907"},{"name":"Vipraj Nigam","role":"AR","base":30,"team":"DC","flags":"U","photo":"1396/86874"}]},{"id":"wk4","name":"Wicketkeepers 4","players":[{"name":"Prabhsimran Singh","role":"WK","base":30,"team":"PBKS","flags":"U","photo":"2040/68831"},{"name":"Kartik Sharma","role":"WK","base":30,"team":"CSK","flags":"U","photo":"1622/87338"},{"name":"Urvil Patel","role":"WK","base":30,"team":"CSK","flags":"U","photo":"1622/67543"},{"name":"Mukul Choudhary","role":"WK","base":30,"team":"LSG","flags":"U","photo":"2880/79805"},{"name":"Rahmanullah Gurbaz","role":"WK","base":200,"team":"","flags":"O","photo":""}]},{"id":"bat5","name":"Batters 5","players":[{"name":"Ayush Badoni","role":"BAT","base":30,"team":"LSG","flags":"U","photo":"2880/68296"},{"name":"Shahrukh Khan","role":"BAT","base":30,"team":"RCB","flags":"U","photo":"2879/27214"},{"name":"Abdul Samad","role":"BAT","base":30,"team":"LSG","flags":"U","photo":"2880/70433"},{"name":"Sameer Rizvi","role":"BAT","base":30,"team":"DC","flags":"U","photo":"1396/71449"},{"name":"Shubham Dubey","role":"BAT","base":30,"team":"RR","flags":"U","photo":"1558/74047"},{"name":"Mayank Agarwal","role":"BAT","base":75,"team":"","flags":"","photo":""},{"name":"Devon Conway","role":"BAT","base":200,"team":"","flags":"O","photo":""}]},{"id":"bowl5","name":"Bowlers 5","players":[{"name":"Sai Kishore","role":"BOWL","base":30,"team":"GT","flags":"","photo":"2879/65783"},{"name":"AM Ghazanfar","role":"BOWL","base":150,"team":"","flags":"O","photo":"1854/78206"},{"name":"Nathan Ellis","role":"BOWL","base":100,"team":"SRH","flags":"O","photo":"1622/68917"},{"name":"Akash Deep","role":"BOWL","base":100,"team":"PBKS","flags":"","photo":"1873/70603"},{"name":"Sonny Baker","role":"BOWL","base":200,"team":"DC","flags":"O","photo":""},{"name":"Jaydev Unadkat","role":"BOWL","base":100,"team":"DC","flags":"","photo":"1153/15271"},{"name":"Auqib Nabi","role":"BOWL","base":30,"team":"DC","flags":"","photo":"1396/68788"},{"name":"Jacob Duffy","role":"BOWL","base":30,"team":"RCB","flags":"O","photo":"2138/15670"}]},{"id":"ar5","name":"All-rounders 5","players":[{"name":"Roston Chase","role":"AR","base":75,"team":"","flags":"O","photo":""},{"name":"Zak Foulkes","role":"AR","base":100,"team":"","flags":"O","photo":"1622/75966"},{"name":"Dunith Wellalage","role":"AR","base":100,"team":"","flags":"O","photo":""},{"name":"Matthew Forde","role":"AR","base":125,"team":"","flags":"O","photo":""},{"name":"Daniel Sams","role":"AR","base":150,"team":"","flags":"O","photo":""},{"name":"Shreyas Gopal","role":"AR","base":30,"team":"CSK","flags":"U","photo":"1622/16937"},{"name":"Raj Bawa","role":"AR","base":30,"team":"MI","flags":"U","photo":"1854/76211"},{"name":"Nathan Smith","role":"AR","base":100,"team":"CSK","flags":"O","photo":""}]},{"id":"wk5","name":"Wicketkeepers 5","players":[{"name":"Sam Harper","role":"WK","base":75,"team":"","flags":"O","photo":""},{"name":"Salil Arora","role":"WK","base":30,"team":"SRH","flags":"U","photo":"1153/72140"},{"name":"Tejasvi Dahiya","role":"WK","base":30,"team":"PBKS","flags":"U","photo":"1873/86769"},{"name":"Ravi Singh","role":"WK","base":30,"team":"SRH","flags":"U","photo":"1558/86608"},{"name":"Vishnu Vinod","role":"WK","base":30,"team":"PBKS","flags":"U","photo":"2040/34672"}]},{"id":"bat6","name":"Batters 6","players":[{"name":"Mahipal Lomror","role":"BAT","base":40,"team":"","flags":"U","photo":"1854/20222"},{"name":"Tawhid Hridoy","role":"BAT","base":75,"team":"","flags":"O","photo":""},{"name":"Bevon Jacobs","role":"BAT","base":200,"team":"","flags":"O","photo":""},{"name":"Sarthak Ranjan","role":"BAT","base":30,"team":"KKR","flags":"U","photo":"1873/60039"},{"name":"Harnoor Singh","role":"BAT","base":30,"team":"PBKS","flags":"U","photo":"2040/76208"},{"name":"Aman Rao","role":"BAT","base":30,"team":"RR","flags":"U","photo":"1558/87914"},{"name":"Sahil Parakh","role":"BAT","base":30,"team":"DC","flags":"U","photo":"1396/86350"},{"name":"Ashwin Hebbar","role":"BAT","base":30,"team":"DC","flags":"U","photo":""}]},{"id":"bowl6","name":"Bowlers 6","players":[{"name":"Umesh Yadav","role":"BOWL","base":100,"team":"","flags":"","photo":"espn/376116"},{"name":"Kyle Jamieson","role":"BOWL","base":100,"team":"DC","flags":"O","photo":"1396/33186"},{"name":"Umran Malik","role":"BOWL","base":75,"team":"","flags":"","photo":"1873/73981"},{"name":"Eshan Malinga","role":"BOWL","base":30,"team":"SRH","flags":"O","photo":"1153/77440"},{"name":"Anshul Kamboj","role":"BOWL","base":30,"team":"CSK","flags":"","photo":"1622/70442"},{"name":"Tushar Deshpande","role":"BOWL","base":100,"team":"CSK","flags":"","photo":"1558/44044"},{"name":"Spencer Johnson","role":"BOWL","base":200,"team":"LSG","flags":"O","photo":"1622/66728"},{"name":"Maheesh Theekshana","role":"BOWL","base":100,"team":"","flags":"O","photo":""}]},{"id":"ar6","name":"All-rounders 6","players":[{"name":"Aman Khan","role":"AR","base":30,"team":"PBKS","flags":"U","photo":"1622/74139"},{"name":"Daksh Kamra","role":"AR","base":30,"team":"CSK","flags":"U","photo":"1873/95066"},{"name":"Krish Bhagat","role":"AR","base":30,"team":"MI","flags":"U","photo":"1854/87066"},{"name":"Jayant Yadav","role":"AR","base":30,"team":"GT","flags":"","photo":"2879/18001"},{"name":"Dasun Shanaka","role":"AR","base":30,"team":"RR","flags":"O","photo":"1558/16094"},{"name":"Emanjot Singh Chahal","role":"AR","base":30,"team":"LSG","flags":"U","photo":"1558/87006"},{"name":"Manvanth Kumar","role":"AR","base":30,"team":"RCB","flags":"U","photo":""},{"name":"Madhav Tiwari","role":"AR","base":30,"team":"DC","flags":"U","photo":"1396/87978"}]},{"id":"wk6","name":"Wicketkeepers 6","players":[{"name":"Kumar Kushagra","role":"WK","base":30,"team":"GT","flags":"U","photo":"2879/72805"},{"name":"SDNV Prasad","role":"WK","base":30,"team":"MI","flags":"U","photo":""},{"name":"Siddharth Joon","role":"WK","base":30,"team":"LSG","flags":"U","photo":""},{"name":"Anuj Rawat","role":"WK","base":30,"team":"GT","flags":"U","photo":"2879/66837"},{"name":"Hardik Tamore","role":"WK","base":30,"team":"","flags":"U","photo":""}]},{"id":"bat7","name":"Batters 7","players":[{"name":"Akshat Raghuwanshi","role":"BAT","base":30,"team":"LSG","flags":"U","photo":"2880/76593"},{"name":"Ravichandran Smaran","role":"BAT","base":30,"team":"SRH","flags":"U","photo":"1153/83039"},{"name":"Aniket Verma","role":"BAT","base":30,"team":"SRH","flags":"U","photo":"1153/87977"},{"name":"Pukhraj Mann","role":"BAT","base":30,"team":"RR","flags":"U","photo":""},{"name":"Kodimela Himateja","role":"BAT","base":30,"team":"RR","flags":"U","photo":""},{"name":"Rahul Kumar","role":"BAT","base":30,"team":"MI","flags":"U","photo":""},{"name":"Uday Saharan","role":"BAT","base":30,"team":"LSG","flags":"U","photo":""},{"name":"Abhinav Manohar","role":"BAT","base":30,"team":"","flags":"U","photo":""}]},{"id":"bowl7","name":"Bowlers 7","players":[{"name":"Kuldeep Sen","role":"BOWL","base":75,"team":"","flags":"","photo":"1558/69043"},{"name":"Blessing Muzarabani","role":"BOWL","base":75,"team":"","flags":"O","photo":"1873/66839"},{"name":"Reece Topley","role":"BOWL","base":75,"team":"","flags":"O","photo":""},{"name":"Dilshan Madushanka","role":"BOWL","base":75,"team":"","flags":"O","photo":"1153/69841"},{"name":"Will O'Rourke","role":"BOWL","base":200,"team":"","flags":"O","photo":""},{"name":"Adam Milne","role":"BOWL","base":200,"team":"","flags":"O","photo":"1558/20007"},{"name":"Dushmantha Chameera","role":"BOWL","base":100,"team":"LSG","flags":"O","photo":"1396/13294"},{"name":"Gerald Coetzee","role":"BOWL","base":200,"team":"","flags":"O","photo":"1153/66452"}]},{"id":"ar7","name":"All-rounders 7","players":[{"name":"Ramakrishna Ghosh","role":"AR","base":30,"team":"CSK","flags":"U","photo":"1622/78758"},{"name":"Nishant Sindhu","role":"AR","base":30,"team":"GT","flags":"U","photo":"2879/76212"},{"name":"Arshin Kulkarni","role":"AR","base":30,"team":"LSG","flags":"U","photo":"2880/82909"},{"name":"Musheer Khan","role":"AR","base":30,"team":"PBKS","flags":"U","photo":"2040/79510"},{"name":"Tripurana Vijay","role":"AR","base":30,"team":"DC","flags":"U","photo":"1396/76128"},{"name":"Kanishk Chouhan","role":"AR","base":30,"team":"RCB","flags":"U","photo":"2138/91255"},{"name":"Nikhil Chaudhary","role":"AR","base":100,"team":"PBKS","flags":"O","photo":""},{"name":"James Coles","role":"AR","base":75,"team":"RR","flags":"O","photo":""}]},{"id":"bowl8","name":"Bowlers 8","players":[{"name":"Kwena Maphaka","role":"BOWL","base":75,"team":"","flags":"O","photo":"1558/76217"},{"name":"Shivam Mavi","role":"BOWL","base":75,"team":"","flags":"","photo":"1153/65553"},{"name":"Brydon Carse","role":"BOWL","base":30,"team":"SRH","flags":"O","photo":"1153/16178"},{"name":"Mahli Beardman","role":"BOWL","base":200,"team":"DC","flags":"O","photo":""},{"name":"Richard Gleeson","role":"BOWL","base":150,"team":"PBKS","flags":"O","photo":"2138/27711"},{"name":"Jayden Seales","role":"BOWL","base":150,"team":"","flags":"O","photo":""},{"name":"Shamar Joseph","role":"BOWL","base":75,"team":"KKR","flags":"O","photo":""},{"name":"Fazalhaq Farooqi","role":"BOWL","base":200,"team":"","flags":"O","photo":""}]},{"id":"ar8","name":"All-rounders 8","players":[{"name":"Sairaj Patil","role":"AR","base":30,"team":"KKR","flags":"U","photo":""},{"name":"Yudhvir Singh","role":"AR","base":30,"team":"KKR","flags":"U","photo":""},{"name":"Samant Jakhar","role":"AR","base":30,"team":"CSK","flags":"U","photo":""},{"name":"Sukhdeep Singh Bajwa","role":"AR","base":30,"team":"DC","flags":"U","photo":""},{"name":"Aryaman Singh","role":"AR","base":30,"team":"DC","flags":"U","photo":""},{"name":"Vikalp Tiwari","role":"AR","base":30,"team":"RR","flags":"U","photo":""},{"name":"Divyansh Joshi","role":"AR","base":30,"team":"MI","flags":"U","photo":""},{"name":"Kartik Yadav","role":"AR","base":30,"team":"MI","flags":"U","photo":""}]},{"id":"bowl9","name":"Bowlers 9","players":[{"name":"Akeal Hosein","role":"BOWL","base":30,"team":"CSK","flags":"O","photo":"1622/24868"},{"name":"Yash Thakur","role":"BOWL","base":30,"team":"PBKS","flags":"","photo":"2040/65344"},{"name":"Manav Suthar","role":"BOWL","base":30,"team":"GT","flags":"","photo":"2879/70453"},{"name":"Nuwan Thushara","role":"BOWL","base":30,"team":"RCB","flags":"O","photo":"2138/51461"},{"name":"Ashok Sharma","role":"BOWL","base":30,"team":"GT","flags":"","photo":"2879/76540"},{"name":"Ben Dwarshuis","role":"BOWL","base":30,"team":"PBKS","flags":"O","photo":"2040/46139"},{"name":"Nandre Burger","role":"BOWL","base":30,"team":"RR","flags":"O","photo":"1558/52827"},{"name":"Ishant Sharma","role":"BOWL","base":50,"team":"","flags":"U","photo":"2879/17701"}]},{"id":"bowl10","name":"Bowlers 10","players":[{"name":"Xavier Bartlett","role":"BOWL","base":30,"team":"PBKS","flags":"O","photo":"2040/55170"},{"name":"Suyash Sharma","role":"BOWL","base":30,"team":"RCB","flags":"U","photo":"2138/80525"},{"name":"Digvesh Singh Rathi","role":"BOWL","base":30,"team":"LSG","flags":"U","photo":"2880/86771"},{"name":"Yash Dayal","role":"BOWL","base":30,"team":"RCB","flags":"U","photo":"2138/68716"},{"name":"Rasikh Salam","role":"BOWL","base":30,"team":"RCB","flags":"U","photo":"2138/68859"},{"name":"Vaibhav Arora","role":"BOWL","base":30,"team":"KKR","flags":"U","photo":"1873/72965"},{"name":"Vijaykumar Vyshak","role":"BOWL","base":30,"team":"PBKS","flags":"U","photo":"2040/74053"},{"name":"Mohsin Khan","role":"BOWL","base":30,"team":"LSG","flags":"U","photo":"2880/67617"}]},{"id":"bowl11","name":"Bowlers 11","players":[{"name":"Harpreet Brar","role":"BOWL","base":30,"team":"PBKS","flags":"U","photo":"2040/69782"},{"name":"Kartik Tyagi","role":"BOWL","base":30,"team":"KKR","flags":"U","photo":"1873/66831"},{"name":"Zeeshan Ansari","role":"BOWL","base":30,"team":"DC","flags":"U","photo":"1153/20236"},{"name":"Arshad Khan","role":"BOWL","base":30,"team":"GT","flags":"U","photo":"2879/74055"},{"name":"Manimaran Siddharth","role":"BOWL","base":30,"team":"RR","flags":"U","photo":"2880/69572"},{"name":"Mukesh Choudhary","role":"BOWL","base":30,"team":"CSK","flags":"U","photo":"1622/70580"},{"name":"Arjun Tendulkar","role":"BOWL","base":30,"team":"LSG","flags":"U","photo":"2880/68286"},{"name":"Gurjapneet Singh","role":"BOWL","base":30,"team":"CSK","flags":"U","photo":"1622/74631"}]},{"id":"bowl12","name":"Bowlers 12","players":[{"name":"Akash Singh","role":"BOWL","base":30,"team":"LSG","flags":"U","photo":"2880/69004"},{"name":"Ashwani Kumar","role":"BOWL","base":30,"team":"MI","flags":"U","photo":"1854/72996"},{"name":"Prashant Solanki","role":"BOWL","base":30,"team":"KKR","flags":"U","photo":"1873/74067"},{"name":"Yash Punja","role":"BOWL","base":30,"team":"RR","flags":"U","photo":"1558/92045"},{"name":"Sushant Mishra","role":"BOWL","base":30,"team":"RR","flags":"U","photo":"1558/71452"},{"name":"Saurabh Dubey","role":"BOWL","base":30,"team":"KKR","flags":"U","photo":"1873/72721"},{"name":"Raghu Sharma","role":"BOWL","base":30,"team":"MI","flags":"U","photo":"1854/66897"},{"name":"Abhinandan Singh","role":"BOWL","base":30,"team":"RCB","flags":"U","photo":"2138/86886"}]},{"id":"bowl13","name":"Bowlers 13","players":[{"name":"Brijesh Sharma","role":"BOWL","base":30,"team":"RR","flags":"U","photo":"1558/90896"},{"name":"Vicky Ostwal","role":"BOWL","base":30,"team":"RCB","flags":"U","photo":"2138/76210"},{"name":"Shivang Kumar","role":"BOWL","base":30,"team":"SRH","flags":"U","photo":"1153/90837"},{"name":"Krains Fuletra","role":"BOWL","base":30,"team":"SRH","flags":"U","photo":"1153/88265"},{"name":"Praful Hinge","role":"BOWL","base":30,"team":"SRH","flags":"U","photo":"1153/87731"},{"name":"Nahid Rana","role":"BOWL","base":200,"team":"RR","flags":"O","photo":""},{"name":"Taskin Ahmed","role":"BOWL","base":75,"team":"","flags":"O","photo":""},{"name":"Navdeep Saini","role":"BOWL","base":50,"team":"","flags":"","photo":""}]},{"id":"bowl14","name":"Bowlers 14","players":[{"name":"Sakib Hussain","role":"BOWL","base":30,"team":"SRH","flags":"U","photo":"1153/78832"},{"name":"Onkar Tarmale","role":"BOWL","base":30,"team":"KKR","flags":"U","photo":"1153/90418"},{"name":"Pratyush Kumar","role":"BOWL","base":30,"team":"RCB","flags":"U","photo":""},{"name":"Badal Rawat","role":"BOWL","base":30,"team":"RCB","flags":"U","photo":""},{"name":"Kartik Chadha","role":"BOWL","base":30,"team":"PBKS","flags":"U","photo":""},{"name":"Vivek Shelar","role":"BOWL","base":30,"team":"DC","flags":"U","photo":""},{"name":"JJ Basson","role":"BOWL","base":30,"team":"RR","flags":"OU","photo":""},{"name":"Jhathavedh Subramanyan","role":"BOWL","base":30,"team":"MI","flags":"U","photo":""}]},{"id":"ar9","name":"All-rounders 9","players":[{"name":"Rohan Rana","role":"AR","base":30,"team":"LSG","flags":"U","photo":""},{"name":"Md Kounain Quraishi","role":"AR","base":30,"team":"GT","flags":"U","photo":""},{"name":"Yash Rathod","role":"AR","base":30,"team":"GT","flags":"U","photo":""},{"name":"Lalit Yadav","role":"AR","base":30,"team":"","flags":"U","photo":""}]},{"id":"bowl15","name":"Bowlers 15","players":[{"name":"Navpreet Singh","role":"BOWL","base":30,"team":"MI","flags":"U","photo":""},{"name":"Bailapudi Yeswanth","role":"BOWL","base":30,"team":"SRH","flags":"U","photo":""},{"name":"Abhilash Shetty","role":"BOWL","base":30,"team":"SRH","flags":"U","photo":""},{"name":"Raj Limbani","role":"BOWL","base":30,"team":"LSG","flags":"U","photo":""},{"name":"Mayank Markande","role":"BOWL","base":30,"team":"","flags":"U","photo":"1854/67641"},{"name":"Chetan Sakariya","role":"BOWL","base":30,"team":"","flags":"U","photo":""},{"name":"Kumar Kartikeya","role":"BOWL","base":30,"team":"","flags":"U","photo":""},{"name":"Vidwath Kaverappa","role":"BOWL","base":30,"team":"","flags":"U","photo":""}]},{"id":"bat8","name":"Batters 8","players":[{"name":"Anmolpreet Singh","role":"BAT","base":30,"team":"","flags":"U","photo":""}]}],"bench":[{"name":"Daryl Mitchell","role":"BAT","base":200,"team":"","flags":"O","photo":""},{"name":"Keemo Paul","role":"AR","base":150,"team":"","flags":"O","photo":""},{"name":"George Linde","role":"AR","base":125,"team":"","flags":"O","photo":""},{"name":"Billy Stanlake","role":"BOWL","base":125,"team":"","flags":"O","photo":""},{"name":"Ottneil Baartman","role":"BOWL","base":100,"team":"","flags":"O","photo":""},{"name":"Matthew Fisher","role":"BOWL","base":100,"team":"","flags":"O","photo":""},{"name":"Blair Tickner","role":"BOWL","base":100,"team":"","flags":"O","photo":""},{"name":"Chris Green","role":"AR","base":75,"team":"","flags":"O","photo":""},{"name":"Matthew Potts","role":"BOWL","base":75,"team":"","flags":"O","photo":""},{"name":"Lizaad Williams","role":"BOWL","base":75,"team":"","flags":"O","photo":""},{"name":"Dian Forrester","role":"AR","base":75,"team":"","flags":"O","photo":"1622/82390"},{"name":"Shamim Hossain","role":"BAT","base":75,"team":"","flags":"O","photo":""},{"name":"Hasan Mahmud","role":"BOWL","base":75,"team":"","flags":"O","photo":""},{"name":"Himmat Singh","role":"BAT","base":30,"team":"","flags":"U","photo":"2880/54303"}]};
+      const KEY = 'auction-set-editor:' + (SHIPPED && SHIPPED.version || 'v1');
+      const ROLES = ['BAT', 'AR', 'WK', 'BOWL'];
+      const ROLE_OF_SET = { bat: 'BAT', bowl: 'BOWL', ar: 'AR', wk: 'WK' };
+      const NAMES = { bat: 'Batters', bowl: 'Bowlers', ar: 'All-rounders', wk: 'Wicketkeepers' };
+      const BENCH = 'bench';
+
+      const capOf = (id) => (/^marquee/.test(id) ? 10 : /^wk\d/.test(id) ? 5 : id === BENCH ? Infinity : 8);
+      const kindOf = (id) => (/^(bat|bowl|ar|wk)\d+$/.exec(id) || [])[1];
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+
+      let doc = load();
+      let dragging = null;
+
+      function load() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(KEY));
+          if (saved && Array.isArray(saved.sets)) return saved;
+        } catch {}
+        return fresh();
+      }
+      function fresh() {
+        const d = clone(SHIPPED);
+        d.sets.push({ id: BENCH, name: 'Not in pool', players: d.bench || [] });
+        delete d.bench;
+        return d;
+      }
+      // Every edit marks the work as not yet exported, until the next Export.
+      function save(exported = false) { doc.dirty = !exported; localStorage.setItem(KEY, JSON.stringify(doc)); }
+      addEventListener('beforeunload', (e) => { if (doc.dirty) e.preventDefault(); });
+      function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), 2200); }
+
+      // Sets keep the app's order: marquees, then tier by tier batters, bowlers, all-rounders, keepers. The bench is last.
+      function ordered() {
+        const rank = (id) => {
+          if (id === 'marquee') return 0;
+          if (id === 'marquee2') return 1;
+          if (id === BENCH) return 1e9;
+          const m = /^(bat|bowl|ar|wk)(\d+)$/.exec(id);
+          return m ? 10 + Number(m[2]) * 10 + ['bat', 'bowl', 'ar', 'wk'].indexOf(m[1]) : 1e6;
+        };
+        return [...doc.sets].sort((a, b) => rank(a.id) - rank(b.id));
+      }
+
+      function move(name, to) {
+        let p;
+        for (const s of doc.sets) {
+          const i = s.players.findIndex((x) => x.name === name);
+          if (i >= 0) { p = s.players.splice(i, 1)[0]; break; }
+        }
+        if (!p) return;
+        doc.sets.find((s) => s.id === to).players.push(p);
+        save(); render();
+      }
+
+      function render() {
+        const q = document.getElementById('q').value.trim().toLowerCase();
+        const grid = document.getElementById('grid');
+        grid.textContent = '';
+        const sets = ordered();
+        let over = 0, total = 0;
+        for (const s of sets) {
+          const cap = capOf(s.id);
+          if (s.id !== BENCH) total += s.players.length;
+          if (s.players.length > cap) over++;
+          const box = el('section', { className: 'set' + (s.players.length > cap ? ' over' : '') + (s.id === BENCH ? ' bench' : '') });
+          const h = el('h2', {}, s.name);
+          h.append(el('span', { className: 'n' }, cap === Infinity ? `${s.players.length}` : `${s.players.length} / ${cap}`));
+          if (!s.players.length && s.id !== BENCH && !/^marquee/.test(s.id)) {
+            const del = el('button', { className: 'del', title: 'Remove this empty set' }, '✕');
+            del.onclick = () => { doc.sets = doc.sets.filter((x) => x !== s); save(); render(); };
+            h.append(del);
+          }
+          box.append(h);
+          box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('drop'); });
+          box.addEventListener('dragleave', () => box.classList.remove('drop'));
+          box.addEventListener('drop', (e) => { e.preventDefault(); box.classList.remove('drop'); if (dragging) move(dragging, s.id); });
+          const ul = el('ul');
+          const want = ROLE_OF_SET[kindOf(s.id)];
+          for (const p of [...s.players].sort((a, b) => b.base - a.base || a.name.localeCompare(b.name))) {
+            const li = el('li', { draggable: true, className: (q && p.name.toLowerCase().includes(q) ? 'hit' : '') + (want && p.role !== want ? ' odd' : '') });
+            li.addEventListener('dragstart', () => (dragging = p.name));
+            li.addEventListener('dragend', () => (dragging = null));
+            const left = el('div');
+            left.append(el('div', { className: 'nm', title: p.name }, p.name));
+            left.append(el('div', { className: 'meta' }, [p.team || 'no team', `₹${p.base >= 100 ? p.base / 100 + ' Cr' : p.base + ' L'}`, p.flags.includes('O') ? 'overseas' : '', p.flags.includes('U') ? 'uncapped' : ''].filter(Boolean).join(' · ')));
+            const role = el('select', { title: 'Role' });
+            for (const r of ROLES) role.append(el('option', { value: r, selected: r === p.role }, r));
+            role.onchange = () => { p.role = role.value; save(); render(); };
+            const to = el('select', { title: 'Move to set' });
+            for (const x of sets) to.append(el('option', { value: x.id, selected: x.id === s.id }, x.name));
+            to.onchange = () => move(p.name, to.value);
+            li.append(left, role, to);
+            ul.append(li);
+          }
+          if (!s.players.length) box.append(el('p', { className: 'empty' }, 'Empty. Drop players here.'));
+          box.append(ul);
+          grid.append(box);
+        }
+        const st = document.getElementById('status');
+        st.innerHTML = '';
+        st.append(`${total} players in ${sets.length - 1} sets · `, el('b', { className: over ? 'bad' : 'ok' }, over ? `${over} set${over > 1 ? 's' : ''} over the limit` : 'all sets within limits'));
+        if (doc.dirty) st.append(' · ', el('b', { className: 'warn' }, 'changes not exported yet'));
+        if (q) document.querySelector('li.hit')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+
+      function el(tag, props = {}, text) {
+        const n = Object.assign(document.createElement(tag), props);
+        if (text != null) n.textContent = text;
+        return n;
+      }
+
+      document.getElementById('q').oninput = render;
+      document.getElementById('add').onclick = () => {
+        const kind = document.getElementById('addRole').value;
+        const used = doc.sets.map((s) => /^(\w+?)(\d+)$/.exec(s.id)).filter((m) => m && m[1] === kind).map((m) => Number(m[2]));
+        const n = (used.length ? Math.max(...used) : 0) + 1;
+        doc.sets.push({ id: kind + n, name: `${NAMES[kind]} ${n}`, players: [] });
+        save(); render(); toast(`Added ${NAMES[kind]} ${n}`);
+      };
+      document.getElementById('reset').onclick = () => {
+        if (!document.getElementById('reset').dataset.armed) { document.getElementById('reset').dataset.armed = 1; document.getElementById('reset').textContent = 'Tap again to reset'; return; }
+        localStorage.removeItem(KEY); doc = fresh(); render(); toast('Back to the shipped list');
+        delete document.getElementById('reset').dataset.armed; document.getElementById('reset').textContent = 'Reset';
+      };
+      document.getElementById('export').onclick = () => {
+        const out = { format: 'auction-room-sets', version: doc.version, exported: new Date().toISOString(),
+          sets: ordered().filter((s) => s.id !== BENCH && s.players.length).map(({ id, name, players }) => ({ id, name, players })),
+          bench: doc.sets.find((s) => s.id === BENCH).players };
+        const over = out.sets.filter((s) => s.players.length > capOf(s.id));
+        const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' })), download: 'auction-sets.json' });
+        a.click(); URL.revokeObjectURL(a.href);
+        save(true); render();
+        toast(over.length ? `Exported, but ${over.length} set(s) are over the limit` : 'Exported auction-sets.json');
+      };
+      document.getElementById('import').onclick = () => document.getElementById('file').click();
+      document.getElementById('file').onchange = async (e) => {
+        try {
+          const d = JSON.parse(await e.target.files[0].text());
+          if (d.format !== 'auction-room-sets' || !Array.isArray(d.sets)) throw new Error('Not an export from this editor');
+          doc = { version: d.version, sets: [...d.sets, { id: BENCH, name: 'Not in pool', players: d.bench || [] }] };
+          save(true); render(); toast('Imported');
+        } catch (err) { toast(err.message); }
+        e.target.value = '';
+      };
+      render();
+    </script>
+  </body>
+</html>
