@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.24.0] - 2026-12-26
+
+### Added
+- **Past auctions.** The home page's *Your auctions* now lists only the rooms in play: ones you host or play in that are not finished, have at least one team joined (or that you host and used in the last week), and that you have not hidden. Each is one slim row with your role (**Host**, or your team), the stage, how many teams have joined, **Open** and **Hide**. Finished, hidden and empty rooms move to a new *Past auctions* page, linked from home with a count, where a hidden room can be put back with **Show on home**. Hiding only affects your own device. ([#72](https://github.com/SiftainAhmad/ipl-mock-auction/issues/72), [PR #73](https://github.com/SiftainAhmad/ipl-mock-auction/pull/73))
+- Rooms you created as host, without joining a team, now appear under *Your auctions* too.
+
+### Changed
+- **Admin list:** finished auctions sit under a folded *Past auctions (N)* section, below the live and setting-up ones.
+- **Walkthrough video:** Royal Challengers Bengaluru now top the sample AI ranking at the end, seen on Aman's RCB phone. The rest of the video is unchanged.
+- A room's public summary now includes how many teams have joined (a count, no names). A device signed in to that room also gets its own role.
+
 ## [1.23.0] - 2026-12-26
 
 ### Changed
@@ -313,6 +324,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.24.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.21.1...v1.22.0
 [1.21.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.21.0...v1.21.1

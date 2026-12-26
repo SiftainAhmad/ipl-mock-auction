@@ -696,6 +696,69 @@ small.out {
 .session small b.live {
   color: var(--red);
 }
+/* The rooms this device hosts or plays in: one slim row each. */
+.mine {
+  display: grid;
+  align-content: start;
+}
+.mine h2 {
+  font-size: 36px;
+  margin-bottom: 4px;
+}
+.session.myroom {
+  padding: 12px 0;
+}
+.session.myroom strong {
+  font-size: 20px;
+}
+.session.myroom small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 4px 0 0;
+}
+.session .you {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.session .you:empty {
+  display: none;
+}
+.session .you i {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+.btn.quiet {
+  background: transparent;
+  color: var(--soft);
+}
+.past > div > .label {
+  display: block;
+  margin-top: 18px;
+}
+/* The admin list's fold for finished auctions. */
+.fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 46px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--soft);
+  cursor: pointer;
+}
 .join {
   max-width: 720px;
   padding-top: 0;
