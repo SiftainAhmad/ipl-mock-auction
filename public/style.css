@@ -2944,15 +2944,21 @@ dd.code {
   outline-offset: 2px;
 }
 
-/* Career numbers: one line on the bidding card, a full table on tap. */
+/* Career numbers: one line on the bidding card, set on a band of the stage's own colour,
+   and a full sheet on tap. currentColor follows the stage text, so the band suits any team. */
 .statline {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
-  margin-top: 6px;
-  padding: 0;
+  align-items: center;
+  gap: 2px 7px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 5px 8px 5px 6px;
   border: 0;
-  background: none;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
   color: inherit;
   font-family: inherit;
   font-size: 13px;
@@ -2971,10 +2977,20 @@ dd.code {
   letter-spacing: 0.04em;
   line-height: 18px;
 }
-.statline span:not(:last-child)::after {
+.statline span:not(:last-of-type)::after {
   content: '·';
-  margin-left: 10px;
+  margin-left: 7px;
   opacity: 0.6;
+}
+.statline .more {
+  margin-left: -1px;
+  font-style: normal;
+  font-size: 1.3em;
+  line-height: 1;
+  opacity: 0.7;
+}
+button.statline:hover {
+  background: color-mix(in srgb, currentColor 20%, transparent);
 }
 @media (min-width: 900px) {
   .statline {
@@ -3011,12 +3027,99 @@ table.stats thead th {
   text-transform: uppercase;
   color: var(--soft);
 }
-.statsheet .season {
-  margin: 12px 0 4px;
-  font-variant-numeric: tabular-nums;
+/* The latest IPL season leads the sheet: four big numbers on a dark card. */
+.seasoncard {
+  margin: 4px 0 18px;
+  padding: 14px 16px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
 }
-.statsheet .season b {
-  margin-right: 6px;
+.seasoncard header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.seasoncard header b {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f9cd05;
+}
+.seasoncard header small {
+  font-size: 13px;
+  opacity: 0.8;
+}
+.seasoncard dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+/* Number above its label on screen; label first in the markup, as a description list wants. */
+.seasoncard dl div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.seasoncard dd {
+  order: -1;
+}
+.seasoncard dd {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.seasoncard dt {
+  margin-top: 2px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.statsheet .noseason {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--soft);
+  font-weight: 600;
+}
+.statsheet .careerhead {
+  margin: 0 0 4px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+/* The live bid, pinned to the foot of a player sheet while a player is on the block. */
+.modal .sheetbid {
+  position: sticky;
+  bottom: calc(-20px - env(safe-area-inset-bottom));
+  margin: 16px -20px calc(-20px - env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--sheet);
+  border-top: 1px solid var(--rule);
+  box-shadow: 0 -6px 16px rgba(21, 21, 19, 0.08);
+}
+.sheetbid .minibid {
+  border-bottom: 0;
+  padding: 10px 14px 10px 20px;
+}
+@media (min-width: 900px) {
+  .modal .sheetbid {
+    bottom: -28px;
+    margin: 20px -28px -28px;
+    padding-bottom: 0;
+  }
+  .sheetbid .minibid {
+    padding: 12px 20px 12px 28px;
+  }
 }
 .statsheet .small {
   font-size: 12px;
