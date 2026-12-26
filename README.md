@@ -18,7 +18,7 @@ real-time systems, security, containers, CI/CD, cloud hosting, DNS/HTTPS and mon
   A test holds the server's share of a bid's delay to under 50 ms.
   ([how the bug was found and fixed](https://github.com/SiftainAhmad/ipl-mock-auction/pull/18))
 - **Rules as pure functions.** All auction rules live in plain functions that run on a copy of the state, and only a fully
-  successful change is saved. 86 automated tests cover rules, sockets, privacy, restart recovery and security; one plays all
+  successful change is saved. 88 automated tests cover rules, sockets, privacy, restart recovery and security; one plays all
   294 players through and checks that each comes up exactly once, in set order.
 - **Privacy by construction.** Each connection gets its own view of the state. Teams never receive another team's PIN,
   Playing 12 draft or accelerated-round picks, and neither does the host, not even inside the Excel export.
@@ -177,7 +177,7 @@ npm run check      # ESLint + Prettier + all tests
 
 `npm run load` runs 10 auctions with 20 phones each against a temporary server and reports how long a bid takes to reach everyone.
 
-86 tests cover the auction rules, which stats each role shows, set order, re-auction, accelerated rounds, Playing 12 privacy and ranking, trades, Excel round-trips, the HTTP API, live sockets and reconnects, bid latency, restart recovery, admin tokens, proxy-aware rate limits and idle cleanup.
+88 tests cover the auction rules, which stats each role shows, set order, re-auction, accelerated rounds, Playing 12 privacy and ranking, trades, Excel round-trips, the HTTP API, live sockets and reconnects, bid latency, restart recovery, admin tokens, proxy-aware rate limits and idle cleanup.
 
 ## Roadmap
 

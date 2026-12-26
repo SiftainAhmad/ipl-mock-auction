@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.25.1] - 2026-12-26
+
+### Fixed
+- **The stats line no longer wraps on phones.** Longer numbers (Axar Patel's `2,089 runs · 139 wkts`) and larger phone text pushed the last item onto a second line. Phones now get short labels (`2,089 R · SR 133.7 · 139 W · Eco 7.43`, `282 M · 9,336 R · Avg 40.4 · SR 134.8`), and the line scales with the screen, so it stays on one line down to 125% text on a 360px phone. Laptops keep the full words. ([#76](https://github.com/SiftainAhmad/ipl-mock-auction/issues/76), [PR #77](https://github.com/SiftainAhmad/ipl-mock-auction/pull/77))
+
+### Changed
+- **Colour-coded source badge:** **IPL** is blue, **T20I** green, **T20** orange, so you can see at a glance where the numbers come from.
+- **IPL 2026 in the profile is quieter:** the same one-line strip as the auction, with a gold *IPL 2026* badge, in place of the big dark card.
+- **The live bid sits at the top of a player's profile,** as on Squads, Players and Trades, and stays there while you scroll.
+
 ## [1.25.0] - 2026-12-26
 
 ### Added
@@ -334,6 +344,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.25.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.25.0...v1.25.1
 [1.25.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.22.0...v1.23.0
