@@ -2994,3 +2994,68 @@ table.stats thead th {
   color: var(--soft);
   line-height: 1.35;
 }
+
+/* Home hero: square team tiles and the walkthrough, seen before any scrolling.
+   Phones: a 5 x 2 strip of square tiles over the full-width upright video.
+   Wider screens: the tiles on the left, the video on the right, the same height. */
+.hero {
+  display: grid;
+}
+.hero .stripes {
+  height: auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+.hero .stripes i {
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 0;
+}
+.hero .stripes .badge {
+  width: min(12vw, 96px) !important;
+  height: min(12vw, 96px) !important;
+}
+.hero .walkthrough,
+.hero .walkthrough.upright {
+  max-width: none;
+  gap: 0;
+}
+.hero .walkthrough video {
+  border-radius: 0;
+}
+.home .friends .short {
+  display: none;
+}
+@media (min-width: 701px) {
+  .hero {
+    grid-template-columns: 11fr 9fr;
+  }
+  .hero .stripes {
+    grid-template-rows: repeat(2, 1fr);
+  }
+  .hero .stripes i {
+    aspect-ratio: auto; /* near-square tiles that match the video's height */
+  }
+  .hero .stripes .badge {
+    width: min(5.6vw, 96px) !important;
+    height: min(5.6vw, 96px) !important;
+  }
+}
+@media (max-width: 899px) {
+  .masthead h1 {
+    font-size: 15vw;
+    white-space: nowrap;
+    padding-top: 18px;
+  }
+  .masthead h1 span {
+    display: inline;
+  }
+}
+@media (max-width: 640px) {
+  .home .friends .long {
+    display: none;
+  }
+  .home .friends .short {
+    display: inline;
+  }
+}

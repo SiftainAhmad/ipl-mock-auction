@@ -90,7 +90,10 @@ function Home({ meta }) {
 
   return html`<main class="home">
     <div class="masthead">
-      <div class="stripes" aria-hidden="true">${meta.franchises.map((f) => html`<i key=${f.code} style=${tint(f)}><${TeamBadge} t=${f} size=${64} on /></i>`)}</div>
+      <div class="hero">
+        <div class="stripes" aria-hidden="true">${meta.franchises.map((f) => html`<i key=${f.code} style=${tint(f)}><${TeamBadge} t=${f} size=${96} on /></i>`)}</div>
+        <${Walkthrough} />
+      </div>
       <h1>Auction <span>Room</span></h1>
       <p class="tagline">The cricket auction game for friends</p>
     </div>
@@ -106,10 +109,11 @@ function Home({ meta }) {
         <li><b>🏆 Who won?</b><span>AI ranks every team</span></li>
       </ol>
       <p class="friends">
-        <b>Made for friend groups.</b> One of you creates an auction and shares the room code; everyone else joins with it. There's no
-        matchmaking with strangers, so bring your gang.
+        <b>Made for friend groups.</b>${' '}
+        <span class="long">One of you creates an auction and shares the room code; everyone else joins with it. There's no matchmaking with
+          strangers, so bring your gang.</span>
+        <span class="short">Share a room code, bring your gang.</span>
       </p>
-      <${Walkthrough} />
     </section>
 
     <div class="desk">
@@ -522,7 +526,7 @@ function Privacy() {
   </main>`;
 }
 
-// A 21-second look at a real game, loaded only when scrolled to (see walkthrough.js).
+// The 46-second walkthrough at the top of the home page, loaded after the page (see walkthrough.js).
 function Walkthrough() {
   const ref = useRef(null);
   useEffect(() => attachWalkthrough(ref.current), []);
@@ -533,7 +537,6 @@ function Walkthrough() {
         aria-label="A 46-second walkthrough on phones: the host sets the rules, MI win Jasprit Bumrah back with Right to Match at ₹24.75 Cr, RCB buy Virat Kohli for ₹23 Cr, MI trade Hardik Pandya to CSK for Ruturaj Gaikwad and Shivam Dube, MI pick their Playing 12, and ChatGPT, Claude and Gemini crown MI the winner."></video>
       <button type="button" class="sound" aria-pressed="false" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span>Sound on</span></button>
     </div>
-    <figcaption class="muted">Bumrah, RTM, a trade and the winner, in 46 seconds. <a class="link" href="/how-to-play/">How to play</a></figcaption>
   </figure>`;
 }
 
