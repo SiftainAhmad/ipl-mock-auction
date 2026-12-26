@@ -1,56 +1,57 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { statParts, seasonFigures } from '../public/js/figures.js';
+import { statParts, seasonParts } from '../public/js/figures.js';
 
 const stats = JSON.parse(readFileSync(new URL('../public/data/player-stats.json', import.meta.url), 'utf8'));
 const career = { m: 120, runs: 2100, avg: 28.4, sr: 140.2, hs: '91', w: 80, econ: 8.12, bavg: 27.5, best: '4/21' };
+const short = (line) => line.parts.map(([, s]) => s);
+const full = (line) => line.parts.map(([f]) => f);
+const ROLES = ['BAT', 'WK', 'BOWL', 'AR'];
 
-test('bidding line: four items for every role, so an all-rounder fits on one line', () => {
+test('bidding line: four items for every role, a full form for laptops and a short one for phones', () => {
   const rec = { ipl: career };
-  assert.deepEqual(statParts({ role: 'BAT' }, rec), { label: 'IPL', parts: ['120 M', '2,100 runs', 'Avg 28.4', 'SR 140.2'] });
-  assert.deepEqual(statParts({ role: 'WK' }, rec).parts, ['120 M', '2,100 runs', 'Avg 28.4', 'SR 140.2']);
-  assert.deepEqual(statParts({ role: 'BOWL' }, rec).parts, ['120 M', '80 wkts', 'Econ 8.12', 'Avg 27.5']);
-  assert.deepEqual(statParts({ role: 'AR' }, rec).parts, ['2,100 runs', 'SR 140.2', '80 wkts', 'Econ 8.12']);
-  // Across the real data no line is ever longer than four items.
-  for (const [name, r] of Object.entries(stats.players)) {
-    for (const role of ['BAT', 'WK', 'BOWL', 'AR']) {
-      const line = statParts({ role }, r);
-      if (line) assert.ok(line.parts.length <= 4, `${name} as ${role}: ${line.parts.join(' · ')}`);
-    }
-  }
+  const bat = statParts({ role: 'BAT' }, rec);
+  assert.equal(bat.label, 'IPL');
+  assert.equal(bat.src, 'ipl');
+  assert.deepEqual(full(bat), ['120 M', '2,100 runs', 'Avg 28.4', 'SR 140.2']);
+  assert.deepEqual(short(bat), ['120 M', '2,100 R', 'Avg 28.4', 'SR 140.2']);
+  assert.deepEqual(short(statParts({ role: 'WK' }, rec)), short(bat));
+  assert.deepEqual(full(statParts({ role: 'BOWL' }, rec)), ['120 M', '80 wkts', 'Econ 8.12', 'Avg 27.5']);
+  assert.deepEqual(short(statParts({ role: 'BOWL' }, rec)), ['120 M', '80 W', 'Eco 8.12', 'Avg 27.5']);
+  assert.deepEqual(full(statParts({ role: 'AR' }, rec)), ['2,100 runs', 'SR 140.2', '80 wkts', 'Econ 8.12']);
+  assert.deepEqual(short(statParts({ role: 'AR' }, rec)), ['2,100 R', 'SR 140.2', '80 W', 'Eco 8.12']);
+  // A rate with nothing to divide by is left out rather than shown as a dash.
+  assert.deepEqual(short(statParts({ role: 'AR' }, { ipl: { m: 9, runs: 40, w: 0, sr: 150 } })), ['40 R', 'SR 150', '0 W']);
 });
 
-test('season card: four headline numbers chosen by role, a dash where the data has none', () => {
-  assert.deepEqual(seasonFigures({ role: 'BAT' }, career), [
-    ['Runs', '2,100'],
-    ['Average', 28.4],
-    ['Strike rate', 140.2],
-    ['Highest', '91'],
-  ]);
-  assert.deepEqual(
-    seasonFigures({ role: 'WK' }, career).map(([l]) => l),
-    ['Runs', 'Average', 'Strike rate', 'Highest'],
-  );
-  assert.deepEqual(seasonFigures({ role: 'BOWL' }, career), [
-    ['Wickets', '80'],
-    ['Economy', 8.12],
-    ['Average', 27.5],
-    ['Best', '4/21'],
-  ]);
-  assert.deepEqual(
-    seasonFigures({ role: 'AR' }, career).map(([l]) => l),
-    ['Runs', 'Strike rate', 'Wickets', 'Economy'],
-  );
-  // A batter who never bowled has no economy, and a batter never out has no average.
-  assert.deepEqual(seasonFigures({ role: 'AR' }, { m: 3, runs: 40, w: 0, sr: 150 }), [
-    ['Runs', '40'],
-    ['Strike rate', 150],
-    ['Wickets', '0'],
-    ['Economy', '–'],
-  ]);
-  // The data has a latest season for most players, and each gives four numbers.
-  const seasons = Object.values(stats.players).filter((r) => r.ipl_last);
-  assert.ok(seasons.length > 100);
-  for (const r of seasons) assert.equal(seasonFigures({ role: 'AR' }, r.ipl_last).length, 4);
+test('bidding line: the badge says where the numbers come from', () => {
+  assert.equal(statParts({ role: 'BAT' }, { ipl: { ...career, m: 4 }, t20i: career }).src, 't20i');
+  assert.equal(statParts({ role: 'BAT' }, { t20: career }).src, 't20');
+  assert.equal(statParts({ role: 'BAT' }, {}), null);
+});
+
+test('season line: the same items as the bidding line, under an IPL season badge', () => {
+  const rec = { ipl: career, ipl_last: { ...career, m: 14, runs: 173, w: 11 } };
+  const line = seasonParts({ role: 'AR' }, rec, '2026');
+  assert.equal(line.label, 'IPL 2026');
+  assert.equal(line.src, 'season');
+  assert.deepEqual(short(line), ['173 R', 'SR 140.2', '11 W', 'Eco 8.12']);
+  assert.equal(seasonParts({ role: 'AR' }, { ipl: career }, '2026'), null);
+});
+
+test('real data: no line is longer than four items, and the short form is never longer than the full one', () => {
+  let longest = '';
+  for (const [name, rec] of Object.entries(stats.players)) {
+    for (const role of ROLES) {
+      for (const line of [statParts({ role }, rec), seasonParts({ role }, rec, stats.lastSeason)].filter(Boolean)) {
+        assert.ok(line.parts.length <= 4, `${name} as ${role}: ${full(line).join(' · ')}`);
+        const text = `${line.label} ${short(line).join(' · ')}`;
+        assert.ok(text.length <= `${line.label} ${full(line).join(' · ')}`.length);
+        if (text.length > longest.length) longest = text;
+      }
+    }
+  }
+  // The widest short line must still fit a 360 px phone; the browser check measures it.
+  assert.ok(longest.length <= 46, longest);
 });
