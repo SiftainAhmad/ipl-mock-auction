@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.23.0] - 2026-12-26
+
+### Changed
+- **The walkthrough is the first thing you see on the home page.** On laptops and tablets the 10 team logos sit on the left as near-square tiles, 5 per row in 2 rows, with the video beside them at the same height. On phones held upright a compact strip of square logo tiles sits over the full-width upright video. ([#70](https://github.com/SiftainAhmad/ipl-mock-auction/issues/70), [PR #71](https://github.com/SiftainAhmad/ipl-mock-auction/pull/71))
+- **A tighter intro on phones:** the "Auction Room" title fits on one line, and the friend-groups note is one short line, so Join and New auction are closer to the top.
+
 ## [1.22.0] - 2026-12-26
 
 ### Added
@@ -307,6 +313,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.23.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.21.1...v1.22.0
 [1.21.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.21.0...v1.21.1
 [1.21.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.20.1...v1.21.0
