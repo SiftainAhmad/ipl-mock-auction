@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.25.0] - 2026-12-26
+
+### Added
+- **Bid from a player's profile.** While a player is on the block, every player profile (opened from the auction, *Squads*, *Players* or the set list) has the live bid pinned at its foot: the player, the leading team and price, the seconds left and **Bid** (or *You lead*, *Paused*, *RTM*). The profile stays open when a player sells and the bar moves on to the next one; tapping the player in the bar takes you to the auction. ([#74](https://github.com/SiftainAhmad/ipl-mock-auction/issues/74), [PR #75](https://github.com/SiftainAhmad/ipl-mock-auction/pull/75))
+- **IPL 2026 season card.** A player's profile now leads with their latest IPL season: four big numbers chosen by role (runs, average, strike rate and highest for batters and keepers; wickets, economy, average and best for bowlers; runs, strike rate, wickets and economy for all-rounders) with matches played. A player with a record who did not play says *Did not play IPL 2026*. The career table follows under a *Career* heading.
+
+### Changed
+- **Stats while bidding stand out.** The career line under the player on the block sits on a band of the stage's colour, with a › showing it opens the full profile.
+- **All-rounders fit on one line.** Their line leaves out matches and shows runs, strike rate, wickets and economy, four items like every other role. Matches are still in the profile.
+
 ## [1.24.0] - 2026-12-26
 
 ### Added
@@ -324,6 +334,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.25.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.21.1...v1.22.0
