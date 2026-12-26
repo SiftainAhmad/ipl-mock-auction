@@ -34,7 +34,7 @@ import {
 import { Lobby, PlayersAdmin, Settings, Retention, Invite } from '/js/setup.js';
 import { isMuted, toggleMute } from '/js/sound.js';
 import { Trades, tradeAlerts } from '/js/trades.js';
-import { StatSheet, SheetFoot } from '/js/stats.js';
+import { StatSheet, SheetBid } from '/js/stats.js';
 import { XIPicker, AllTwelves, JudgePanel, Ranking, useRules } from '/js/xi.js';
 
 export function Room({ meta, room, token, leave }) {
@@ -90,8 +90,9 @@ export function Room({ meta, room, token, leave }) {
   )}</nav>`;
   const bidBar = tab === 'main' && html`<${BidBar} state=${state} players=${players} act=${act} />`;
   // A player sheet covers the bid bar, so while a player is on the block every sheet carries the
-  // live bid at its foot. Tapping the player there closes the sheet and opens the auction.
-  const sheetFoot = (close) =>
+  // live bid at its top, as the other tabs do. Tapping the player there closes the sheet and opens
+  // the auction.
+  const sheetBid = (close) =>
     state.phase === 'live' &&
     state.current &&
     html`<div class="sheetbid"><${MiniBid} state=${state} players=${players} act=${act} onOpen=${() => {
@@ -99,7 +100,7 @@ export function Room({ meta, room, token, leave }) {
       setTab('main');
     }} /></div>`;
 
-  return html`<${SheetFoot.Provider} value=${sheetFoot}><div class="room ${live ? 'islive' : ''}">
+  return html`<${SheetBid.Provider} value=${sheetBid}><div class="room ${live ? 'islive' : ''}">
     <div class="topwrap">
     <header class="top">
       <button class="brandbox" aria-label="Home" onClick=${() => {
@@ -176,7 +177,7 @@ export function Room({ meta, room, token, leave }) {
     </${Modal}>`
     }
     ${pins && host && html`<${Pins} meta=${meta} state=${state} onClose=${() => setPins(false)} />`}
-  </div></${SheetFoot.Provider}>`;
+  </div></${SheetBid.Provider}>`;
 }
 
 function Pins({ meta, state, onClose }) {
