@@ -32,6 +32,57 @@ const hostKey = (code) => `host:${code}`; // the host PIN, kept on the device th
 
 const PHASE = { lobby: 'Setting up', retention: 'Retention', live: 'Live', accel_select: 'Unsold round', finished: 'Finished' };
 
+// ---------- the rooms this device belongs to ----------
+// Rooms hidden from the home page, on this device only (the sign-in is kept).
+const HIDDEN = 'hiddenRooms';
+const hiddenRooms = () => {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(HIDDEN)) || []);
+  } catch {
+    return new Set();
+  }
+};
+const setHidden = (code, hide) => {
+  const h = hiddenRooms();
+  if (hide) h.add(code);
+  else h.delete(code);
+  localStorage.setItem(HIDDEN, JSON.stringify([...h]));
+};
+const RECENT = 7 * 24 * 3600 * 1000; // a hosted room nobody has joined stays on home for a week
+// Rooms this device hosts (holds the host PIN) or plays in (holds a sign-in), newest first. Nobody
+// else's room is ever listed: friends arrive through the invite link or the room code.
+async function myRooms() {
+  const rooms = new Map();
+  for (const k of Object.keys(localStorage)) {
+    const [, kind, c] = /^(tok|host):([A-Z0-9]{5})$/.exec(k) || [];
+    if (kind) rooms.set(c, { ...rooms.get(c), [kind]: localStorage.getItem(k) });
+  }
+  const found = await Promise.all(
+    [...rooms].map(([c, r]) =>
+      api(`/api/room/${c}`, { token: r.tok }).then(
+        (room) => ({ ...room, hosting: !!r.host || !!room.you?.host }),
+        () => null,
+      ),
+    ),
+  );
+  return found.filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+// On the home page: not finished, not hidden, and in use (a team has joined, or you host it and used it lately).
+const onHome = (r, hidden) =>
+  r.phase !== 'finished' && !hidden.has(r.code) && (r.joined > 0 || (r.hosting && Date.now() - r.updatedAt < RECENT));
+const useMyRooms = () => {
+  const [rooms, setRooms] = useState(null);
+  const [hidden, setHiddenState] = useState(hiddenRooms);
+  useEffect(() => {
+    myRooms().then(setRooms);
+  }, []);
+  const hide = (code, on) => {
+    setHidden(code, on);
+    setHiddenState(hiddenRooms());
+  };
+  return { rooms, hidden, hide };
+};
+
 function Home({ meta }) {
   const [sessions, setSessions] = useState(null);
   const [code, setCode] = useState('');
@@ -42,23 +93,12 @@ function Home({ meta }) {
       .then(setSessions)
       .catch((e) => toast(e.message));
   useEffect(load, [meta.admin]);
-  // The rooms this browser has joined (it holds their sign-in), newest first. Nobody else's room is
-  // ever shown here: friends arrive through the invite link or the room code.
-  const [mine, setMine] = useState([]);
-  useEffect(() => {
-    if (meta.admin) return;
-    const codes = Object.keys(localStorage)
-      .map((k) => /^tok:([A-Z0-9]{5})$/.exec(k)?.[1])
-      .filter(Boolean);
-    Promise.all(codes.map((c) => api(`/api/room/${c}`).catch(() => null))).then((rooms) =>
-      setMine(
-        rooms
-          .filter(Boolean)
-          .sort((a, b) => b.updatedAt - a.updatedAt)
-          .slice(0, 3),
-      ),
-    );
-  }, [meta.admin]);
+  const { rooms, hidden, hide } = useMyRooms();
+  const mine = meta.admin ? [] : (rooms || []).filter((r) => onHome(r, hidden));
+  const pastCount = meta.admin ? 0 : (rooms || []).length - mine.length;
+  const [showPast, setShowPast] = useState(false);
+  const live = sessions?.filter((x) => x.phase !== 'finished');
+  const finished = sessions?.filter((x) => x.phase === 'finished');
 
   const importFile = async (e) => {
     const file = e.target.files[0];
@@ -141,7 +181,13 @@ function Home({ meta }) {
           </div>
         </div>
         ${sessions?.length === 0 && html`<p class="empty">No auctions yet. Create one to get a room code for your friends.</p>`}
-        ${sessions?.map((s) => html`<${SessionCard} key=${s.id} s=${s} onDelete=${() => remove(s.id)} />`)}
+        ${live?.map((s) => html`<${SessionCard} key=${s.id} s=${s} onDelete=${() => remove(s.id)} />`)}
+        ${
+          finished?.length > 0 &&
+          html`<button class="fold" aria-expanded=${showPast} onClick=${() => setShowPast(!showPast)}>
+          Past auctions (${finished.length})<${Icon} name=${showPast ? 'up' : 'down'} size=${18} /></button>
+          ${showPast && finished.map((s) => html`<${SessionCard} key=${s.id} s=${s} onDelete=${() => remove(s.id)} />`)}`
+        }
       </section>`
       }
       ${
@@ -152,14 +198,14 @@ function Home({ meta }) {
         <button class="btn block big" onClick=${() => setCreating(true)}>New auction</button>
       </section>`
       }
-      ${mine.map(
-        (r) => html`<section key=${r.code} class="current">
-        <h2>${r.name}</h2>
-        <p class="muted">You joined this room · ${PHASE[r.phase]}, room ${r.code}</p>
-        <div class="row wrap">${r.teams.map((t) => html`<${TeamBadge} key=${t.id} t=${t} size=${40} />`)}</div>
-        <button class="btn main block big" onClick=${() => go(`/room/${r.code}`)}>Back to this auction</button>
-      </section>`,
-      )}
+      ${
+        mine.length > 0 &&
+        html`<section class="mine">
+        <h2>Your auctions</h2>
+        ${mine.map((r) => html`<${RoomRow} key=${r.code} r=${r} onHide=${() => hide(r.code, true)} />`)}
+      </section>`
+      }
+      ${pastCount > 0 && html`<a class="link" href="#/past">Past auctions (${pastCount})</a>`}
       <a class="link" href="/how-to-play/">How to play: the full guide</a>
       <a class="link" href="#/ranking">How the AI ranks teams after the auction</a>
     </div>
@@ -244,6 +290,43 @@ function SessionCard({ s, onDelete }) {
     </${Modal}>`
     }
   </div>`;
+}
+
+// One of this device's rooms: name, your role in it, how far it has got, and how many teams are in.
+function RoomRow({ r, onHide, onShow }) {
+  const team = r.teams.find((t) => t.id === r.you?.team);
+  return html`<div class="session myroom">
+    <button class="open" onClick=${() => go(`/room/${r.code}`)}>
+      <strong>${r.name}</strong>
+      <small>
+        <span class="you">${r.hosting && html`<i>Host</i>`}${team && html`<${TeamBadge} t=${team} size=${22} /><i>${team.short}</i>`}</span>
+        <span><b class=${r.phase}>${PHASE[r.phase]}</b>, ${r.joined} of ${r.teams.length} teams joined, room ${r.code}</span>
+      </small>
+    </button>
+    <button class="btn" onClick=${() => go(`/room/${r.code}`)}>Open</button>
+    ${onHide && html`<button class="btn quiet" onClick=${onHide}>Hide</button>`}
+    ${onShow && html`<button class="btn quiet" onClick=${onShow}>Show on home</button>`}
+  </div>`;
+}
+
+// Finished, hidden and inactive rooms of this device, so the home page only shows the ones in play.
+function PastRooms() {
+  const { rooms, hidden, hide } = useMyRooms();
+  const past = (rooms || []).filter((r) => !onHome(r, hidden));
+  const why = (r) => (r.phase === 'finished' ? 'Finished' : hidden.has(r.code) ? 'Hidden' : 'Nobody joined');
+  return html`<main class="home rules past">
+    <header class="top"><a class="btn small" href="#/">Home</a></header>
+    <h1>Past auctions</h1>
+    <p class="muted">Finished auctions, the ones you hid, and rooms nobody joined. Only this device sees this list.</p>
+    ${!rooms && html`<p class="empty">Loading…</p>`}
+    ${rooms && past.length === 0 && html`<p class="empty">Nothing here yet.</p>`}
+    ${past.map(
+      (r) => html`<div key=${r.code}>
+        <span class="label">${why(r)}</span>
+        <${RoomRow} r=${r} onShow=${hidden.has(r.code) && onHome(r, new Set()) ? () => hide(r.code, false) : null} />
+      </div>`,
+    )}
+  </main>`;
 }
 
 function Create({ meta, onClose }) {
@@ -494,11 +577,13 @@ function App() {
     ${
       route.page === 'ranking'
         ? html`<${RulesPage} />`
-        : route.page === 'privacy'
-          ? html`<${Privacy} />`
-          : inRoom
-            ? html`<${Gate} key=${route.page + route.code} meta=${meta} code=${route.code} screen=${route.page === 'screen'} />`
-            : html`<${Home} meta=${meta} />`
+        : route.page === 'past'
+          ? html`<${PastRooms} />`
+          : route.page === 'privacy'
+            ? html`<${Privacy} />`
+            : inRoom
+              ? html`<${Gate} key=${route.page + route.code} meta=${meta} code=${route.code} screen=${route.page === 'screen'} />`
+              : html`<${Home} meta=${meta} />`
     }
     <${Toasts} />`;
 }
@@ -534,7 +619,7 @@ function Walkthrough() {
     <div class="frame">
       <video data-src="/media/walkthrough.mp4" data-src-upright="/media/walkthrough-upright.mp4" poster="/media/walkthrough-poster.jpg"
         data-poster-upright="/media/walkthrough-upright-poster.jpg" width="1920" height="1080" muted playsinline preload="none"
-        aria-label="A 46-second walkthrough on phones: the host sets the rules, MI win Jasprit Bumrah back with Right to Match at ₹24.75 Cr, RCB buy Virat Kohli for ₹23 Cr, MI trade Hardik Pandya to CSK for Ruturaj Gaikwad and Shivam Dube, MI pick their Playing 12, and ChatGPT, Claude and Gemini crown MI the winner."></video>
+        aria-label="A 46-second walkthrough on phones: the host sets the rules, MI win Jasprit Bumrah back with Right to Match at ₹24.75 Cr, RCB buy Virat Kohli for ₹23 Cr, MI trade Hardik Pandya to CSK for Ruturaj Gaikwad and Shivam Dube, MI pick their Playing 12, and ChatGPT, Claude and Gemini crown RCB the winner."></video>
       <button type="button" class="sound" aria-pressed="false" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span>Sound on</span></button>
     </div>
   </figure>`;

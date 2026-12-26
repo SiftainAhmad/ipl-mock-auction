@@ -115,6 +115,10 @@ export function startServer(options = {}) {
   app.use(express.static(join(root, 'public')));
   app.get('/vendor/htm.js', (_req, res) => res.sendFile(join(root, 'node_modules/htm/preact/standalone.module.js')));
 
+  const joinedCount = (s) => {
+    const ids = new Set(store.joinedTeams(s.id));
+    return s.teams.filter((t) => ids.has(t.id)).length;
+  };
   const summary = (s) => ({
     id: s.id,
     code: s.code,
@@ -124,6 +128,8 @@ export function startServer(options = {}) {
     updatedAt: s.updatedAt,
     teams: s.teams.map((t) => ({ id: t.id, name: t.name, short: t.short, color: t.color, franchise: t.franchise })),
     sold: s.players.filter((p) => p.status === 'sold').length,
+    // How many teams somebody has joined: a count only, so the home page can tell a room in use from an empty one.
+    joined: joinedCount(s),
   });
   const byCode = (code) => [...sessions.values()].find((s) => s.code === String(code || '').toUpperCase());
   const bearer = (req) => {
@@ -186,7 +192,10 @@ export function startServer(options = {}) {
   app.get('/api/room/:code', (req, res) => {
     const s = byCode(req.params.code);
     if (!s) return res.status(404).json({ error: 'No auction with that room code' });
-    res.json(summary(s));
+    // A device signed in to this room also learns its own role, for the home page's room list.
+    const t = bearer(req);
+    const you = t?.session === s.id ? { team: t.team, host: !!t.host } : undefined;
+    res.json({ ...summary(s), you });
   });
 
   // Anyone with the link may start an auction and becomes its host. Listing, importing and

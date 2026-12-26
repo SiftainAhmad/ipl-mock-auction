@@ -520,3 +520,30 @@ test('the store sorts large auctions without a temp file (the container filesyst
   });
   assert.equal(out.trim(), '8');
 });
+
+test('home page: a room tells how many teams joined, and a signed-in device its own role', async (t) => {
+  const app = await serverLike();
+  t.after(app.stop);
+  const { code, hostPin } = (await app.call('/api/sessions', { body: { teams: ['CSK', 'MI', 'RCB'] } })).body;
+  const room = () => app.call(`/api/room/${code}`).then((r) => r.body);
+  assert.equal((await room()).joined, 0);
+  assert.equal((await room()).you, undefined, 'nobody signed in, no role');
+
+  // The host gets the team PINs, then a friend joins one team.
+  const host = (await app.call('/api/join', { body: { code, hostPin } })).body.token;
+  const me = (await app.call(`/api/room/${code}`, { headers: { 'x-token': host } })).body.you;
+  assert.deepEqual(me, { team: null, host: true });
+  assert.equal((await room()).joined, 0, 'the host alone is not a team');
+
+  const hostSock = io(app.base, { auth: { token: host }, transports: ['websocket'], reconnection: false });
+  const state = await new Promise((ok, bad) => hostSock.once('state', ok).once('connect_error', bad));
+  hostSock.close();
+  const team = state.teams.find((x) => x.short === 'MI');
+  const friend = (await app.call('/api/join', { body: { code, teamId: team.id, pin: team.pin, name: 'F' } })).body.token;
+  assert.equal((await room()).joined, 1);
+  assert.deepEqual((await app.call(`/api/room/${code}`, { headers: { 'x-token': friend } })).body.you, { team: team.id, host: false });
+
+  // A sign-in from another room says nothing about this one.
+  const other = (await app.call('/api/sessions', { body: { teams: ['CSK', 'MI'] } })).body;
+  assert.equal((await app.call(`/api/room/${other.code}`, { headers: { 'x-token': friend } })).body.you, undefined);
+});
