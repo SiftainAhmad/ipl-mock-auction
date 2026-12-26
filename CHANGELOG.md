@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.22.0] - 2026-12-26
+
+### Added
+- **Ready-made player lists.** When you create an auction, and again under *Players*, *Choose players*, pick **Top players** (the default: the marquees, the first four sets of every role, plus Batters 5 and Bowlers 5–6, 159 players, about 1.5 hours), **All players** (294, about 2.5 hours) or **Choose myself**. With Top players everyone else is a **reserve**: teams can still bring them back in the accelerated rounds, where they come after every unsold and skipped player. ([#68](https://github.com/SiftainAhmad/ipl-mock-auction/issues/68), [PR #69](https://github.com/SiftainAhmad/ipl-mock-auction/pull/69))
+- **Player stats.** While a player is up for bidding, one line under their name shows their career: IPL numbers once they have played 5 IPL games, otherwise T20 internationals, otherwise all T20s. Tap it, or any player in *Squads*, *Players* or the set list, for IPL, T20I and all-T20 numbers side by side plus their IPL 2026 season. Numbers come from [Cricsheet](https://cricsheet.org) open data to the end of IPL 2026; the AI ranking does not use them.
+- **Search any player** from the set list on the bidding screen, with where they are: to come in which set, sold to whom, or a reserve.
+- **Set editor** for the maintainers: `tools/set-editor.html` moves players between sets and fixes roles; `scripts/apply-sets.mjs` checks and applies its export.
+
+### Changed
+- **The player pool follows the IPL 2027 squads** after the December 2026 auction: every retained, traded and bought player with their 2027 team (which decides RTM), plus well-known players who went unsold, with no team. Players who retired, withdrew or did not register are left out. The pool is now 294 players in 40 sets.
+- **Smaller sets:** at most 10 players in Marquee 1 and 2, 5 in each Wicketkeepers set and 8 in every other set.
+- Existing auctions keep their own players.
+
 ## [1.21.1] - 2026-12-26
 
 ### Fixed
@@ -294,6 +307,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.22.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.21.1...v1.22.0
 [1.21.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.21.0...v1.21.1
 [1.21.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.20.1...v1.21.0
 [1.20.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.20.0...v1.20.1

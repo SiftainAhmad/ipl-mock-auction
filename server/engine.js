@@ -1,7 +1,7 @@
 // Pure auction rules. Every function takes the session state and mutates it.
 // Money is always an integer number of lakhs (100 = 1 Cr).
 import { randomInt, randomUUID } from 'node:crypto';
-import { FRANCHISES, DEFAULT_SETS, defaultPlayers, orderSets } from './seed.js';
+import { FRANCHISES, DEFAULT_SETS, PRESETS, defaultPlayers, orderSets } from './seed.js';
 
 export class RuleError extends Error {}
 const fail = (msg) => {
@@ -49,7 +49,7 @@ export function newCode() {
 }
 export const newPin = () => String(randomInt(10000)).padStart(4, '0');
 
-export function createSession({ name, teams = [] } = {}) {
+export function createSession({ name, teams = [], preset = 'all' } = {}) {
   const s = {
     version: 1,
     id: randomUUID(),
@@ -73,6 +73,7 @@ export function createSession({ name, teams = [] } = {}) {
     playersRev: 1,
   };
   for (const code of teams) addTeam(s, { franchise: code });
+  applyPreset(s, preset);
   return s;
 }
 
@@ -253,23 +254,38 @@ export function bulkPlayers(s, { ids, set, base, status }) {
     const p = player(s, id);
     if (set !== undefined || base !== undefined) savePlayer(s, { id, set, base });
     if (status === 'withdrawn' && p.status === 'pool' && s.current?.playerId !== id)
-      Object.assign(p, { status: 'withdrawn', excluded: true });
-    if (status === 'pool' && (p.status === 'withdrawn' || p.status === 'skipped')) Object.assign(p, { status: 'pool', excluded: false });
+      Object.assign(p, { status: 'withdrawn', excluded: true, reserve: false });
+    if (status === 'pool' && (p.status === 'withdrawn' || p.status === 'skipped'))
+      Object.assign(p, { status: 'pool', excluded: false, reserve: false });
   }
   touch(s);
 }
 
 // Chooses who goes under the hammer. Retained and already sold players are not affected.
-export function selectPool(s, ids) {
+// Players left out are either out of this auction, or reserves: out of the main sets, but
+// available to bring back in the accelerated rounds, after every unsold and skipped player.
+export function selectPool(s, ids, { reserve = false, preset = 'custom' } = {}) {
   requirePhase(s, 'lobby', 'retention');
   if (!Array.isArray(ids) || !ids.length) fail('Select at least one player');
   const chosen = new Set(ids);
   for (const p of s.players) {
     p.excluded = !chosen.has(p.id);
+    // Hand-picking keeps the reserves the host leaves unticked; a ready-made list sets them afresh.
+    p.reserve = p.excluded && (reserve || (preset === 'custom' && !!p.reserve));
     if (p.status === 'pool' || p.status === 'withdrawn') p.status = p.excluded ? 'withdrawn' : 'pool';
   }
-  note(s, 'host', `Auction pool set to ${s.players.filter((p) => p.status === 'pool').length} players`);
+  s.preset = preset;
+  const n = s.players.filter((p) => p.status === 'pool').length;
+  note(s, 'host', preset === 'custom' ? `Auction pool set to ${n} players` : `${PRESETS[preset].name}: ${n} players in the auction`);
   touch(s);
+}
+
+export function applyPreset(s, id) {
+  const preset = PRESETS[id];
+  if (!preset) fail('Unknown player list');
+  const sets = preset.sets && new Set(preset.sets);
+  const ids = s.players.filter((p) => !sets || sets.has(p.home?.set || p.set)).map((p) => p.id);
+  selectPool(s, ids, { reserve: !!sets, preset: id });
 }
 
 // Auctions saved before the order was fixed get it too, unless they have already started.
@@ -690,7 +706,8 @@ export function accelPrice(base, round) {
 }
 
 // Unsold, skipped, or never auctioned because the teams voted to move on early.
-export const canReturn = (p) => p.status === 'unsold' || p.status === 'skipped' || p.status === 'pool';
+export const canReturn = (p) =>
+  p.status === 'unsold' || p.status === 'skipped' || p.status === 'pool' || (p.status === 'withdrawn' && !!p.reserve);
 
 function openPicks(s) {
   s.phase = 'accel_select';
@@ -713,20 +730,25 @@ export function startAccelerated(s, now = Date.now()) {
   const chosen = new Set(Object.values(s.accel?.picks || {}).flat());
   const picks = s.players.filter((p) => chosen.has(p.id) && canReturn(p));
   if (!picks.length) fail('No team has picked anyone yet');
+  // Reserves come up after everyone who was already in the auction.
+  const late = new Set(picks.filter((p) => p.status === 'withdrawn').map((p) => p.id));
   const round = (s.accel?.round || 0) + 1;
   for (const p of picks) {
     p.home ??= { set: p.set, base: p.base }; // where they first came from, for order and price
-    Object.assign(p, { status: 'pool', set: 'accel', base: accelPrice(p.home.base, round), returns: (p.returns || 0) + 1 });
+    Object.assign(p, { status: 'pool', set: 'accel', base: accelPrice(p.home.base, round), returns: (p.returns || 0) + 1, reserve: false });
   }
   if (!s.sets.some((x) => x.id === 'accel')) s.sets.push({ id: 'accel', name: 'Accelerated' });
   s.sets = orderSets(s.sets);
   s.setIndex = s.sets.findIndex((x) => x.id === 'accel');
   // Same order as the main auction: set by set, random within a set.
   const rank = new Map(s.sets.map((x, i) => [x.id, i]));
-  const bySet = Map.groupBy(picks, (p) => p.home.set);
-  s.queue = [...bySet.keys()]
-    .sort((x, y) => (rank.get(x) ?? 1e9) - (rank.get(y) ?? 1e9))
-    .flatMap((k) => shuffle(bySet.get(k).map((p) => p.id)));
+  const inOrder = (list) => {
+    const bySet = Map.groupBy(list, (p) => p.home.set);
+    return [...bySet.keys()]
+      .sort((x, y) => (rank.get(x) ?? 1e9) - (rank.get(y) ?? 1e9))
+      .flatMap((k) => shuffle(bySet.get(k).map((p) => p.id)));
+  };
+  s.queue = [...inOrder(picks.filter((p) => !late.has(p.id))), ...inOrder(picks.filter((p) => late.has(p.id)))];
   s.accel = { round, picks: {} };
   s.phase = 'live';
   s.paused = false;

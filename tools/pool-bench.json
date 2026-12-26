@@ -1,0 +1,114 @@
+[
+ {
+  "name": "Daryl Mitchell",
+  "role": "BAT",
+  "base": 200,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Keemo Paul",
+  "role": "AR",
+  "base": 150,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "George Linde",
+  "role": "AR",
+  "base": 125,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Billy Stanlake",
+  "role": "BOWL",
+  "base": 125,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Ottneil Baartman",
+  "role": "BOWL",
+  "base": 100,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Matthew Fisher",
+  "role": "BOWL",
+  "base": 100,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Blair Tickner",
+  "role": "BOWL",
+  "base": 100,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Chris Green",
+  "role": "AR",
+  "base": 75,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Matthew Potts",
+  "role": "BOWL",
+  "base": 75,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Lizaad Williams",
+  "role": "BOWL",
+  "base": 75,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Dian Forrester",
+  "role": "AR",
+  "base": 75,
+  "team": "",
+  "flags": "O",
+  "photo": "1622/82390"
+ },
+ {
+  "name": "Shamim Hossain",
+  "role": "BAT",
+  "base": 75,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Hasan Mahmud",
+  "role": "BOWL",
+  "base": 75,
+  "team": "",
+  "flags": "O",
+  "photo": ""
+ },
+ {
+  "name": "Himmat Singh",
+  "role": "BAT",
+  "base": 30,
+  "team": "",
+  "flags": "U",
+  "photo": "2880/54303"
+ }
+]

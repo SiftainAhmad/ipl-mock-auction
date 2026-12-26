@@ -265,6 +265,25 @@ export function Modal({ title, onClose, children, wide }) {
   </div>`;
 }
 
+// The ready-made player lists, plus choosing by hand. About 33 seconds a player, from real games.
+export const roughTime = (n) => `about ${Math.max(0.5, Math.round((n * 0.55) / 30) / 2)} hours`;
+const LIST_NOTES = {
+  top: 'Marquees, the first four sets of each role, Batters 5 and Bowlers 5–6. The rest are reserves teams can bring back in the accelerated rounds.',
+  all: 'Every set, from the marquees to the last bowlers.',
+  custom: 'Tick whole sets or single players yourself.',
+};
+export function ListChoice({ presets, value, onChange }) {
+  const options = [...presets.map((p) => [p.id, p.name, `${p.players} players, ${roughTime(p.players)}`]), ['custom', 'Choose myself', '']];
+  return html`<div class="lists" role="radiogroup" aria-label="Players in the auction">${options.map(
+    ([
+      id,
+      name,
+      size,
+    ]) => html`<button type="button" key=${id} role="radio" aria-checked=${value === id} class=${value === id ? 'on' : ''} onClick=${() => onChange(id)}>
+      <b>${name}</b>${size && html`<span>${size}</span>`}<small>${LIST_NOTES[id]}</small></button>`,
+  )}</div>`;
+}
+
 // Two-tap confirmation that works everywhere without browser pop-ups.
 export function Confirm({ onYes, class: cls = 'btn', children, ask = 'Tap again to confirm', disabled, label }) {
   const [armed, setArmed] = useState(false);

@@ -18,8 +18,8 @@ real-time systems, security, containers, CI/CD, cloud hosting, DNS/HTTPS and mon
   A test holds the server's share of a bid's delay to under 50 ms.
   ([how the bug was found and fixed](https://github.com/SiftainAhmad/ipl-mock-auction/pull/18))
 - **Rules as pure functions.** All auction rules live in plain functions that run on a copy of the state, and only a fully
-  successful change is saved. 60 automated tests cover rules, sockets, privacy, restart recovery and security; one plays all
-  274 players through and checks that each comes up exactly once, in set order.
+  successful change is saved. 83 automated tests cover rules, sockets, privacy, restart recovery and security; one plays all
+  294 players through and checks that each comes up exactly once, in set order.
 - **Privacy by construction.** Each connection gets its own view of the state. Teams never receive another team's PIN,
   Playing 12 draft or accelerated-round picks, and neither does the host, not even inside the Excel export.
 - **Evidence-driven fixes.** A bug report ("Marquee 2 was skipped") was traced in the production database to players
@@ -155,6 +155,20 @@ All settings are environment variables; see [`.env.example`](.env.example). None
 | `IDLE_DAYS` | Remove auctions untouched for this many days (`0` = never) |
 | `MAX_SESSIONS`, `PORT`, `DATA_DIR` | Limits and paths |
 
+## Updating the player list and stats
+
+The default players live in `server/players.js`. To rearrange sets or fix roles without editing it by hand:
+
+```bash
+node scripts/make-set-editor.mjs                   # builds tools/set-editor.html from the current list
+# open tools/set-editor.html, move players, press Export
+node scripts/apply-sets.mjs ~/Downloads/auction-sets.json   # checks set limits, then rewrites players.js
+```
+
+Career stats come from [Cricsheet](https://cricsheet.org/downloads/) (ODC-BY). Download `all_male_json.zip` and
+`register/people.csv`, then run `python scripts/make-stats.py all_male_json.zip people.csv`. It writes
+`public/data/player-stats.json` and lists any name it could not match; pin those in `scripts/stats-names.json`.
+
 ## Quality
 
 ```bash
@@ -163,7 +177,7 @@ npm run check      # ESLint + Prettier + all tests
 
 `npm run load` runs 10 auctions with 20 phones each against a temporary server and reports how long a bid takes to reach everyone.
 
-60 tests cover the auction rules, set order, re-auction, accelerated rounds, Playing 12 privacy and ranking, trades, Excel round-trips, the HTTP API, live sockets and reconnects, bid latency, restart recovery, admin tokens, proxy-aware rate limits and idle cleanup.
+83 tests cover the auction rules, set order, re-auction, accelerated rounds, Playing 12 privacy and ranking, trades, Excel round-trips, the HTTP API, live sockets and reconnects, bid latency, restart recovery, admin tokens, proxy-aware rate limits and idle cleanup.
 
 ## Roadmap
 

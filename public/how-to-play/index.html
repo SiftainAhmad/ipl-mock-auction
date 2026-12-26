@@ -50,7 +50,7 @@
         "@type": "HowTo",
         "name": "How to run an IPL-style cricket auction with friends on Auction Room",
         "description": "Create a room, invite your friends, bid live from your phones, build a Playing 12, and let ChatGPT, Claude and Gemini rank every team to crown the winner.",
-        "totalTime": "PT2H30M",
+        "totalTime": "PT1H30M",
         "estimatedCost": { "@type": "MonetaryAmount", "currency": "INR", "value": "0" },
         "tool": [{ "@type": "HowToTool", "name": "A phone or laptop with a web browser for each team" }],
         "step": [
@@ -85,9 +85,9 @@
       <h1>How to play Auction Room</h1>
       <p class="lede">
         Auction Room is an IPL-style cricket auction game for friend groups. You bid live from your phones, build a squad and a Playing 12,
-        and when it's over <strong>ChatGPT, Claude and Gemini rank every team and crown the winner</strong>. With every player in the pool
-        (274) and the default timers, an auction takes about 2 to 3 hours; untick sets under <em>Choose players</em> for a game of about an
-        hour. It's free and needs no sign-up.
+        and when it's over <strong>ChatGPT, Claude and Gemini rank every team and crown the winner</strong>. With the default timers, the
+        <em>Top players</em> list (159 players) takes about an hour and a half, and <em>All players</em> (294) about 2.5 to 3 hours. It's
+        free and needs no sign-up.
       </p>
       <p class="note">
         <strong>Made for friends.</strong> One of you creates an auction and shares the room code; everyone else joins with it. There's no
@@ -145,8 +145,12 @@
           <a href="#settings">Every setting and its default</a> is listed below.
         </p>
         <p>
-          With <em>Choose players</em> you can untick whole sets you don't want. Once the auction starts, players and sets are locked, so
-          nothing can be moved by accident.
+          Pick the players when you create the auction, or later under <em>Players</em>, <em>Choose players</em>:
+          <strong>Top players</strong> (the default) runs the marquees, the first four sets of every role, and Batters 5 and Bowlers 5 and
+          6; everyone else waits as a <strong>reserve</strong> that teams can still bring back in the accelerated rounds.
+          <strong>All players</strong> runs every set, and <strong>Choose myself</strong> lets you tick whole sets or single players. The
+          players follow the IPL 2027 squads after the December 2026 auction, plus well-known players who went unsold. Once the auction
+          starts, players and sets are locked, so nothing can be moved by accident.
         </p>
       </section>
 
@@ -176,6 +180,12 @@
         <ul>
           <li>Tap <strong>Bid</strong> to raise. The first bid gets 12 seconds; every new bid resets the clock to 10.</li>
           <li>
+            Under the player's name, one line shows their career: IPL numbers once they have played 5 IPL games, otherwise T20
+            internationals, otherwise all T20s. Tap it, or any player in Squads, Players or the set list, for the full numbers. They come
+            from <a href="https://cricsheet.org" rel="noopener">Cricsheet</a> open data, to the end of IPL 2026, and the AI ranking does not
+            use them.
+          </li>
+          <li>
             The app stops a bid your team can't afford: it keeps enough purse to complete your squad, and checks the squad, overseas and
             role limits.
           </li>
@@ -197,9 +207,10 @@
       <section id="accelerated">
         <h2>5. Accelerated rounds</h2>
         <p>
-          After the last set, every team privately ticks the unsold players it wants back. The round brings back everyone any team picked,
-          in set order, and can be repeated as often as you like. Prices fall automatically: <strong>full base</strong> in round 1,
-          <strong>75%</strong> in round 2 and <strong>50%</strong> from round 3, never under ₹20 L.
+          After the last set, every team privately ticks the unsold players it wants back, and with <em>Top players</em> any reserve too.
+          The round brings back everyone any team picked, in set order, with reserves after all the unsold players, and can be repeated as
+          often as you like. Prices fall automatically: <strong>full base</strong> in round 1, <strong>75%</strong> in round 2 and
+          <strong>50%</strong> from round 3, never under ₹20 L.
         </p>
         <p>
           The host can also ask every team to vote to <strong>start the accelerated rounds early</strong> (handy when the late sets draw no

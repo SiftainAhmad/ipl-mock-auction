@@ -1,0 +1,29 @@
+{
+  "_about": "Hand-checked Cricsheet register ids for players the name matcher cannot settle on its own. null means no reliable record: the app shows no stats rather than someone else's.",
+  "_no_internationals": [
+    "Rashid Khan",
+    "Noor Ahmad",
+    "Azmatullah Omarzai",
+    "Mujeeb Ur Rahman",
+    "Fazalhaq Farooqi",
+    "AM Ghazanfar",
+    "Mohammad Nabi",
+    "Rahmanullah Gurbaz"
+  ],
+  "Rohit Sharma": "740742ef",
+  "Vaibhav Sooryavanshi": "470f446b",
+  "Varun Chakaravarthy": "5b7ab5a9",
+  "Wanindu Hasaranga": "a97c8ec2",
+  "Dushmantha Chameera": "327b58d3",
+  "Yash Punja": "02dfebbe",
+  "Nitish Kumar Reddy": "aad0c365",
+  "Wiaan Mulder": "c96f6ac5",
+  "Dasun Shanaka": "3ff033bb",
+  "Prashant Solanki": "c695b423",
+  "Aman Khan": "378daa89",
+  "Pratyush Kumar": null,
+  "Harnoor Singh": null,
+  "Navpreet Singh": null,
+  "Tawhid Hridoy": "9e52a414",
+  "Will O'Rourke": "cb9b8664"
+}

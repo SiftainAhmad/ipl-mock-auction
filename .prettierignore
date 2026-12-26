@@ -3,3 +3,7 @@ data/
 package-lock.json
 public/fonts/
 *.md
+# Generated: rebuild with scripts/make-set-editor.mjs, scripts/apply-sets.mjs and scripts/make-stats.py
+tools/set-editor.html
+tools/pool-bench.json
+public/data/

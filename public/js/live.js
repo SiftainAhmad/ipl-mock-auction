@@ -2,6 +2,7 @@
 import { html, useState, useEffect, useRef } from '/vendor/htm.js';
 import { money, about, Avatar, Cutout, TeamBadge, Confirm, Modal, MoveSet, canMove, useCountdown, useRoll, tint } from '/js/ui.js';
 import { play } from '/js/sound.js';
+import { useStats, StatLine, StatSheet } from '/js/stats.js';
 
 export function useSounds(state) {
   const prev = useRef(null);
@@ -56,6 +57,8 @@ const firstAndLast = (name) => {
 export function PlayerStage({ state, players, act }) {
   const [sets, setSets] = useState(false);
   const [history, setHistory] = useState(false);
+  const [sheet, setSheet] = useState(null);
+  const stats = useStats();
   const c = state.current;
   const p = players.find((x) => x.id === (c ? c.playerId : state.last?.playerId));
   const clock = useClock(state);
@@ -64,7 +67,8 @@ export function PlayerStage({ state, players, act }) {
   const setLink = html`<button class="setlink" onClick=${() => setSets(true)}>${set?.name || 'Sets'}<span>${state.queueLeft} to come</span></button>`;
   const modals = html`
     ${sets && html`<${SetModal} state=${state} players=${players} act=${act} onClose=${() => setSets(false)} />`}
-    ${history && c && html`<${Modal} title="Bids" onClose=${() => setHistory(false)}><${BidTrail} state=${state} all /></${Modal}>`}`;
+    ${history && c && html`<${Modal} title="Bids" onClose=${() => setHistory(false)}><${BidTrail} state=${state} all /></${Modal}>`}
+    ${sheet && html`<${StatSheet} p=${sheet} onClose=${() => setSheet(null)} />`}`;
 
   if (!p) {
     return html`<div class="stagewrap"><div class="stage waiting"><${Wash} />${setLink}
@@ -96,6 +100,7 @@ export function PlayerStage({ state, players, act }) {
           ${first && html`<span class="first">${first}</span>`}
           <h2 style=${{ '--n': Math.max(5, last.length) }} aria-label=${p.name}>${last}</h2>
           <p>${about(p)}<span>Base ${money(p.base)}</span></p>
+          ${c && html`<${StatLine} p=${p} stats=${stats} onOpen=${() => setSheet(p)} />`}
         </div>
       </div>
     </div>
@@ -412,18 +417,30 @@ export function Reauction({ state, players, act, onClose }) {
 // Who is coming up in this set, and every other set.
 function SetModal({ state, players, act, onClose }) {
   const [tab, setTab] = useState(state.currentSet || state.sets[0]?.id);
+  const [q, setQ] = useState('');
+  const [sheet, setSheet] = useState(null);
   const inAuction = players.filter((p) => p.status !== 'withdrawn' && p.status !== 'retained');
   const skipped = inAuction.filter((p) => p.status === 'skipped');
-  const list =
-    tab === 'skipped' ? skipped : inAuction.filter((p) => p.set === tab).sort((a, b) => b.base - a.base || a.name.localeCompare(b.name));
+  const find = q.trim().toLowerCase();
+  // A search looks through every player in the room, retained ones included.
+  const list = find
+    ? players.filter((p) => p.name.toLowerCase().includes(find)).sort((a, b) => a.name.localeCompare(b.name))
+    : tab === 'skipped'
+      ? skipped
+      : inAuction.filter((p) => p.set === tab).sort((a, b) => b.base - a.base || a.name.localeCompare(b.name));
   const status = (p) => {
     if (p.id === state.current?.playerId) return html`<small class="now">On the block</small>`;
-    if (p.status === 'sold')
+    if (p.status === 'sold' || p.status === 'retained')
       return html`<small class="sold">${state.teams.find((t) => t.id === p.soldTo)?.short}, ${money(p.price)}</small>`;
-    return p.status === 'pool' ? null : html`<small class="out">${p.status}</small>`;
+    if (p.status === 'pool') return find ? html`<small>${state.sets.find((s) => s.id === p.set)?.name}</small>` : null;
+    return html`<small class="out">${p.status === 'withdrawn' ? (p.reserve ? 'reserve' : 'not in auction') : p.status}</small>`;
   };
+  if (sheet) return html`<${StatSheet} p=${sheet} onClose=${() => setSheet(null)} />`;
   return html`<${Modal} title="Sets and players" onClose=${onClose}>
-    <div class="tabs">
+    <input type="search" class="find" placeholder="Search any player" aria-label="Search any player" value=${q} onInput=${(e) => setQ(e.target.value)} />
+    ${
+      !find &&
+      html`<div class="tabs">
       ${state.sets.map((s) => {
         const n = inAuction.filter((p) => p.set === s.id).length;
         return n
@@ -431,13 +448,14 @@ function SetModal({ state, players, act, onClose }) {
           : null;
       })}
       ${skipped.length > 0 && html`<button class="tab ${tab === 'skipped' ? 'on' : ''}" onClick=${() => setTab('skipped')}>Skipped <i>${skipped.length}</i></button>`}
-    </div>
+    </div>`
+    }
     <div>
-      ${!list.length && html`<p class="empty">No players here.</p>`}
+      ${!list.length && html`<p class="empty">${find ? 'No player by that name.' : 'No players here.'}</p>`}
       ${list.map(
         (p) => html`<div key=${p.id} class="prow ${p.status === 'pool' ? '' : 'done'}">
         <${Avatar} p=${p} size=${44} />
-        <div class="grow"><b>${p.name}</b><small>${about(p)}</small></div>
+        <button class="grow plain" title="Stats for ${p.name}" onClick=${() => setSheet(p)}><b>${p.name}</b><small>${about(p)}</small></button>
         <div class="right"><b>${money(p.base)}</b>${status(p)}${canMove(p, state) && html`<${MoveSet} p=${p} state=${state} act=${act} label="Move" />`}</div>
       </div>`,
       )}
