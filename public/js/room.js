@@ -26,6 +26,8 @@ import {
   BidBar,
   MiniBid,
   HostBar,
+  Presence,
+  PRESENCE,
   Reauction,
   VoteBanner,
   ProposeVotes,
@@ -44,6 +46,7 @@ export function Room({ meta, room, token, leave }) {
   const [muted, setMuted] = useState(isMuted());
   const [menu, setMenu] = useState(false);
   const [pins, setPins] = useState(false);
+  const [here, setHere] = useState(false);
   const [team, setTeam] = useState(state.me.teamId);
   const wide = useWide();
   const before = useRef(state.phase);
@@ -107,7 +110,7 @@ export function Room({ meta, room, token, leave }) {
       <button class="brandbox" aria-label="Home" onClick=${() => {
         location.hash = '/';
       }}><${Brand} height=${28} /></button>
-      <div class="grow title"><b>${state.name}</b><small>Room ${state.code}${host ? ', host' : ''}</small></div>
+      <div class="grow title"><b>${state.name}</b><small><${HereCount} state=${state} onOpen=${() => setHere(true)} /> · Room ${state.code}${host ? ', host' : ''}</small></div>
       ${wide && nav}
       <button class="icon" aria-label=${muted ? 'Unmute' : 'Mute'} onClick=${() => setMuted(toggleMute())}><${Icon} name=${muted ? 'mute' : 'sound'} /></button>
       <button class="icon" aria-label="Menu" onClick=${() => setMenu(true)}><${Icon} name="menu" /></button>
@@ -178,7 +181,37 @@ export function Room({ meta, room, token, leave }) {
     </${Modal}>`
     }
     ${pins && host && html`<${Pins} meta=${meta} state=${state} onClose=${() => setPins(false)} />`}
+    ${here && html`<${Here} state=${state} act=${act} onClose=${() => setHere(false)} />`}
   </div></${SheetBid.Provider}>`;
+}
+
+// "8/10 live" in the header: how many teams have the auction on screen. Opens the full list.
+function HereCount({ state, onOpen }) {
+  const live = state.teams.filter((t) => t.status === 'live').length;
+  const best = live ? 'live' : state.teams.some((t) => t.status === 'away') ? 'away' : 'offline';
+  return html`<button class="plain herecount" onClick=${onOpen} aria-label="${live} of ${state.teams.length} teams live. Show who is here">
+    <${Presence} status=${best} />${live}/${state.teams.length} live</button>`;
+}
+
+function Here({ state, act, onClose }) {
+  const who = (t) => (t.people?.length ? t.people.map((p) => `${p.name}${p.away ? ' (away)' : ''}`).join(', ') : 'Not here');
+  return html`<${Modal} title="Who's here" onClose=${onClose}>
+    <div class="stack">
+      <p class="hint legend"><span><${Presence} status="live" />Live: auction on screen</span><span><${Presence} status="away" />Away: app in the background or screen off</span><span><${Presence} status="offline" />Offline</span></p>
+      <div>${state.teams.map(
+        (t) => html`<div key=${t.id} class="prow">
+        <${TeamBadge} t=${t} size=${40} /><div class="grow"><b>${t.name}</b><small>${who(t)}</small></div>
+        <span class="herestatus"><${Presence} status=${t.status} />${PRESENCE[t.status || 'offline']}</span></div>`,
+      )}</div>
+      <p class="muted">Host: ${PRESENCE[state.hostHere || 'offline'].toLowerCase()}</p>
+      ${
+        state.me.host &&
+        html`<label class="check"><input type="checkbox" checked=${!!state.settings.dropAlerts}
+          onChange=${(e) => act('settings.save', { dropAlerts: e.target.checked })} /> Tell me when a team goes offline, and when it is back</label>`
+      }
+      <button class="btn main block" onClick=${onClose}>Done</button>
+    </div>
+  </${Modal}>`;
 }
 
 function Pins({ meta, state, onClose }) {

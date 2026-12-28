@@ -220,3 +220,82 @@ test('server: join, permissions, bidding and restart recovery', async () => {
   await server.close();
   rmSync(dir, { recursive: true, force: true });
 });
+
+test('server: who is here (live, away, offline) and drop alerts for the host', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'auction-'));
+  const server = startServer({ port: 0, dataDir: dir, dropGraceMs: 80 });
+  const base = `http://localhost:${await server.ready}`;
+  // Teams join from "elsewhere" (a tunnel address): a request from this machine counts as the host.
+  const post = (url, body, remote) =>
+    fetch(base + url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(remote ? { 'cf-connecting-ip': '9.9.9.9' } : {}) },
+      body: JSON.stringify(body),
+    }).then((r) => r.json());
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const sockets = [];
+  const connect = (token, away = false) =>
+    new Promise((ok, bad) => {
+      const c = io(base, { auth: { token, away }, transports: ['websocket'], reconnection: false });
+      const alerts = [];
+      c.on('alert', (a) => alerts.push(a.text));
+      let last;
+      c.on('state', (v) => (last = v));
+      sockets.push(c);
+      c.once('state', () => ok({ c, alerts, state: () => last }));
+      c.once('connect_error', bad);
+    });
+  const act = (c, type, args) => c.timeout(2000).emitWithAck('act', type, args);
+  const status = (who, short) => who.state().teams.find((t) => t.short === short);
+
+  try {
+    const { code } = await post('/api/sessions', { teams: ['CSK', 'MI'] });
+    const host = await connect((await post('/api/join', { code, name: 'H' })).token);
+    const [csk, mi] = host.state().teams;
+    const joinTeam = (t, name) => post('/api/join', { code, teamId: t.id, pin: t.pin, name }, true).then((r) => r.token);
+    const miToken = await joinTeam(mi, 'Rohan');
+    const a = await connect(miToken);
+    await wait(50);
+    assert.equal(status(host, 'MI').status, 'live');
+    assert.deepEqual(status(host, 'MI').people, [{ name: 'Rohan', away: false }]);
+    assert.equal(status(a, 'CSK').status, 'offline', 'every team sees every team');
+    assert.equal(host.state().hostHere, 'live');
+
+    a.c.emit('presence', { away: true });
+    await wait(400);
+    assert.equal(status(host, 'MI').status, 'away', 'app in the background');
+    const b = await connect(miToken);
+    await wait(50);
+    assert.equal(status(host, 'MI').status, 'live', 'a second device on screen makes the team live');
+    b.c.close();
+    await wait(50);
+    assert.equal(status(host, 'MI').status, 'away');
+
+    // Alerts are off by default, and only in a running auction.
+    assert.ok((await act(host.c, 'retention.open')).ok);
+    assert.ok((await act(host.c, 'start')).ok);
+    a.c.close();
+    await wait(200);
+    assert.equal(status(host, 'MI').status, 'offline');
+    assert.deepEqual(host.alerts, [], 'no alerts unless the host turns them on');
+
+    assert.ok((await act(host.c, 'settings.save', { dropAlerts: true })).ok);
+    const c1 = await connect(miToken);
+    c1.c.close();
+    const c2 = await connect(miToken); // a refresh inside the grace period says nothing
+    await wait(200);
+    assert.deepEqual(host.alerts, []);
+    c2.c.close();
+    await wait(200);
+    assert.deepEqual(host.alerts, ['MI went offline']);
+    const friend = await connect(await joinTeam(csk, 'Aman'));
+    await connect(miToken);
+    await wait(50);
+    assert.deepEqual(host.alerts, ['MI went offline', 'MI is back']);
+    assert.deepEqual(friend.alerts, [], 'only the host is told');
+  } finally {
+    sockets.forEach((c) => c.close());
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

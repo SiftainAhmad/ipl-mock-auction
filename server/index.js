@@ -442,6 +442,7 @@ export function startServer(options = {}) {
       accel: accelView(accel, auth),
       trades: T.visibleTrades(s, auth),
       me: { teamId: auth.teamId, host: auth.host, name: auth.name },
+      hostHere: presence(socketsOf(s.id).filter((x) => x.data.host)).status,
       hostPin: auth.host ? hostPin : undefined,
       teams: teams.map(({ pin, ...t }) => ({
         ...t,
@@ -449,6 +450,7 @@ export function startServer(options = {}) {
         spent: E.spent(s, t.id),
         left: E.remaining(s, t.id),
         online: online(s.id, t.id),
+        ...presence(socketsOf(s.id).filter((x) => x.data.teamId === t.id)),
         tradesUsed: T.tradesUsed(s, t.id),
       })),
       queueLeft: queue.length,
@@ -498,6 +500,68 @@ export function startServer(options = {}) {
     socketsOf(id)
       .filter((x) => x.data.teamId === teamId)
       .map((x) => x.data.name);
+  // Live: a device has the page on screen. Away: connected, but every device has it in the
+  // background or the screen off. Offline: nothing connected. `people` is one entry per name.
+  function presence(sockets) {
+    const people = new Map();
+    for (const x of sockets) people.set(x.data.name, (people.get(x.data.name) ?? true) && !!x.data.away);
+    return {
+      status: !sockets.length ? 'offline' : sockets.some((x) => !x.data.away) ? 'live' : 'away',
+      people: [...people].map(([name, away]) => ({ name, away })),
+    };
+  }
+
+  // Visibility changes come in bursts (switching apps), so a room's update waits a moment and goes once.
+  const soon = new Map();
+  const broadcastSoon = (sid) => {
+    if (soon.has(sid)) return;
+    soon.set(
+      sid,
+      setTimeout(() => {
+        soon.delete(sid);
+        const s = sessions.get(sid);
+        if (s) broadcast(s);
+      }, 300),
+    );
+  };
+
+  // Drop alerts, for the host only and only if they turned them on: a team with no device left for
+  // DROP_GRACE is reported offline, and back once it returns. A refresh or a short blip says nothing.
+  const DROP_GRACE = cfg.dropGraceMs ?? 10_000; // tests shorten it
+  const drops = new Map(); // `${sid}:${teamId}` -> { timer, told }
+  const tellHost = (sid, text, kind) =>
+    socketsOf(sid)
+      .filter((x) => x.data.host)
+      .forEach((x) => x.emit('alert', { text, kind }));
+  const alertsOn = (s) => s?.settings.dropAlerts && ['live', 'accel_select'].includes(s.phase);
+  function teamLeft(sid, teamId) {
+    if (!teamId || socketsOf(sid).some((x) => x.data.teamId === teamId)) return;
+    const key = `${sid}:${teamId}`;
+    const d = drops.get(key) || {};
+    clearTimeout(d.timer);
+    d.timer = setTimeout(() => {
+      d.timer = null;
+      const s = sessions.get(sid);
+      const t = s?.teams.find((x) => x.id === teamId);
+      if (!t) return drops.delete(key);
+      if (socketsOf(sid).some((x) => x.data.teamId === teamId)) return;
+      if (alertsOn(s)) {
+        d.told = true;
+        tellHost(sid, `${t.short} went offline`, 'bad');
+      }
+    }, DROP_GRACE);
+    drops.set(key, d);
+  }
+  function teamBack(sid, teamId) {
+    const key = `${sid}:${teamId}`;
+    const d = drops.get(key);
+    if (!d) return;
+    clearTimeout(d.timer);
+    drops.delete(key);
+    const s = sessions.get(sid);
+    const t = s?.teams.find((x) => x.id === teamId);
+    if (d.told && t && alertsOn(s)) tellHost(sid, `${t.short} is back`, 'good');
+  }
 
   function send(socket, s) {
     socket.emit('state', view(s, socket.data));
@@ -653,18 +717,29 @@ export function startServer(options = {}) {
     socket.data.device = optedOut(socket.handshake.headers) ? undefined : deviceOf(socket.handshake.auth?.device) || 'unknown';
     socket.data.role = t.host ? 'host' : t.team ? 'team' : 'screen';
     socket.data.since = Date.now();
+    socket.data.away = socket.handshake.auth?.away === true;
     next();
   });
 
   io.on('connection', (socket) => {
     const { sid } = socket.data;
     socket.join(sid);
+    if (socket.data.teamId) teamBack(sid, socket.data.teamId);
     broadcast(sessions.get(sid));
     const track = (e) => socket.data.device && store.event({ session: sid, device: socket.data.device, role: socket.data.role, ...e });
     socket.on('disconnect', () => {
       track({ type: 'presence', ms: Date.now() - socket.data.since });
       const s = sessions.get(sid);
       if (s) broadcast(s);
+      teamLeft(sid, socket.data.teamId);
+    });
+
+    // The page tells us when it goes to the background or comes back, for the live / away status.
+    socket.on('presence', (p) => {
+      const away = p?.away === true;
+      if (away === socket.data.away) return;
+      socket.data.away = away;
+      broadcastSoon(sid);
     });
 
     // A phone coming back to the page asks for the latest state. The answer also proves the

@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS = {
   ],
   retentionEnabled: true,
   rtmEnabled: true,
+  dropAlerts: false, // the host hears when a team goes offline and comes back
   maxRetain: 6,
   maxRetainCapped: 5,
   maxRetainUncapped: 2,
@@ -163,7 +164,7 @@ export function updateSettings(s, patch) {
   for (const [k, [min, max]] of Object.entries(ranges)) {
     if (patch[k] !== undefined) next[k] = int(patch[k], min, max, k);
   }
-  for (const k of ['autoNext', 'retentionEnabled', 'rtmEnabled', 'tradesEnabled']) {
+  for (const k of ['autoNext', 'retentionEnabled', 'rtmEnabled', 'tradesEnabled', 'dropAlerts']) {
     if (patch[k] !== undefined) next[k] = !!patch[k];
   }
   if (patch.roleMin) for (const r of ROLES) next.roleMin[r] = int(patch.roleMin[r] ?? next.roleMin[r], 0, 20, `${r} minimum`);

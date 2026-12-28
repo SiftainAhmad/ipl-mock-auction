@@ -434,7 +434,8 @@ export function useRoom(code, token, onRejected) {
   useEffect(() => {
     if (!token) return;
     const s = window.io({
-      auth: { token, device: deviceId() },
+      // A function, so every reconnect says whether the page is on screen right now.
+      auth: (cb) => cb({ token, device: deviceId(), away: document.visibilityState === 'hidden' }),
       transports: ['websocket', 'polling'], // straight to WebSocket; long-polling only if it is blocked
       tryAllTransports: true,
       reconnectionDelay: 250,
@@ -459,6 +460,7 @@ export function useRoom(code, token, onRejected) {
     });
     s.on('state', (v) => setState({ ...v, skew: v.now - Date.now() }));
     s.on('players', setPlayers);
+    s.on('alert', ({ text, kind }) => toast(text, kind));
     s.on('gone', () => {
       toast('This auction was deleted');
       go('/');
@@ -473,12 +475,16 @@ export function useRoom(code, token, onRejected) {
       if (!s.connected) return fresh(); // skip the remaining back-off wait
       s.timeout(1500).emit('sync', (err) => err && fresh());
     };
+    // Live or away: everyone sees whether a team has the auction on screen.
+    const tellPresence = () => s.connected && s.emit('presence', { away: document.visibilityState === 'hidden' });
     document.addEventListener('visibilitychange', checkIn);
+    document.addEventListener('visibilitychange', tellPresence);
     addEventListener('pageshow', checkIn);
     addEventListener('online', checkIn);
     addEventListener('focus', checkIn);
     return () => {
       document.removeEventListener('visibilitychange', checkIn);
+      document.removeEventListener('visibilitychange', tellPresence);
       removeEventListener('pageshow', checkIn);
       removeEventListener('online', checkIn);
       removeEventListener('focus', checkIn);

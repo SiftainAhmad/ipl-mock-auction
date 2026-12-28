@@ -157,13 +157,19 @@ export function TeamStrip({ state, players, onPick }) {
       return html`<button key=${t.id} disabled=${!onPick} onClick=${() => onPick?.(t.id)} title="${t.name} squad" style=${tint(t)}
       class="cell ${state.current?.bidder === t.id ? 'leading' : ''} ${state.me.teamId === t.id ? 'mine' : ''}">
       <${TeamBadge} t=${t} size=${36} on=${state.current?.bidder === t.id} />
-      <b>${t.short}</b>
+      <b><${Presence} status=${t.status} />${t.short}</b>
       <small>${q.length} bought, ${q.filter((p) => p.overseas).length} overseas</small>
       <span class="purse">${crore(t.left)}<i> Cr</i></span>
     </button>`;
     },
   )}</div>`;
 }
+
+// Live (page on screen), away (connected, in the background) or offline: a dot with its meaning
+// for screen readers and on hover.
+export const PRESENCE = { live: 'Live', away: 'Away', offline: 'Offline' };
+export const Presence = ({ status = 'offline' }) =>
+  html`<i class="pres ${status}" role="img" aria-label=${PRESENCE[status]} title=${PRESENCE[status]}></i>`;
 
 // Your own position in one line.
 export function MyLine({ state, players }) {
@@ -316,6 +322,8 @@ export function HostBar({ state, players, act, onRules, onPins }) {
           <${Confirm} class="btn grow" ask=${bids ? 'Drop bids?' : 'Sure?'} onYes=${() => act('skip')}>Skip</${Confirm}></div></div>`
         }
         <div class="choice"><b>Room</b><div class="row wrap">
+          <label class="check grow"><input type="checkbox" checked=${!!state.settings.dropAlerts}
+            onChange=${(e) => act('settings.save', { dropAlerts: e.target.checked })} /> Tell me when a team goes offline</label></div><div class="row wrap">
           <button class="btn grow" onClick=${close(onPins)}>Team PINs and invite</button>
           <button class="btn grow" onClick=${close(onRules)}>Rules and settings</button></div></div>
         <${ProposeVotes} state=${state} act=${act} />
