@@ -4,3 +4,6 @@
 	encode zstd gzip
 	reverse_proxy app:3000
 }
+
+# Other sites on this server, each with its own file. See "Extra sites" in the README. None is fine.
+import /etc/caddy/sites/*.caddy

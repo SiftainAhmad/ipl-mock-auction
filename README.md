@@ -122,6 +122,11 @@ docker compose down                    # stops it; saved auctions stay in a volu
 
 On `localhost` names Caddy signs the certificate itself, so the browser shows a warning. With a real domain it gets a trusted one.
 
+### Extra sites on the same server
+
+Caddy also loads every `*.caddy` file from the folder in `SITES_DIR` (default `deploy/sites`, which is empty). My portfolio
+is served this way, as static files, so its visitors never reach the Node process that runs the auctions.
+
 ### Playing a game
 
 1. Open http://localhost:3000 and create (or resume) an auction.
