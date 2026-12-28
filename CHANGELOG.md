@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.27.0] - 2026-12-28
+
+### Added
+- **See who's here during the auction.** The top of the screen shows how many teams are live (*3/4 live*), and every team in the strip has a dot: **green** when the auction is on their screen, **amber** when the app is in the background or the phone's screen is off, **hollow** when they are not connected. Tap the count for *Who's here*: each team, the people on it and whether the host is there. Everyone in the room sees it, in the lobby, the auction and the accelerated rounds. ([#81](https://github.com/SiftainAhmad/ipl-mock-auction/issues/81), [PR #82](https://github.com/SiftainAhmad/ipl-mock-auction/pull/82))
+- **Drop alerts for the host, off by default.** Turned on from the Host panel, *Who's here* or Rules, the host is told "MI went offline" when a team has had no device connected for 10 seconds, and "MI is back" when it returns. A refresh or a short network blip says nothing, and a team that is only *away* never triggers an alert. Other teams never see these.
+
 ## [1.26.0] - 2026-12-28
 
 ### Added
@@ -349,6 +355,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.27.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.25.1...v1.26.0
 [1.25.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.25.0...v1.25.1
 [1.25.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.24.0...v1.25.0

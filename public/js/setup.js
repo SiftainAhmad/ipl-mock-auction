@@ -463,6 +463,7 @@ const toForm = (name, s) => ({
   rtmSeconds: s.rtmSeconds,
   nextDelay: s.nextDelay,
   autoNext: s.autoNext,
+  dropAlerts: !!s.dropAlerts,
   steps: s.increments.map(([to, step]) => ({ to: to === null ? '' : to / 100, step })),
   retentionEnabled: s.retentionEnabled,
   rtmEnabled: s.rtmEnabled,
@@ -500,6 +501,7 @@ export function Settings({ room }) {
       rtmSeconds: n(f.rtmSeconds),
       nextDelay: n(f.nextDelay),
       autoNext: f.autoNext,
+      dropAlerts: f.dropAlerts,
       increments: f.steps.map((s) => [s.to === '' ? null : lakh(s.to), n(s.step)]),
       retentionEnabled: f.retentionEnabled,
       rtmEnabled: f.rtmEnabled,
@@ -530,6 +532,7 @@ export function Settings({ room }) {
       ${num('firstBidSeconds', 'Seconds for first bid')}${num('bidSeconds', 'Seconds after each bid')}
       ${num('rtmSeconds', 'Seconds for RTM')}${num('nextDelay', 'Break between players (s)')}</div>
       ${check('autoNext', 'Bring the next player automatically')}
+      ${check('dropAlerts', 'Tell the host when a team goes offline, and when it is back')}
     </div></div>
     <div class="sect"><h3>Bid steps</h3><p class="hint">How much each bid adds, by price band.</p><div class="stack">
       ${f.steps.map(
