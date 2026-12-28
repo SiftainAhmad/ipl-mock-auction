@@ -37,6 +37,7 @@ services:
       - '443:443/udp' # HTTP/3
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${SITES_DIR:-./deploy/sites}:/etc/caddy/sites:ro # other sites on this server, if any
       - caddy_data:/data # certificates: keep them, or Let's Encrypt may rate-limit new ones
       - caddy_config:/config
     logging: *logs
