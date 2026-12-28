@@ -119,7 +119,25 @@ export function Cutout({ p, w = 828 }) {
 
 // "Batter, overseas, uncapped"
 export const about = (p) => [ROLE[p.role], p.overseas && 'overseas', !p.capped && 'uncapped'].filter(Boolean).join(', ');
-export const Tags = ({ p }) => html`<small>${about(p)}</small>`;
+export const Tags = ({ p, children }) => html`<small>${about(p)}${children}</small>`;
+
+// Shown only to the team that could take this player back with Right To Match: green when it would be
+// offered if another team won the player now, grey with the reason when not. `compact` (the one-line
+// live bar) leaves the reason to the tooltip.
+const RTM_SHORT = [
+  [/^No RTM/, 'no cards left'],
+  [/^You lead/, 'you lead'],
+  [/^Squad is full/, 'squad full'],
+  [/^Overseas/, 'overseas full'],
+  [/^Remaining slots/, 'slots needed'],
+  [/purse|keep/i, 'over budget'],
+];
+export function RtmTag({ info, compact }) {
+  if (!info) return null;
+  if (info.ok) return html`<span class="rtmtag ok" title="You can use Right To Match on this player">RTM</span>`;
+  const short = RTM_SHORT.find(([re]) => re.test(info.why))?.[1] || 'not now';
+  return html`<span class="rtmtag" title=${`Right To Match not available: ${info.why}`}>${compact ? 'RTM' : `RTM · ${short}`}</span>`;
+}
 
 // Each franchise gets a two-tone gradient and a text colour that reads on it, keyed by its
 // default colour. A custom team, or a recoloured one, has them worked out from its colour.

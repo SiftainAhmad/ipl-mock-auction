@@ -9,6 +9,7 @@ import {
   Avatar,
   Cutout,
   Tags,
+  RtmTag,
   TeamBadge,
   Modal,
   Confirm,
@@ -374,7 +375,7 @@ export function PlayersAdmin({ meta, room, token }) {
         ${
           host
             ? html`<button class="grow plain" title="Edit ${p.name}" onClick=${() => setEdit({ ...p })}><b>${p.name}</b><${Tags} p=${p} /></button>`
-            : html`<button class="grow plain" title="Stats for ${p.name}" onClick=${() => setSheet(p)}><b>${p.name}</b><${Tags} p=${p} /></button>`
+            : html`<button class="grow plain" title="Stats for ${p.name}" onClick=${() => setSheet(p)}><b>${p.name}</b><${Tags} p=${p}> <${RtmTag} info=${state.rtm?.[p.id]} /></${Tags}></button>`
         }
         <div class="right"><b class="num">${money(owner ? p.price : p.base)}</b>${
           canMove(p, state) && p.status === 'pool'

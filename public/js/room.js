@@ -5,6 +5,7 @@ import {
   Avatar,
   Cutout,
   Tags,
+  RtmTag,
   TeamBadge,
   Brand,
   Icon,
@@ -356,7 +357,7 @@ function Unsold({ state, players, act }) {
         return html`<label key=${p.id} class="prow">
           ${me && html`<input type="checkbox" checked=${picked.has(p.id)} onChange=${() => flip(p.id)} />`}
           <${Avatar} p=${p} />
-          <div class="grow"><b>${p.name}</b><${Tags} p=${p} /></div>
+          <div class="grow"><b>${p.name}</b><${Tags} p=${p}> <${RtmTag} info=${state.rtm?.[p.id]} /></${Tags}></div>
           <div class="right"><b>${money(now)}</b>${now !== was ? html`<small><s>${money(was)}</s></small>` : html`<small>${p.status === 'pool' ? 'not auctioned' : late(p) ? 'reserve' : p.status}</small>`}</div>
         </label>`;
       })}</section>`,

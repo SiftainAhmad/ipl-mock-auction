@@ -108,6 +108,37 @@ test('RTM: not offered when the former team cannot take the player', () => {
   assert.equal(owner(own.s, 'Shivam Dube'), own.csk.id, 'no RTM against yourself');
 });
 
+test('RTM tag: the holder sees green only when the hammer would really offer RTM', () => {
+  const tag = (g, name = 'Shivam Dube') => E.rtmCheck(g.s, g.csk.id, byName(g.s, name), g.s.current?.bid);
+  const g = rtmSetup();
+  block(g.s, 'Shivam Dube');
+  assert.deepEqual(E.rtmCheck(g.s, g.csk.id, byName(g.s, 'Shivam Dube'), byName(g.s, 'Shivam Dube').base), { ok: true });
+  assert.equal(E.rtmCheck(g.s, g.mi.id, byName(g.s, 'Shivam Dube'), 200), null, 'only the former team has a tag');
+  E.placeBid(g.s, g.csk.id, E.nextBid(g.s), 0);
+  assert.deepEqual(tag(g), { ok: false, why: 'You lead' });
+  E.placeBid(g.s, g.mi.id, E.nextBid(g.s), 0);
+  assert.deepEqual(tag(g), { ok: true }, 'green again once outbid');
+  const off = rtmSetup({ rtmEnabled: false });
+  block(off.s, 'Shivam Dube');
+  assert.equal(tag(off), null, 'no tag when the room has RTM off');
+
+  // Whatever spoils the RTM, the tag before the hammer says what the hammer then does.
+  for (const [spoil, why] of [
+    [() => {}, null],
+    [({ csk }) => (csk.rtmLeft = 0), /No RTM cards/],
+    [({ csk }) => (csk.purse = 100), /purse|keep/i],
+  ]) {
+    const game = rtmSetup();
+    spoil(game);
+    block(game.s, 'Shivam Dube');
+    E.placeBid(game.s, game.mi.id, E.nextBid(game.s), 0);
+    const before = tag(game);
+    if (why) assert.match(before.why, why);
+    E.hammer(game.s, 0);
+    assert.equal(before.ok, game.s.current?.stage === 'rtm_offer');
+  }
+});
+
 test('RTM: a final bid the former team cannot match ends the sale at once', () => {
   const { s, csk, mi } = rtmSetup({ squadMin: 0, roleMin: { BAT: 0, BOWL: 0, AR: 0, WK: 0 } });
   csk.purse = 500;
