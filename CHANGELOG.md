@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/SiftainAhmad/ipl-mock-auction/releases).
 
+## [1.26.0] - 2026-12-28
+
+### Added
+- **See your Right To Match chances coming.** When a player last with your franchise is on the block, your team sees a green **RTM** tag next to their role, and in the live bid bar on the other tabs. Upcoming players you could take back are tagged in the *Players* list and the accelerated-round list too. The tag turns grey with the reason when RTM would not be offered right now: *you lead*, *no cards left*, *over budget*, *squad full* or *overseas full*. Only your team sees your tags. The tag uses the same check as the hammer, so green always means the *Use RTM?* offer will come if another team wins. ([#79](https://github.com/SiftainAhmad/ipl-mock-auction/issues/79), [PR #80](https://github.com/SiftainAhmad/ipl-mock-auction/pull/80))
+
 ## [1.25.1] - 2026-12-26
 
 ### Fixed
@@ -344,6 +349,7 @@ Each version has a git tag (`v1.8.0`) and a [GitHub Release](https://github.com/
   - Live bidding against a server clock, retentions, Right to Match, and purse and squad limits.
   - An accelerated round, a TV view, Excel export and import, and the IPL 2027 player pool.
 
+[1.26.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.25.1...v1.26.0
 [1.25.1]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.25.0...v1.25.1
 [1.25.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/SiftainAhmad/ipl-mock-auction/compare/v1.23.0...v1.24.0
