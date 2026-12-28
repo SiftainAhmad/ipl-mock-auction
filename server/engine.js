@@ -462,6 +462,22 @@ export function blockReason(s, teamId, p, amount) {
   return null;
 }
 
+// Right To Match as the team holding it sees it before the hammer: null when RTM can never apply
+// (RTM is off, the team has no franchise, or the player was not last with it); otherwise whether the
+// team would be offered RTM if another team bought the player at `amount`, and if not, why.
+// The hammer asks the same question, so the tag a team sees is what happens.
+export function rtmCheck(s, teamId, p, amount) {
+  const t = s.teams.find((x) => x.id === teamId);
+  if (!s.settings.rtmEnabled || !t?.franchise || !p?.team || p.team !== t.franchise) return null;
+  const why =
+    t.rtmLeft <= 0
+      ? 'No RTM cards left'
+      : s.current?.playerId === p.id && s.current.bidder === teamId
+        ? 'You lead'
+        : blockReason(s, teamId, p, amount);
+  return why ? { ok: false, why } : { ok: true };
+}
+
 export function cheapestBase(s, exceptId) {
   let min = Infinity;
   for (const p of s.players) if (p.id !== exceptId && (p.status === 'pool' || p.status === 'unsold') && p.base < min) min = p.base;
@@ -540,7 +556,7 @@ export function hammer(s, now = Date.now()) {
 
   if (s.settings.rtmEnabled && p.team) {
     const holder = s.teams.find((t) => t.franchise === p.team);
-    if (holder && holder.id !== c.bidder && holder.rtmLeft > 0 && !blockReason(s, holder.id, p, c.bid)) {
+    if (holder && rtmCheck(s, holder.id, p, c.bid)?.ok) {
       c.stage = 'rtm_offer';
       c.rtm = holder.id;
       setClock(s, s.settings.rtmSeconds, now);

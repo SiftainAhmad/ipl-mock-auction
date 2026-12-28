@@ -1,6 +1,6 @@
 // The auction block: player card, clock, team strip, bid button, RTM and host controls.
 import { html, useState, useEffect, useRef } from '/vendor/htm.js';
-import { money, about, Avatar, Cutout, TeamBadge, Confirm, Modal, MoveSet, canMove, useCountdown, useRoll, tint } from '/js/ui.js';
+import { money, about, Avatar, Cutout, TeamBadge, Confirm, Modal, MoveSet, canMove, useCountdown, useRoll, tint, RtmTag } from '/js/ui.js';
 import { play } from '/js/sound.js';
 import { useStats, StatLine, StatSheet } from '/js/stats.js';
 
@@ -99,7 +99,7 @@ export function PlayerStage({ state, players, act }) {
           ${team && html`<div class="leader" key=${team.id}><${TeamBadge} t=${team} size=${84} on /></div>`}
           ${first && html`<span class="first">${first}</span>`}
           <h2 style=${{ '--n': Math.max(5, last.length) }} aria-label=${p.name}>${last}</h2>
-          <p>${about(p)}<span>Base ${money(p.base)}</span></p>
+          <p><span>${about(p)}${c?.stage === 'bidding' && html` <${RtmTag} info=${state.rtm?.[p.id]} />`}</span><span>Base ${money(p.base)}</span></p>
           ${c && html`<${StatLine} p=${p} stats=${stats} onOpen=${() => setSheet(p)} />`}
         </div>
       </div>
@@ -222,7 +222,7 @@ export function MiniBid({ state, players, act, onOpen }) {
   return html`<div class="minibid" role="status">
     <button class="plain miniwho" onClick=${onOpen} aria-label="Open the auction">
       ${p && html`<${Avatar} p=${p} size=${32} />`}
-      <span><b>${p?.name}</b><small>${leader ? `${leader.short} ${money(c.bid)}` : `Opens at ${money(p?.base || 0)}`}${state.paused ? '' : ` · ${Math.ceil(left)}s`}</small></span>
+      <span><b>${p?.name}${c.stage === 'bidding' && html` <${RtmTag} info=${state.rtm?.[p?.id]} compact />`}</b><small>${leader ? `${leader.short} ${money(c.bid)}` : `Opens at ${money(p?.base || 0)}`}${state.paused ? '' : ` · ${Math.ceil(left)}s`}</small></span>
     </button>
     ${action}
   </div>`;

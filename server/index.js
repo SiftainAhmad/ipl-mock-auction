@@ -409,6 +409,21 @@ export function startServer(options = {}) {
     };
   }
 
+  // A team's own RTM chances, so it can see them coming: the player on the block at the current
+  // price, and the players still to come at their base price. Nobody else sees another team's.
+  function rtmView(s, auth) {
+    const t = s.teams.find((x) => x.id === auth.teamId);
+    if (!t?.franchise || !s.settings.rtmEnabled || !['live', 'accel_select'].includes(s.phase)) return {};
+    const c = s.current;
+    const ahead = (p) =>
+      p.id === c?.playerId || ['pool', 'unsold', 'skipped'].includes(p.status) || (p.status === 'withdrawn' && p.reserve);
+    return Object.fromEntries(
+      s.players
+        .filter((p) => p.team === t.franchise && ahead(p))
+        .map((p) => [p.id, E.rtmCheck(s, t.id, p, p.id === c?.playerId && c.bidder ? c.bid : p.base)]),
+    );
+  }
+
   function view(s, auth) {
     const { players, chat, log, hostPin, teams, queue, xi, verdict, accel, trades: _trades, ...rest } = s; // chat: only in old saves
     return {
@@ -448,6 +463,7 @@ export function startServer(options = {}) {
               E.nextBid(s),
             )
           : null,
+      rtm: rtmView(s, auth),
       log: log.slice(-60),
       now: Date.now(),
     };
